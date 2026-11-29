@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { metaTemplateOverview, whatsappConnection } from '@rswim/domain-comms';
 import { Badge, Card, CardTitle } from '@rswim/ui';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { ActionButton, ActionForm, Field, SubmitButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { enumLabel } from '@/lib/options';
@@ -159,6 +160,7 @@ export async function WhatsAppConnection({
                 ) : (
                   <p className="mb-2 text-sm text-ink-muted" data-testid="whatsapp-check-pending">
                     {t('live.checkPending')}
+                    <AutoRefresh />
                   </p>
                 )}
                 <ActionButton

@@ -6862,16 +6862,16 @@
       "check": "1. Check the connection",
       "checkHint": "We check the details with Meta and connect incoming messages to the system. Nothing to paste into Meta.",
       "checkRun": "Check the connection",
-      "checkAsked": "The check is on its way. Refresh the page in a moment.",
+      "checkAsked": "The check is on its way. The result shows here by itself within a minute or two.",
       "checkOk": "Connected: {name}. Number quality: {quality}. Incoming messages reach the system.",
-      "checkPending": "No result yet. After pressing the check, refresh the page in a few minutes.",
+      "checkPending": "No result yet. After pressing the check, the result shows here by itself within a minute or two.",
       "checkFailed": "The check failed. Meta answered:",
       "register": "WhatsApp Manager shows the number \"not connected\"? Register the number",
       "registerHint": "A number not registered on the Cloud API receives no messages. Registering moves the number to receive messages here. If it is active in the WhatsApp Business app on a phone, it stops working there.",
       "registerPin": "6-digit PIN",
       "registerPinHint": "If the number has no two-step verification yet, choose a new PIN here and keep it. If it has one, enter the same PIN. Forgot it? Change it in WhatsApp Manager, in the number's settings.",
       "registerRun": "Register the number",
-      "registerAsked": "Registration is on its way. Refresh the page in a moment: the result shows under the connection check.",
+      "registerAsked": "The registration is on its way. The result shows by itself in the connection check.",
       "quality": {
         "GREEN": "good",
         "YELLOW": "medium",
@@ -7557,7 +7557,7 @@
     "kickerDive": "Connections",
     "back": "Back to the GHL connection",
     "notFound": "Import not found",
-    "running": "Reading the sub-account. Refresh in a few minutes.",
+    "running": "Reading the sub-account. It takes a few minutes, and the page updates by itself.",
     "failed": "Reading failed: {error}",
     "discarded": "This import was deleted.",
     "found": "{contacts} contacts, {duplicates} duplicates dropped, {read} conversations read.",
@@ -7690,9 +7690,20 @@
       "knowledgeHint": "Parking, what to bring, prices, days off. In the knowledge base now: {n}.",
       "knowledgeLink": "To the knowledge base",
       "trial": "A few days in \"suggests only\"",
-      "trialHint": "Go over the suggestions on the conversations screen. When most go out unchanged, switch to \"answers alone\".",
+      "trialHint": "The bot writes suggestions, and nobody gets them until you approve on the conversations screen. No risk.",
       "done": "Done",
-      "todo": "Not yet"
+      "todo": "Not yet",
+      "next": "Next step",
+      "connected": {
+        "ghl": "Connected through GHL.",
+        "meta": "The business's own number is connected on Meta."
+      },
+      "testWaiting": "Waiting for the first message. Send a message from your phone to the business's number, and this step ticks itself here.",
+      "trialStart": "Start in \"suggests only\"",
+      "live": "Let the bot answer alone",
+      "liveHint": "After a few days, when most suggestions go out unchanged. You can go back to \"suggests only\" at any moment.",
+      "liveWaiting": "{n} suggestions wait for you on the conversations screen. Go over them before the bot answers alone.",
+      "liveGo": "The bot answers alone"
     },
     "moreTitle": "More settings",
     "more": {
@@ -7706,6 +7717,8 @@
       "ownerOnly": "Only the business owner changes the bot's settings",
       "personalFirst": "First go over the personal contacts list and mark it ready"
     },
-    "diversHint": "Coming dives, passes, missing forms and booking a dive."
+    "diversHint": "Coming dives, passes, missing forms and booking a dive.",
+    "stepsTitleDone": "All steps done",
+    "stepsHint": "One step at a time. The marked step is next, and you can come back here whenever you like."
   }
 }
