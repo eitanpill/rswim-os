@@ -2,12 +2,24 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { OFFERED_EXTRAS } from '@rswim/contracts';
 import { agorot } from '@rswim/money';
 import { listPlans, listSchools } from '@rswim/domain-platform';
-import { Avatar, Badge, Card, CardTitle, EmptyState, Money, PageHeader, StatTile } from '@rswim/ui';
+import { recentSupportVisits } from '@rswim/domain-platform/support';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  EmptyState,
+  Money,
+  PageHeader,
+  StatTile,
+} from '@rswim/ui';
 import { ActionButton, ActionForm, Field, SelectField, SubmitButton } from '@/components/form';
-import { withSignedIn } from '@/lib/db';
+import { db, withSignedIn } from '@/lib/db';
 import { dmy, todayIL } from '@/lib/options';
 import { requestBillingAction, updateSchoolAction } from './actions';
 import { SchoolDatabases } from './databases';
+import { enterSchoolAction } from './support-actions';
 import { NetworkOverview } from './network';
 
 const STATUS_TONE = {
@@ -19,14 +31,21 @@ const STATUS_TONE = {
 } as const;
 
 /** The platform console: every school, its plan, usage and billing, and the monthly billing run. */
-export default async function PlatformHome() {
+export default async function PlatformHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ support?: string }>;
+}) {
   const t = await getTranslations('platform.console');
+  const tSupport = await getTranslations('platform.support');
+  const { support } = await searchParams;
   const tEnum = await getTranslations('enums');
   const locale = (await getLocale()) === 'en' ? 'en' : 'he';
   const { schools, plans } = await withSignedIn(
     async (tx) => ({ schools: await listSchools(tx), plans: await listPlans(tx) }),
     { platform: true },
   );
+  const visits = await recentSupportVisits(db());
   const planOptions = plans.map((p) => ({
     value: p.code,
     label: locale === 'en' ? p.nameEn : p.nameHe,
@@ -52,6 +71,11 @@ export default async function PlatformHome() {
           value={trouble}
         />
       </div>
+      {support === 'notReady' ? (
+        <p className="mb-4 rounded-xl bg-warn/15 px-4 py-2 text-sm text-warn-ink" role="alert">
+          {tSupport('notReady')}
+        </p>
+      ) : null}
       <NetworkOverview />
       <SchoolDatabases />
       <Card className="mb-4">
@@ -92,7 +116,18 @@ export default async function PlatformHome() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <form action={enterSchoolAction}>
+                      <input type="hidden" name="organizationId" value={s.organizationId} />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        title={tSupport('enterHint')}
+                        data-testid="enter-school"
+                      >
+                        {tSupport('enter')}
+                      </Button>
+                    </form>
                     <Badge>{planName(s.planCode)}</Badge>
                     {s.status ? (
                       <Badge tone={STATUS_TONE[s.status]} data-testid="school-status">
@@ -231,6 +266,35 @@ export default async function PlatformHome() {
           ))}
         </ul>
       )}
+      <Card className="mt-4" data-testid="support-visits">
+        <CardTitle icon="🔑">{tSupport('visits')}</CardTitle>
+        {visits.length === 0 ? (
+          <p className="text-sm text-ink-muted">{tSupport('noVisits')}</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-sm">
+            {visits.map((v) => (
+              <li key={v.id} className="flex flex-wrap gap-x-2">
+                <span className="font-medium">{v.school}</span>
+                <span className="text-ink-muted" dir="ltr">
+                  {v.email ?? ''}
+                </span>
+                <span className="text-ink-muted">
+                  {stamp(v.startedAt)} → {v.endedAt ? stamp(v.endedAt) : tSupport('visitOpen')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }
+
+const stamp = (d: Date) =>
+  new Date(d).toLocaleString('he-IL', {
+    timeZone: 'Asia/Jerusalem',
+    day: 'numeric',
+    month: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });

@@ -193,6 +193,10 @@ a link for what is owed; the lead bot answers availability with `lodging_availab
 (brain kind `book_lodging`, run by the module's handler from `registerActionHandler`: the room held and the deposit link
 sent to the lead).
 
+Support access (`docs/PLATFORM-SUPPORT.md`): on `/platform` each school has "enter the school"; the platform admin works
+in it as owner (a visit-long owner membership, `@rswim/domain-platform/support`, table `platform_support_sessions`)
+under a red banner with the way out, and the school's audit log gets the entry, the exit and each saved form.
+
 A database per school (`docs/TENANT-DATABASES.md`): with the `/platform` switch on, a new school gets its own Supabase
 project (worker `platform-provision-database`, Management API with `SUPABASE_ACCESS_TOKEN` + `SUPABASE_ORG_SLUG`, or a
 local database with provider `local`). `DATABASE_URL` stays the platform's database (sign-in, schools, plans). Screens

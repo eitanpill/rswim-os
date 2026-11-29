@@ -1,3 +1,4 @@
+import { SupportBanner } from '@/components/support-banner';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -64,6 +65,7 @@ export async function DiveShell({
           {tc('demoBanner')}
         </p>
       ) : null}
+      <SupportBanner session={session} name={session.orgName ?? t('clubFallback')} />
       <header className="bg-ocean relative overflow-hidden text-white print:hidden">
         <svg
           aria-hidden="true"

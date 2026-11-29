@@ -336,3 +336,27 @@ export const aiUsage = pgTable(
     ),
   ],
 );
+
+/**
+ * Control plane only: a platform admin working inside a school (support access, `/platform` → "enter the school").
+ * Each row is one visit: who, which school, when it began and ended, and whether the visit added the admin's owner
+ * membership (removed again on the way out, or put back to what it was before).
+ */
+export const platformSupportSessions = pgTable(
+  'platform_support_sessions',
+  {
+    id: id(),
+    userId: uuid('user_id').notNull(), // FK to auth.users added in SQL
+    organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    /** The membership the admin had there before the visit (null: none), restored when the visit ends. */
+    priorRole: text('prior_role'),
+    priorStatus: text('prior_status'),
+    addedMembership: boolean('added_membership').notNull().default(false),
+  },
+  (t) => [
+    index('platform_support_sessions_user').on(t.userId),
+    index('platform_support_sessions_org').on(t.organizationId, t.startedAt),
+  ],
+);
