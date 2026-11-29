@@ -159,6 +159,7 @@ const TENANT_TABLES = [
   'leads',
   'chat_holds',
   'personal_contacts',
+  'bot_settings',
   'lodging_settings',
   'lodging_rooms',
   'lodging_beds',

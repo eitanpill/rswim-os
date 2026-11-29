@@ -381,6 +381,14 @@
       "lodging": {
         "title": "Lodging",
         "hint": "Rooms, beds, bookings and housekeeping"
+      },
+      "chats": {
+        "title": "WhatsApp conversations",
+        "hint": "Every conversation: what the bot answered and what waits for you"
+      },
+      "bot": {
+        "title": "The bot and WhatsApp",
+        "hint": "What the bot does now and how to set it up"
       }
     }
   },
@@ -2129,7 +2137,9 @@
     "none": "None",
     "notSet": "Not set",
     "nowhere": "default",
-    "inherited": "Inherited: {value} ({source})"
+    "inherited": "Inherited: {value} ({source})",
+    "botMoved": "The bot (off / suggests only / answers alone) and whom it answers are now set on one screen:",
+    "botMovedLink": "The bot and WhatsApp"
   },
   "staff": {
     "title": "Staff",
@@ -3444,10 +3454,11 @@
       "label": "Messaging screens",
       "inbox": "Inbox",
       "chats": "Conversations",
-      "bot": "Bot",
+      "bot": "What the bot knows",
       "log": "Log",
       "templates": "Templates & automations",
-      "broadcast": "Broadcast"
+      "broadcast": "Broadcast",
+      "setup": "The bot and WhatsApp"
     },
     "inbox": {
       "title": "Messages",
@@ -3473,11 +3484,11 @@
       "bot": "Bot: {summary}"
     },
     "bot": {
-      "title": "Parents’ bot",
+      "title": "What the bot knows",
       "subtitle": "Answers parents on WhatsApp from the family’s data, the regulations and the knowledge base. What it does not know comes to you.",
       "on": "The bot is on",
       "off": "The bot is off. When it is on, it answers parents by itself and passes you only what it does not know.",
-      "turnOn": "Turn it on or off in Policies (messages)",
+      "turnOn": "Bot settings (off / suggests only / answers alone)",
       "stats": "Last 30 days: {answered} answers, {handedOff} passed to the team, {unreviewed} answers not reviewed yet",
       "howItWorks": "The bot records absences, books makeups and asks for freezes only at the level you set in the brain's settings: what it may do happens at once, the rest waits for your approval, and what is off goes to the inbox. Cancellations, charges, complaints, and medical or money topics always reach the inbox with a summary.",
       "suggestions": "Learning from your answers ({n})",
@@ -4586,7 +4597,8 @@
       },
       "toPayments": "Payment processor",
       "toPlan": "Our Aqua Swim subscription",
-      "toConnections": "Connections"
+      "toConnections": "Connections",
+      "toBot": "The bot and WhatsApp"
     },
     "stream": {
       "courses": "Courses",
@@ -5756,7 +5768,7 @@
       "paused": "Waiting because the brain is stopped",
       "daily_cap": "Waiting because today's actions on its own are used up",
       "amount_cap": "Waiting because the amount is above your cap",
-      "shadow": "Waiting because the GHL connection is in shadow mode: the bot only suggests"
+      "shadow": "Waiting because the bot only suggests: it does not act alone"
     },
     "ranAlone": "Done on its own",
     "approve": "Approve and run",
@@ -7348,8 +7360,8 @@
       "bad": "{n} answers marked as not good"
     },
     "suggestion": {
-      "send": "Send",
-      "dismiss": "Drop"
+      "send": "Send as is",
+      "dismiss": "Don't send"
     },
     "errors": {
       "noSuggestion": "This suggestion was already sent or dropped"
@@ -7372,6 +7384,33 @@
       "none": "The list is empty",
       "fromImport": "from the GHL import",
       "link": "Personal contacts"
+    },
+    "state": {
+      "mine": "You answer",
+      "suggested": "Bot suggested, waiting for you",
+      "waiting": "Waiting for you",
+      "bot": "Bot answered",
+      "done": "Handled"
+    },
+    "botLine": {
+      "off": "The bot is off: you answer every conversation.",
+      "suggest": "The bot only suggests: its answers wait here for your approval.",
+      "live": "The bot answers alone. In any conversation press \"I'll answer\" and it stays quiet."
+    },
+    "botSettings": "Bot settings",
+    "who": {
+      "title": "Who answers this conversation?",
+      "mine": "You answer. The bot stays quiet here.",
+      "mineHint": "Since {when}. When you are done, press \"You answer\" and the bot answers again.",
+      "bot": "The bot answers this conversation.",
+      "botSuggest": "The bot suggests answers here and you approve them.",
+      "botHint": "Want to answer yourself? Press \"I'll answer\" and the bot stays quiet until you give it back.",
+      "off": "The bot is off for the business, so you answer every conversation.",
+      "personal": "Personal number: the bot does not answer and messages are not kept.",
+      "take": "I'll answer",
+      "release": "You answer",
+      "personalAdd": "Personal, don't answer",
+      "personalRemove": "Back to the business"
     }
   },
   "ghlBridge": {
@@ -7577,5 +7616,96 @@
     "addPersonalHint": "This import ran before the personal list existed. The {skip} contacts sorted as not relevant can still get a bot answer.",
     "personalAdded": "{n, plural, =0 {All are already on the list} one {One contact added} other {# contacts added}} to the personal contacts",
     "toPersonal": "To the personal contacts"
+  },
+  "botSetup": {
+    "title": "The bot and WhatsApp",
+    "kickerDive": "Settings",
+    "subtitle": "What the bot does now, whom it answers and what is left to set up. All in one place.",
+    "state": {
+      "off": "The bot is off",
+      "suggest": "The bot only suggests",
+      "live": "The bot answers customers by itself"
+    },
+    "stateHint": {
+      "off": "Every message reaches you on the conversations screen. Nobody gets an automatic answer.",
+      "suggest": "The bot writes an answer to each message, and you decide on the conversations screen whether to send it. Nothing goes out by itself.",
+      "live": "The bot sends answers without you seeing them first. What it does not know, or anything sensitive, comes to you."
+    },
+    "answers": "Answers:",
+    "families": "Registered families",
+    "divers": "Registered divers",
+    "leads": "New customers",
+    "yes": "yes",
+    "no": "no",
+    "channel": {
+      "label": "WhatsApp is connected through:",
+      "ghl": "GHL",
+      "meta": "The business's own number on Meta",
+      "none": "Not connected yet"
+    },
+    "noChannel": "WhatsApp is not connected yet, so the bot gets no messages. Start with step 1 below.",
+    "bridgeShadow": "The GHL connection is still in shadow mode, so the bot only suggests even if you chose \"answers alone\". You can change it below.",
+    "suggestionsWaiting": "{n, plural, one {One bot answer is waiting for you} other {# bot answers are waiting for you}}",
+    "messagesWaiting": "{n, plural, one {One message is waiting for your answer} other {# messages are waiting for your answer}}",
+    "toChats": "To the conversations",
+    "modeTitle": "What the bot does",
+    "modeHint": "You can change this any time. Start with \"suggests only\" and switch to \"answers alone\" after a few days.",
+    "mode": {
+      "off": "Off",
+      "suggest": "Suggests only",
+      "live": "Answers alone"
+    },
+    "modeDesc": {
+      "off": "No automatic answers. You answer everyone.",
+      "suggest": "The bot writes, you approve. Safe to start.",
+      "live": "The bot answers alone and hands you only what it does not know."
+    },
+    "current": "On now",
+    "choose": "Choose",
+    "liveConfirm": "From now on the bot will send answers to real customers without you seeing them first.\n\nIf there was an old bot in GHL, is it off? Otherwise customers get two answers.\n\nContinue?",
+    "modeSaved": "Saved. {state}.",
+    "ownerOnly": "Only the business owner changes the bot's settings.",
+    "audienceTitle": "Whom the bot answers",
+    "audienceHint": "Numbers on the personal contacts list never get an answer, nor does a conversation you took over.",
+    "familiesHint": "Questions about lessons, payments, absences and makeups.",
+    "leadsHint": "Prices, programs and a trial lesson, collecting details.",
+    "leadsLocked": "New customers: opens once you went over the personal contacts list (step 3), so the bot never answers friends and family.",
+    "saveAudience": "Save",
+    "audienceSaved": "Saved",
+    "stepsTitle": "Steps to go live",
+    "stepsDone": "{done} of {total} steps done",
+    "step": {
+      "connect": "Connect WhatsApp",
+      "connectHint": "Through GHL if the number is already there, or the business's own number on Meta.",
+      "connectLink": "Connect WhatsApp",
+      "test": "Send a test message from your phone",
+      "testHint": "Send a message to the business's number and check that it shows on the conversations screen.",
+      "testDone": "The last message arrived {when}.",
+      "personal": "Go over the personal contacts list",
+      "personalHint": "Friends and family who write to the business's number. The bot never answers them. On the list now: {n}.",
+      "personalLink": "To the list",
+      "personalDone": "I went over the list, it is ready",
+      "personalReviewed": "Checked {when}. On the list: {n}.",
+      "knowledge": "Teach the bot fixed answers",
+      "knowledgeHint": "Parking, what to bring, prices, days off. In the knowledge base now: {n}.",
+      "knowledgeLink": "To the knowledge base",
+      "trial": "A few days in \"suggests only\"",
+      "trialHint": "Go over the suggestions on the conversations screen. When most go out unchanged, switch to \"answers alone\".",
+      "done": "Done",
+      "todo": "Not yet"
+    },
+    "moreTitle": "More settings",
+    "more": {
+      "brain": "What the bot may do alone (trial lesson, payment link, makeups)",
+      "aiLevel": "AI level and the monthly allowance",
+      "whatsapp": "WhatsApp connection details",
+      "ghl": "The GHL connection",
+      "knowledge": "What the bot knows and what it answered lately"
+    },
+    "errors": {
+      "ownerOnly": "Only the business owner changes the bot's settings",
+      "personalFirst": "First go over the personal contacts list and mark it ready"
+    },
+    "diversHint": "Coming dives, passes, missing forms and booking a dive."
   }
 }

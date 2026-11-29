@@ -3,8 +3,9 @@ import { getTranslations } from 'next-intl/server';
 import { cn } from '@rswim/ui';
 
 const TABS = {
-  inbox: '/admin/messages',
   chats: '/admin/messages/chats',
+  setup: '/admin/bot',
+  inbox: '/admin/messages',
   bot: '/admin/messages/bot',
   log: '/admin/messages/log',
   templates: '/admin/messages/templates',

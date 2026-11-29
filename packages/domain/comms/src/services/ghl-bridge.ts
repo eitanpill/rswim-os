@@ -32,6 +32,7 @@ import { ghlSettings, isPersonalContact, saveGhlLocation } from '@rswim/domain-c
 import { senderOf } from '@rswim/domain-people';
 import type { GhlBridgeClient, GhlSurvey } from '@rswim/integrations';
 import { ghlPullPlan, type GhlPullPlan } from '../policies';
+import { followBridgeMode } from './bot-setup';
 import { intakeInbound } from './inbox';
 
 const { ghlConnections, chatHolds, inboundMessages, messages } = schema;
@@ -163,6 +164,7 @@ export async function setGhlBridgeMode(tx: Tx, raw: GhlBridgeModeInput) {
   if (mode === 'live' && (!view.checkedAt || view.checkError))
     throw new DomainError('ghlBridge.errors.checkFirst');
   await ownBridge(tx, { mode, foreignReplies: 0, lastForeignAt: null });
+  await followBridgeMode(tx, mode);
 }
 
 /**
@@ -183,6 +185,7 @@ export async function setGhlWhatsApp(tx: Tx, raw: GhlWhatsAppInput) {
     foreignReplies: 0,
     lastForeignAt: null,
   });
+  if (on === '1') await followBridgeMode(tx, 'shadow');
 }
 
 /**

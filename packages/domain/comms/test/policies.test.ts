@@ -36,6 +36,8 @@ describe('commsRulesFrom', () => {
       minConfidence: 80,
       botEnabled: false,
       leadBotEnabled: false,
+      suggestOnly: false,
+      botMode: 'off',
     });
   });
   it('falls back to the documented defaults', () => {

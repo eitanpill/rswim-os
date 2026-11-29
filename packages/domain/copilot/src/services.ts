@@ -32,7 +32,7 @@ import {
   requestFreeze,
   requestPaymentLink,
 } from '@rswim/domain-billing';
-import { enqueueMessage, ghlBridgeMode, schoolName, sendToTargets } from '@rswim/domain-comms';
+import { commsRules, enqueueMessage, schoolName, sendToTargets } from '@rswim/domain-comms';
 import { DomainError, toDomainError, type ServiceContext } from '@rswim/domain-core';
 import {
   cancelSlot,
@@ -1002,11 +1002,12 @@ export async function takeAction(
   const gated = await gateFor(tx, a.kind, a.amountAgorot);
   const { level } = gated;
   let decision: GateDecision = gated.decision;
-  // The GHL bridge in shadow mode: what a bot wants to do from a WhatsApp conversation waits for the owner.
+  // The bot only suggests (bot settings, or the GHL bridge in shadow mode): what it wants to do from a WhatsApp
+  // conversation waits for the owner.
   const shadow =
     decision.route === 'run' &&
     a.source === 'parent_whatsapp' &&
-    (await ghlBridgeMode(tx)) === 'shadow';
+    (await commsRules(tx)).suggestOnly;
   if (shadow) decision = { route: 'wait', reason: 'paused' };
   if (decision.route === 'refuse') throw new DomainError(decision.code);
   const [row] = await tx

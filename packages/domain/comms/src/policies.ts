@@ -17,6 +17,8 @@ import {
 } from '@rswim/calendar';
 import type {
   BlockReason,
+  BotMode,
+  GhlBridgeMode,
   Classification,
   HoldReason,
   InboundIntent,
@@ -44,6 +46,9 @@ export interface CommsRules {
   minConfidence: number;
   botEnabled: boolean;
   leadBotEnabled: boolean;
+  /** A bot's words wait as a suggestion (`botRulesFrom`); the policy alone never asks for it. */
+  suggestOnly: boolean;
+  botMode: BotMode;
 }
 
 /** The comms part of resolved PolicyRules, with the documented defaults (docs/POLICIES.md §12). */
@@ -59,6 +64,8 @@ export function commsRulesFrom(rules: PolicyRules): CommsRules {
     minConfidence: c.triage_min_confidence_pct ?? 80,
     botEnabled: c.bot_enabled ?? false,
     leadBotEnabled: c.lead_bot_enabled ?? false,
+    suggestOnly: false,
+    botMode: (c.bot_enabled ?? false) || (c.lead_bot_enabled ?? false) ? 'live' : 'off',
   };
 }
 
@@ -862,4 +869,66 @@ export function ghlPullPlan(f: GhlPullFacts): GhlPullPlan {
  */
 export function shadowHolds(mode: 'shadow' | 'live' | null, idempotencyKey: string): boolean {
   return mode === 'shadow' && idempotencyKey.startsWith('bot:');
+}
+
+// ─── The bot in one switch ──────────────────────────────────────────────────
+
+/** The owner's bot settings (bot settings screen), when she saved them. */
+export interface BotSettingsRow {
+  mode: BotMode;
+  families: boolean;
+  leads: boolean;
+}
+
+export interface BotRules {
+  /** The bot answers registered families and divers. */
+  botEnabled: boolean;
+  /** The bot answers new customers (leads). */
+  leadBotEnabled: boolean;
+  /** A bot's words wait as a suggestion a person sends or drops, and its actions from WhatsApp wait for the owner. */
+  suggestOnly: boolean;
+  /** The one-word state the screens show. */
+  mode: BotMode;
+}
+
+/**
+ * Whether the bots answer and how. The owner's saved settings win; without them the policy switches decide as before,
+ * and a GHL bridge in shadow mode keeps every bot to suggestions either way.
+ */
+export function botRulesFrom(
+  policy: { botEnabled: boolean; leadBotEnabled: boolean },
+  saved: BotSettingsRow | null,
+  bridge: GhlBridgeMode | null,
+): BotRules {
+  const botEnabled = saved ? saved.mode !== 'off' && saved.families : policy.botEnabled;
+  const leadBotEnabled = saved ? saved.mode !== 'off' && saved.leads : policy.leadBotEnabled;
+  const on = botEnabled || leadBotEnabled;
+  const suggestOnly = saved?.mode === 'suggest' || bridge === 'shadow';
+  return {
+    botEnabled,
+    leadBotEnabled,
+    suggestOnly,
+    mode: !on ? 'off' : suggestOnly ? 'suggest' : 'live',
+  };
+}
+
+/** Where one conversation stands, for the conversations list: who has to do what. */
+export type ChatState = 'mine' | 'suggested' | 'waiting' | 'bot' | 'done';
+
+/**
+ * A person took it ("I'll answer"); else a bot answer waits to be sent; else a message waits for a person; else the
+ * bot answered the last message; else it was handled.
+ */
+export function chatState(c: {
+  held: boolean;
+  suggested: number;
+  open: number;
+  bot: 'answered' | 'handed_off' | null;
+  lastDirection: 'in' | 'out';
+}): ChatState {
+  if (c.held) return 'mine';
+  if (c.suggested > 0) return 'suggested';
+  if (c.open > 0) return 'waiting';
+  if (c.bot === 'answered' && c.lastDirection === 'out') return 'bot';
+  return 'done';
 }

@@ -18,6 +18,7 @@ import {
   BLOCK_REASONS,
   BOT_HANDOFF_REASONS,
   BOT_KNOWLEDGE_SOURCES,
+  BOT_MODES,
   BOT_KNOWLEDGE_STATUSES,
   BOT_REPLY_OUTCOMES,
   BOT_REVIEWS,
@@ -487,4 +488,26 @@ export const pushDevices = pgTable(
     index('push_devices_user').on(t.organizationId, t.userId),
     check('push_devices_platform_check', sql.raw(`platform in (${inList(PUSH_PLATFORMS)})`)),
   ],
+);
+
+/**
+ * The bot in one place (bot settings screen), one row per business: its mode (off, suggest, live) and whom it answers.
+ * Without a row the policy's `comms.bot_enabled` / `comms.lead_bot_enabled` decide, as before. New customers are
+ * answered only after the owner went over her personal contacts (`personal_reviewed_at`).
+ */
+export const botSettings = pgTable(
+  'bot_settings',
+  {
+    organizationId: uuid('organization_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull().default('suggest'),
+    families: boolean('families').notNull().default(true),
+    leads: boolean('leads').notNull().default(false),
+    personalReviewedAt: timestamp('personal_reviewed_at', { withTimezone: true }),
+    updatedBy: uuid('updated_by'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  () => [check('bot_settings_mode_check', sql.raw(`mode in (${inList(BOT_MODES)})`))],
 );

@@ -7,6 +7,7 @@ import { listPersonalContacts } from '@rswim/domain-crm';
 import {
   botPerformance,
   CHAT_FILTERS,
+  commsRules,
   getChat,
   listChats,
   type ChatFilter,
@@ -26,6 +27,18 @@ import { dismissSuggestionAction, sendSuggestionAction } from '@/components/what
 
 /** Where the conversations live: a swim school's messages, or a freediving club. */
 export type ChatsBase = '/admin/messages/chats' | '/dive/chats';
+/** Each surface's bot settings screen. */
+const SETUP: Record<ChatsBase, string> = {
+  '/admin/messages/chats': '/admin/bot',
+  '/dive/chats': '/dive/bot',
+};
+const STATE_TONE = {
+  mine: 'neutral',
+  suggested: 'warn',
+  waiting: 'warn',
+  bot: 'ok',
+  done: 'neutral',
+} as const;
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
 const TIME = new Intl.DateTimeFormat('he-IL', {
@@ -48,46 +61,29 @@ function who(t: T, c: Pick<ChatRow, 'name' | 'kind' | 'phone'>): string {
   return c.name ?? (c.kind === 'staff' ? t('staff') : displayPhoneIL(c.phone));
 }
 
-/** The bot's month in four numbers, then every conversation with who holds it. */
+/** What the bot does now, every conversation with where it stands, then the bot's month in four numbers. */
 export async function ChatsList({ base, filter }: { base: ChatsBase; filter: ChatFilter }) {
   const t = await getTranslations('chats');
-  const { perf, chats } = await withSession(async (tx) => ({
+  const { perf, chats, mode } = await withSession(async (tx) => ({
     perf: await botPerformance(tx),
     chats: await listChats(tx, { filter }),
+    mode: (await commsRules(tx)).botMode,
   }));
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label={t('perf.title')} data-testid="bot-performance">
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          <StatTile
-            label={t('perf.alone')}
-            value={perf.alonePercent === null ? '—' : `${perf.alonePercent}%`}
-            hint={t('perf.aloneHint', { answered: perf.answered, total: perf.total })}
-            tone="ok"
-          />
-          <StatTile
-            label={t('perf.handedOff')}
-            value={perf.handedOff}
-            hint={
-              perf.reasons[0]
-                ? t('perf.topReason', { reason: t(`reason.${perf.reasons[0].reason}`) })
-                : t('perf.noHandoffs')
-            }
-          />
-          <StatTile
-            label={t('perf.waiting')}
-            value={perf.waiting}
-            hint={t('perf.waitingHint')}
-            tone={perf.waiting > 0 ? 'warn' : 'brand'}
-          />
-          <StatTile label={t('perf.held')} value={perf.held} hint={t('perf.heldHint')} />
-        </div>
-        <p className="mt-2 text-xs text-ink-muted">
-          {t('perf.period')}
-          {perf.bad > 0 ? ` · ${t('perf.bad', { n: perf.bad })}` : ''}
-        </p>
-      </section>
-
+      <Card
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 !py-3',
+          mode === 'suggest' && 'border-warn',
+        )}
+        data-testid="chats-bot-line"
+        data-mode={mode}
+      >
+        <p className="text-sm font-medium">{t(`botLine.${mode}`)}</p>
+        <Link href={SETUP[base]} className="min-h-tap py-2 text-sm text-brand-ink underline">
+          {t('botSettings')}
+        </Link>
+      </Card>
       <nav aria-label={t('filters')} className="flex flex-wrap gap-2 text-sm">
         {CHAT_FILTERS.map((f) => (
           <Link
@@ -127,13 +123,9 @@ export async function ChatsList({ base, filter }: { base: ChatsBase; filter: Cha
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{who(t, c)}</span>
                   <Badge>{t(`kind.${c.kind}`)}</Badge>
-                  {c.held ? <Badge tone="warn">{t('heldBadge')}</Badge> : null}
-                  {c.open > 0 ? (
-                    <Badge tone="warn">{t('waitingBadge', { n: c.open })}</Badge>
-                  ) : null}
-                  {!c.held && c.bot === 'answered' ? (
-                    <Badge tone="ok">{t('botAnswered')}</Badge>
-                  ) : null}
+                  <Badge tone={STATE_TONE[c.state]} data-testid="chat-state" data-state={c.state}>
+                    {t(`state.${c.state}`)}
+                  </Badge>
                   <span className="ms-auto text-xs text-ink-muted">{TIME.format(c.lastAt)}</span>
                 </span>
                 <span className="mt-1 line-clamp-2 block text-sm text-ink-muted" dir="auto">
@@ -145,6 +137,37 @@ export async function ChatsList({ base, filter }: { base: ChatsBase; filter: Cha
           ))}
         </ul>
       )}
+
+      <section aria-label={t('perf.title')} data-testid="bot-performance">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          <StatTile
+            label={t('perf.alone')}
+            value={perf.alonePercent === null ? '—' : `${perf.alonePercent}%`}
+            hint={t('perf.aloneHint', { answered: perf.answered, total: perf.total })}
+            tone="ok"
+          />
+          <StatTile
+            label={t('perf.handedOff')}
+            value={perf.handedOff}
+            hint={
+              perf.reasons[0]
+                ? t('perf.topReason', { reason: t(`reason.${perf.reasons[0].reason}`) })
+                : t('perf.noHandoffs')
+            }
+          />
+          <StatTile
+            label={t('perf.waiting')}
+            value={perf.waiting}
+            hint={t('perf.waitingHint')}
+            tone={perf.waiting > 0 ? 'warn' : 'brand'}
+          />
+          <StatTile label={t('perf.held')} value={perf.held} hint={t('perf.heldHint')} />
+        </div>
+        <p className="mt-2 text-xs text-ink-muted">
+          {t('perf.period')}
+          {perf.bad > 0 ? ` · ${t('perf.bad', { n: perf.bad })}` : ''}
+        </p>
+      </section>
     </div>
   );
 }
@@ -154,7 +177,10 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
   if (!/^\d{8,15}$/.test(digits)) notFound();
   const phone = `+${digits}`;
   const t = await getTranslations('chats');
-  const chat = await withSession((tx) => getChat(tx, phone)).catch((e: unknown) => {
+  const { chat, mode } = await withSession(async (tx) => ({
+    chat: await getChat(tx, phone),
+    mode: (await commsRules(tx)).botMode,
+  })).catch((e: unknown) => {
     if (isDomainError(e)) notFound();
     throw e;
   });
@@ -182,24 +208,47 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
         ) : null}
       </div>
 
-      <Card className={cn(held && 'border-warn')} data-testid="chat-hold">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold">{held ? t('hold.on') : t('hold.off')}</p>
-            <p className="text-sm text-ink-muted">
-              {held
-                ? t('hold.onHint', { when: TIME.format(chat.heldSince as Date) })
-                : t('hold.offHint')}
-            </p>
-          </div>
-          {held ? (
+      <Card
+        className={cn('border-2', held ? 'border-brand-500' : 'border-line')}
+        data-testid="chat-who"
+      >
+        <p className="text-sm font-semibold text-ink-muted">{t('who.title')}</p>
+        <p className="mt-1 font-semibold" data-testid="chat-who-line">
+          {chat.personal
+            ? t('who.personal')
+            : held
+              ? t('who.mine')
+              : mode === 'off'
+                ? t('who.off')
+                : mode === 'suggest'
+                  ? t('who.botSuggest')
+                  : t('who.bot')}
+        </p>
+        {!chat.personal && mode !== 'off' ? (
+          <p className="text-sm text-ink-muted">
+            {held
+              ? t('who.mineHint', { when: TIME.format(chat.heldSince as Date) })
+              : t('who.botHint')}
+          </p>
+        ) : null}
+        {mode === 'off' ? (
+          <Link href={SETUP[base]} className="text-sm text-brand-ink underline">
+            {t('botSettings')}
+          </Link>
+        ) : null}
+        <div
+          className="mt-3 flex flex-wrap gap-2"
+          data-testid="chat-hold"
+          data-held={held ? 'yes' : 'no'}
+        >
+          {chat.personal || mode === 'off' ? null : held ? (
             <ActionButton
               action={releaseChatAction}
               fields={{ phone: chat.phone }}
               variant="secondary"
               data-testid="chat-release"
             >
-              {t('hold.release')}
+              🤖 {t('who.release')}
             </ActionButton>
           ) : (
             <ActionButton
@@ -207,46 +256,33 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
               fields={{ phone: chat.phone }}
               data-testid="chat-take"
             >
-              {t('hold.take')}
+              🙋 {t('who.take')}
             </ActionButton>
           )}
-        </div>
-      </Card>
-
-      {chat.kind === 'lead' || chat.kind === 'unknown' ? (
-        <Card data-testid="chat-personal" data-personal={chat.personal ? 'yes' : 'no'}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-semibold">
-                {chat.personal ? t('personal.on') : t('personal.off')}
-              </p>
-              <p className="text-sm text-ink-muted">
-                {chat.personal ? t('personal.onHint') : t('personal.offHint')}
-              </p>
-            </div>
-            {chat.personal ? (
+          {chat.kind === 'lead' || chat.kind === 'unknown' ? (
+            chat.personal ? (
               <ActionButton
                 action={removePersonalContactAction}
                 fields={{ phone: chat.phone }}
                 variant="secondary"
                 data-testid="chat-personal-remove"
               >
-                {t('personal.remove')}
+                {t('who.personalRemove')}
               </ActionButton>
             ) : (
               <ActionButton
                 action={addPersonalContactAction}
                 fields={{ phone: chat.phone, name: chat.name ?? '' }}
-                variant="secondary"
+                variant="ghost"
                 confirm={t('personal.confirm')}
                 data-testid="chat-personal-add"
               >
-                {t('personal.add')}
+                🚫 {t('who.personalAdd')}
               </ActionButton>
-            )}
-          </div>
-        </Card>
-      ) : null}
+            )
+          ) : null}
+        </div>
+      </Card>
 
       <Card>
         <ol className="mb-3 flex flex-col gap-2" data-testid="chat-lines">

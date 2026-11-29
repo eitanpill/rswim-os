@@ -160,7 +160,13 @@ transport, and a family with a lesson tomorrow who owes forms gets `forms_remind
 registered diver gets the divers' bot (`diver-bot.ts`): coming dives, passes, missing forms, and booking a session
 (a pass covers it, or the place is held with the link `/dive/me/pay/<bookingId>`). Every conversation sits on one screen
 (`/admin/messages/chats`, `/dive/chats`; `chats.ts` in `@rswim/domain-comms`): the thread by phone, a reply, the bot's
-last 30 days, and "I'm taking over" (`chat_holds`), which keeps every bot quiet for that number until it is given back. Numbers that are
+last 30 days, and "I'm taking over" (`chat_holds`), which keeps every bot quiet for that number until it is given back. The bot in one place (`/admin/bot`, `/dive/bot`; `bot-setup.ts` in
+`@rswim/domain-comms`, table `bot_settings`): one switch, off / suggests only / answers alone, and whom it answers
+(families or divers, new customers). Once the owner saves there it wins over the policy's `comms.bot_enabled` /
+`comms.lead_bot_enabled` (hidden on `/admin/policies`); "suggests only" holds every bot's words as `suggested` messages on
+any route (Meta or GHL) and its WhatsApp actions wait (`commsRules().suggestOnly`, `botRulesFrom`); new customers open only
+after the owner marked her personal contacts checked. The conversations list shows each chat's state (`chatState`) and
+the chat has "I'll answer" / "You answer" / "Personal" buttons. Numbers that are
 the owner's own friends and family go on the personal contacts list (`personal_contacts`, `personal.ts` in
 `@rswim/domain-crm`, `/admin/messages/chats/personal`): their messages are never stored, open no lead and get no bot.
 

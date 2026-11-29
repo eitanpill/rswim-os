@@ -21,7 +21,8 @@ export type DivePage =
   | 'lodging'
   | 'chats'
   | 'whatsapp'
-  | 'ghl';
+  | 'ghl'
+  | 'bot';
 
 export type DiveRole = 'owner' | 'manager' | 'office' | 'instructor' | 'customer';
 
@@ -50,6 +51,7 @@ const PAGES: Record<DiveRole, DivePage[]> = {
     'chats',
     'whatsapp',
     'ghl',
+    'bot',
   ],
   manager: [
     'manager',
@@ -90,7 +92,8 @@ export function pagesFor(role: DiveRole): DivePage[] {
       p !== 'connections' &&
       p !== 'chats' &&
       p !== 'whatsapp' &&
-      p !== 'ghl',
+      p !== 'ghl' &&
+      p !== 'bot',
   );
 }
 

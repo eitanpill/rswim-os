@@ -47,9 +47,9 @@ test('the owner takes a WhatsApp conversation over, answers and gives it back', 
 
   await row.click();
   await expect(page.getByTestId('chat-line-in')).toContainText(tag);
-  await expect(page.getByTestId('chat-hold')).toContainText('הבוט עונה בשיחה הזאת');
+  await expect(page.getByTestId('chat-who')).toContainText('הבוט עונה בשיחה הזאת');
   await page.getByTestId('chat-take').click();
-  await expect(page.getByTestId('chat-hold')).toContainText('הבוט שותק');
+  await expect(page.getByTestId('chat-who')).toContainText('הבוט שותק');
 
   const reply = page.getByTestId('chat-reply');
   await reply.locator('textarea[name="text"]').fill(`כן, יש מקום ביום שלישי ${tag}`);
@@ -58,10 +58,10 @@ test('the owner takes a WhatsApp conversation over, answers and gives it back', 
   await expect(page.getByTestId('chat-line-out').last()).toContainText('הצוות');
 
   await page.goto('/admin/messages/chats?show=held');
-  await expect(page.getByTestId('chat').filter({ hasText: local })).toContainText('אצל אדם');
+  await expect(page.getByTestId('chat').filter({ hasText: local })).toContainText('את/ה עונה');
   await page.getByTestId('chat').filter({ hasText: local }).click();
   await page.getByTestId('chat-release').click();
-  await expect(page.getByTestId('chat-hold')).toContainText('הבוט עונה בשיחה הזאת');
+  await expect(page.getByTestId('chat-who')).toContainText('הבוט עונה בשיחה הזאת');
 });
 
 test('a freediving club’s front desk opens the same conversations screen', async ({ page }) => {
@@ -70,4 +70,23 @@ test('a freediving club’s front desk opens the same conversations screen', asy
   await page.getByTestId('all-chats').click();
   await expect(page).toHaveURL(/\/dive\/chats$/);
   await expect(page.getByTestId('bot-performance')).toBeVisible();
+});
+
+test('the bot settings screen says what the bot does and switches it to suggestions', async ({
+  page,
+}) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/bot');
+  const state = page.getByTestId('bot-state');
+  await expect(state).toBeVisible();
+  await page.getByTestId('bot-mode-suggest-choose').click();
+  await expect(page.getByTestId('bot-setup')).toHaveAttribute('data-mode', 'suggest');
+  await expect(state).toContainText('הבוט רק מציע');
+  await page.goto('/admin/messages/chats');
+  await expect(page.getByTestId('chats-bot-line')).toHaveAttribute('data-mode', 'suggest');
+  // Back to answering alone, as the rest of the suite expects (the confirm asks first).
+  await page.goto('/admin/bot');
+  page.once('dialog', (d) => void d.accept());
+  await page.getByTestId('bot-mode-live-choose').click();
+  await expect(page.getByTestId('bot-setup')).toHaveAttribute('data-mode', 'live');
 });
