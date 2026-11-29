@@ -5,6 +5,7 @@ import { ghlBridge } from '@rswim/domain-comms';
 import { getSmartImport, listSmartImports, type SmartItem } from '@rswim/domain-crm';
 import { Badge, Card, CardTitle, EmptyState } from '@rswim/ui';
 import { ActionButton, ActionForm, CheckboxField, SubmitButton } from '@/components/form';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { withSession } from '@/lib/db';
 import {
   applySmartImportAction,
@@ -56,6 +57,7 @@ export async function SmartImportCard({ base }: { base: Base }) {
           {t('checkFirst')}
         </p>
       )}
+      {runs.some((r) => r.status === 'running') ? <AutoRefresh /> : null}
       {runs.length === 0 ? (
         <div className="mt-3">
           <EmptyState title={t('none')} />
@@ -182,6 +184,7 @@ export async function SmartImportReview({
         {run.status === 'running' ? (
           <p className="text-sm text-ink-muted" data-testid="ghl-smart-running">
             {t('running')}
+            <AutoRefresh />
           </p>
         ) : run.status === 'failed' ? (
           <p className="text-sm text-danger-ink" dir="auto">
