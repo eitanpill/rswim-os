@@ -1189,6 +1189,16 @@
       "reminderCharge": "On {date} we charge your card ",
       "reminderNoCard": "From {date} a card is needed to keep going.",
       "changeOrCancel": "Change plan or cancel"
+    },
+    "support": {
+      "enter": "Enter the school",
+      "enterHint": "You enter as its owner, with every screen. The entry and every change are recorded in the school's audit log.",
+      "banner": "You are inside {name} as a platform admin · every change is recorded",
+      "exit": "Back to the platform",
+      "notReady": "The school's database is not ready yet",
+      "visits": "Recent school visits",
+      "visitOpen": "Still inside",
+      "noVisits": "No visits yet"
     }
   },
   "calendar": {
