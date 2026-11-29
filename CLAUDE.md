@@ -162,6 +162,12 @@ registered diver gets the divers' bot (`diver-bot.ts`): coming dives, passes, mi
 (`/admin/messages/chats`, `/dive/chats`; `chats.ts` in `@rswim/domain-comms`): the thread by phone, a reply, the bot's
 last 30 days, and "I'm taking over" (`chat_holds`), which keeps every bot quiet for that number until it is given back.
 
+The smart import from GHL (feature A2, `smart-import.ts` and `smart-policies.ts` in `@rswim/domain-crm`, worker
+`crm-smart-import`): the owner asks on the GHL page, the worker reads contacts, opportunities and the newest WhatsApp
+conversations and sorts each contact (rules, then Claude with `ANTHROPIC_API_KEY` or `RSWIM_IMPORT_AI_FAKE=1`, AI feature
+`import_contacts`), the owner corrects the draft on `/admin/integrations/ghl/import/<id>` (`/dive/ghl/import/<id>`) and
+brings it in (families or divers, leads with source `ghl`, links without writing to GHL), undoable for 24 hours. A
+business's own connection writes back to GHL only with `ghl_connections.write_back` on.
 WhatsApp through GHL (`docs/whatsapp/GHL-BRIDGE.md`, the GHL bridge): any business connects its own GHL sub-account on
 `/admin/integrations/ghl` or `/dive/ghl` (feature A1; the check also surveys contacts, pipelines, tags and WhatsApp
 conversations into `ghl_connections.summary`), and runs WhatsApp through it only after the owner turns it on on the

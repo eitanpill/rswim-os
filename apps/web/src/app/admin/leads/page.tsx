@@ -133,7 +133,7 @@ export default async function LeadsPage({
                 name="source"
                 label={t('fields.source')}
                 defaultValue="phone"
-                options={LEAD_SOURCES.filter((s) => s !== 'join_link').map((s) => ({
+                options={LEAD_SOURCES.filter((s) => s !== 'join_link' && s !== 'ghl').map((s) => ({
                   value: s,
                   label: t(`source.${s}`),
                 }))}

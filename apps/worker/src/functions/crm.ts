@@ -1,11 +1,26 @@
 import { z } from 'zod';
 import { eq, schema } from '@rswim/db';
 import { withOrg } from '@rswim/db/service';
-import { applyContactWebhook, pushGuardian, runContactImport } from '@rswim/domain-crm';
+import type { ClaudeUsage } from '@rswim/contracts';
+import {
+  applyContactWebhook,
+  failSmartImport,
+  pushGuardian,
+  runContactImport,
+  runSmartImport,
+  SMART_IMPORT_REQUESTED,
+} from '@rswim/domain-crm';
+import { aiAllowed, recordAiUsage } from '@rswim/domain-platform';
+import {
+  ClaudeContactClassifier,
+  FakeContactClassifier,
+  trackUsage,
+  type ContactClassifier,
+} from '@rswim/integrations';
 import { markWebhookProcessed, webhookContact } from '@rswim/domain-crm/webhook';
 import { consumeOnce } from '@rswim/domain-core/worker';
 import { getDb, inngest, log } from '../client';
-import { ghlFor } from '../ghl';
+import { ghlBridgeFor, ghlFor } from '../ghl';
 import { toEnvelope } from './core-ping';
 
 /**
@@ -25,6 +40,10 @@ export const crmPushGuardian = inngest.createFunction(
       await consumeOnce(getDb(), 'crm-push-guardian', envelope, async (tx) => {
         const ghl = await ghlFor(tx, envelope.organizationId);
         if (!ghl) return;
+        if (!ghl.writeBack) {
+          outcome = 'write_back_off';
+          return;
+        }
         outcome = await pushGuardian(
           tx,
           { orgId: envelope.organizationId, userId: null },
@@ -105,5 +124,63 @@ export const crmApplyWebhook = inngest.createFunction(
       );
       return { outcome };
     });
+  },
+);
+
+/** Claude reads the conversations with ANTHROPIC_API_KEY; RSWIM_IMPORT_AI_FAKE=1 uses the rules-only stand-in. */
+function contactClassifier(): ContactClassifier | null {
+  if (process.env.RSWIM_IMPORT_AI_FAKE === '1') return new FakeContactClassifier();
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  return apiKey ? new ClaudeContactClassifier({ apiKey }) : null;
+}
+
+/**
+ * The owner asked for the smart import (feature A2): read the business's own GHL sub-account (contacts, opportunities,
+ * the newest WhatsApp conversations), sort every contact, and keep it as a draft for her to review. Claude reads the
+ * conversations only when she asked for it and the month's AI allowance is not used up; what it cost is recorded.
+ * Nothing is saved for the business and nothing is written to GHL here.
+ */
+export const crmSmartImport = inngest.createFunction(
+  {
+    id: 'crm-smart-import',
+    triggers: [{ event: SMART_IMPORT_REQUESTED }],
+    concurrency: { limit: 1, key: 'event.data.organizationId' },
+    retries: 2,
+  },
+  async ({ event, step }) => {
+    const envelope = toEnvelope(event);
+    const { importRunId } = z.object({ importRunId: z.uuid() }).parse(envelope.payload);
+    const orgId = envelope.organizationId;
+    try {
+      return await step.run('read', async () => {
+        let stats: Record<string, number> | null = null;
+        await consumeOnce(getDb(), 'crm-smart-import', envelope, async (tx) => {
+          const crm = await ghlFor(tx, orgId);
+          const own = await ghlBridgeFor(tx, orgId);
+          if (!crm || !own) throw new Error('GHL is not connected for this business');
+          const ai = (await aiAllowed(tx)) ? contactClassifier() : null;
+          const usage: ClaudeUsage[] = [];
+          stats = await runSmartImport(
+            tx,
+            { orgId, userId: null },
+            {
+              crm: crm.client,
+              bridge: own.client,
+              classify: ai ? (input) => trackUsage(usage, () => ai.classify(input)) : null,
+              reader: ai?.name ?? null,
+            },
+            importRunId,
+          );
+          await recordAiUsage(tx, orgId, 'import_contacts', usage);
+        });
+        return { stats };
+      });
+    } catch (e) {
+      await withOrg(getDb(), orgId, (tx) =>
+        failSmartImport(tx, importRunId, e instanceof Error ? e.message : 'failed'),
+      );
+      log.error({ err: e, importRunId }, 'GHL smart import failed');
+      throw e;
+    }
   },
 );

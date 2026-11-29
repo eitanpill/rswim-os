@@ -10,6 +10,7 @@ import {
   sendSuggestion,
   setGhlBridgeMode,
   setGhlWhatsApp,
+  setGhlWriteBack,
 } from '@rswim/domain-comms';
 import type { FormState } from '@/lib/form-state';
 import { runForm } from '@/lib/forms';
@@ -81,5 +82,12 @@ export async function dismissSuggestionAction(_: FormState, fd: FormData) {
   return runForm(fd, Suggestion, (tx, _ctx, { messageId }) => dismissSuggestion(tx, messageId), {
     revalidate: CHATS,
     success: 'ghlBridge.suggestionDismissed',
+  });
+}
+
+/** Whether changes made here go back to the business's GHL contacts (off by default). */
+export async function ghlWriteBackAction(_: FormState, fd: FormData) {
+  return runForm(fd, GhlWhatsAppInput, (tx, _ctx, input) => setGhlWriteBack(tx, input), {
+    revalidate: ALL,
   });
 }

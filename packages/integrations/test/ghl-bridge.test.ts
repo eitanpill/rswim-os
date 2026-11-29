@@ -330,3 +330,151 @@ describe('surveying a sub-account (the GHL connection, A1)', () => {
     });
   });
 });
+
+describe('reading a sub-account for the smart import (A2)', () => {
+  const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
+
+  it('reads every opportunity with its pipeline and stage by name, page by page', async () => {
+    const urls: string[] = [];
+    const full = Array.from({ length: 100 }, (_, i) => ({
+      contactId: `c${i}`,
+      pipelineStageId: 's1',
+      status: 'won',
+    }));
+    const fetchImpl = (async (url: string) => {
+      urls.push(url);
+      if (url.includes('/opportunities/pipelines'))
+        return json({
+          pipelines: [
+            { id: 'p1', name: 'הרשמה', stages: [{ id: 's1', name: 'נרשם' }, { name: 'x' }] },
+            { id: 'p2', stages: [{ id: 's2' }] },
+            {},
+          ],
+        });
+      if (url.includes('page=1')) return json({ opportunities: full });
+      return json({
+        opportunities: [
+          { contact: { id: 'z' }, pipelineStageId: 's2' },
+          { pipelineStageId: 'nope' },
+          { contactId: 'y' },
+        ],
+      });
+    }) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    const all = await client.opportunities();
+    expect(all).toHaveLength(102);
+    expect(all[0]).toEqual({ contactId: 'c0', pipeline: 'הרשמה', stage: 'נרשם', status: 'won' });
+    expect(all.slice(-2)).toEqual([
+      { contactId: 'z', pipeline: '', stage: '', status: 'open' },
+      { contactId: 'y', pipeline: '', stage: '', status: 'open' },
+    ]);
+    expect(urls.some((u) => u.includes('location_id=loc&limit=100&page=2'))).toBe(true);
+    expect(await client.opportunities(3)).toHaveLength(3);
+    const bare = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async () => json({})) as unknown as typeof fetch,
+    });
+    expect(await bare.opportunities()).toEqual([]);
+  });
+
+  it('lists WhatsApp conversations newest first, following the cursor', async () => {
+    const urls: string[] = [];
+    const page = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `v${from + i}`,
+        contactId: `c${from + i}`,
+        sort: [9000 - from - i],
+      }));
+    const fetchImpl = (async (url: string) => {
+      urls.push(url);
+      return json({
+        conversations: url.includes('startAfterDate')
+          ? [...page(1, 100), { id: 'no-contact' }]
+          : page(100, 0),
+      });
+    }) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    const all = await client.whatsappConversations();
+    expect(all).toHaveLength(101);
+    expect(all[0]).toEqual({ id: 'v0', contactId: 'c0' });
+    expect(urls[0]).toContain('lastMessageType=TYPE_WHATSAPP');
+    expect(urls[1]).toContain('startAfterDate=8901');
+    expect(await client.whatsappConversations(50)).toHaveLength(50);
+    // A full page without a sort value or a date is the last one we can follow.
+    const stuck = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async () =>
+        json({
+          conversations: Array.from({ length: 100 }, (_, i) => ({
+            id: `v${i}`,
+            contactId: `c${i}`,
+          })),
+        })) as unknown as typeof fetch,
+    });
+    expect(await stuck.whatsappConversations()).toHaveLength(100);
+    const dated = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async (url: string) =>
+        json({
+          conversations: url.includes('startAfterDate=77')
+            ? []
+            : Array.from({ length: 100 }, (_, i) => ({
+                id: `v${i}`,
+                contactId: `c${i}`,
+                lastMessageDate: 77,
+              })),
+        })) as unknown as typeof fetch,
+    });
+    expect(await dated.whatsappConversations()).toHaveLength(100);
+    const bare = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async () => json({})) as unknown as typeof fetch,
+    });
+    expect(await bare.whatsappConversations()).toEqual([]);
+  });
+
+  it('reads one conversation, newest first', async () => {
+    const fetchImpl = (async () =>
+      json({
+        messages: {
+          messages: [
+            { id: 'a', direction: 'inbound', type: 'WhatsApp', dateAdded: '2026-11-27T08:00:00Z' },
+            { id: 'b', direction: 'outbound', type: 'WhatsApp', dateAdded: '2026-11-27T09:00:00Z' },
+            { id: 'bad' },
+          ],
+        },
+      })) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    expect((await client.conversationMessages('v1')).map((m) => m.id)).toEqual(['b', 'a']);
+    expect((await client.conversationMessages('v1', 1)).map((m) => m.id)).toEqual(['b']);
+  });
+
+  it('keeps opportunities and conversations in the in-memory sub-account', async () => {
+    const fake = new FakeGhlBridgeClient('loc-fake');
+    fake.opps = [{ contactId: 'c1', pipeline: 'p', stage: 's', status: 'won' }];
+    expect(await fake.opportunities()).toHaveLength(1);
+    expect(await fake.opportunities(0)).toHaveLength(0);
+    const msg = (id: string, at: number, whatsapp = true) => ({
+      id,
+      direction: 'inbound' as const,
+      body: id,
+      at: new Date(at),
+      userId: null,
+      whatsapp,
+    });
+    fake.add('c1', '+972500000002', msg('old', 1000));
+    fake.add('c2', '+972500000003', msg('new', 5000));
+    fake.add('c3', '+972500000004', msg('sms', 9000, false));
+    expect(await fake.whatsappConversations()).toEqual([
+      { id: 'conv-c2', contactId: 'c2' },
+      { id: 'conv-c1', contactId: 'c1' },
+    ]);
+    expect(await fake.whatsappConversations(1)).toHaveLength(1);
+    expect((await fake.conversationMessages('conv-c1')).map((m) => m.id)).toEqual(['old']);
+    expect(fake.crm.contacts.size).toBe(0);
+  });
+});

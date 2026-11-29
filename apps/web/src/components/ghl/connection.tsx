@@ -8,6 +8,7 @@ import {
   checkGhlBridgeAction,
   connectGhlBridgeAction,
   disconnectGhlBridgeAction,
+  ghlWriteBackAction,
 } from '@/components/whatsapp/ghl-actions';
 import { withSession } from '@/lib/db';
 
@@ -132,6 +133,27 @@ export async function GhlConnectionView({
                 data-testid="ghl-connection-disconnect"
               >
                 {t('disconnect')}
+              </ActionButton>
+            </div>
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/70 px-3 py-2 text-sm"
+              data-testid="ghl-write-back"
+              data-on={conn.writeBack ? '1' : '0'}
+            >
+              <p>
+                <span className="font-semibold">{t('writeBack')}</span>{' '}
+                <span className="text-ink-muted">
+                  {conn.writeBack ? t('writeBackOn') : t('writeBackOff')}
+                </span>
+              </p>
+              <ActionButton
+                action={ghlWriteBackAction}
+                fields={{ on: conn.writeBack ? '0' : '1' }}
+                variant="ghost"
+                confirm={conn.writeBack ? undefined : t('writeBackConfirm')}
+                data-testid="ghl-write-back-toggle"
+              >
+                {conn.writeBack ? t('writeBackStop') : t('writeBackStart')}
               </ActionButton>
             </div>
           </div>

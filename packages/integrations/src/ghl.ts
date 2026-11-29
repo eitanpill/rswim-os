@@ -308,6 +308,41 @@ export interface GhlBridgeClient {
   contactPhone(contactId: string): Promise<string | null>;
   /** The contact's latest messages, newest first (at most `limit`). */
   recentMessages(contactId: string, limit?: number): Promise<GhlChatMessage[]>;
+  /** Every opportunity of the sub-account (at most `max`), with its pipeline and stage by name (the smart import). */
+  opportunities(max?: number): Promise<GhlOpportunity[]>;
+  /** The conversations whose last message came on WhatsApp, newest first (at most `max`). */
+  whatsappConversations(max?: number): Promise<GhlConversationRef[]>;
+  /** One conversation's latest messages, newest first (at most `limit`). */
+  conversationMessages(conversationId: string, limit?: number): Promise<GhlChatMessage[]>;
+}
+
+/** A contact's place in one of the sub-account's pipelines. */
+export interface GhlOpportunity {
+  contactId: string;
+  pipeline: string;
+  stage: string;
+  /** open, won, lost or abandoned, as GHL keeps it. */
+  status: string;
+}
+
+export interface GhlConversationRef {
+  id: string;
+  contactId: string;
+}
+
+interface RawOpportunity {
+  contactId?: string;
+  contact?: { id?: string };
+  pipelineId?: string;
+  pipelineStageId?: string;
+  status?: string;
+}
+
+interface RawConversation {
+  id?: string;
+  contactId?: string;
+  lastMessageDate?: number | string;
+  sort?: unknown[];
 }
 
 interface RawGhlMessage {
@@ -451,17 +486,90 @@ export class HttpGhlBridgeClient implements GhlBridgeClient {
       '2021-04-15',
     );
     const out: GhlChatMessage[] = [];
-    for (const c of found.conversations ?? []) {
-      const res = await this.get<{
-        messages?: RawGhlMessage[] | { messages?: RawGhlMessage[] };
-      }>(`/conversations/${encodeURIComponent(c.id)}/messages?limit=${limit}`, '2021-04-15');
-      const list = Array.isArray(res.messages) ? res.messages : (res.messages?.messages ?? []);
-      for (const m of list) {
-        const parsed = toGhlChatMessage(m);
-        if (parsed) out.push(parsed);
-      }
-    }
+    for (const c of found.conversations ?? [])
+      out.push(...(await this.conversationMessages(c.id, limit)));
     return out.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
+  }
+
+  async conversationMessages(conversationId: string, limit = 20) {
+    const res = await this.get<{
+      messages?: RawGhlMessage[] | { messages?: RawGhlMessage[] };
+    }>(
+      `/conversations/${encodeURIComponent(conversationId)}/messages?limit=${limit}`,
+      '2021-04-15',
+    );
+    const list = Array.isArray(res.messages) ? res.messages : (res.messages?.messages ?? []);
+    return list
+      .map(toGhlChatMessage)
+      .filter((m): m is GhlChatMessage => m !== null)
+      .sort((a, b) => b.at.getTime() - a.at.getTime())
+      .slice(0, limit);
+  }
+
+  /**
+   * GET /opportunities/pipelines (stage ids to names), then GET /opportunities/search?location_id=…&limit=100&page=N
+   * until a short page. Scope opportunities.readonly.
+   */
+  async opportunities(max = 5000) {
+    const loc = encodeURIComponent(this.opts.locationId);
+    const pipes = await this.get<{
+      pipelines?: { id?: string; name?: string; stages?: { id?: string; name?: string }[] }[];
+    }>(`/opportunities/pipelines?locationId=${loc}`, '2021-07-28');
+    const stageOf = new Map<string, { pipeline: string; stage: string }>();
+    for (const p of pipes.pipelines ?? [])
+      for (const st of p.stages ?? [])
+        if (st.id) stageOf.set(st.id, { pipeline: p.name ?? '', stage: st.name ?? '' });
+    const out: GhlOpportunity[] = [];
+    for (let page = 1; out.length < max; page++) {
+      const res = await this.get<{ opportunities?: RawOpportunity[] }>(
+        `/opportunities/search?location_id=${loc}&limit=100&page=${page}`,
+        '2021-07-28',
+      );
+      const list = res.opportunities ?? [];
+      for (const o of list) {
+        const contactId = o.contactId ?? o.contact?.id;
+        if (!contactId) continue;
+        const at = stageOf.get(o.pipelineStageId ?? '');
+        out.push({
+          contactId,
+          pipeline: at?.pipeline ?? '',
+          stage: at?.stage ?? '',
+          status: o.status ?? 'open',
+        });
+      }
+      if (list.length < 100) break;
+    }
+    return out.slice(0, max);
+  }
+
+  /**
+   * GET /conversations/search?lastMessageType=TYPE_WHATSAPP&limit=100, newest first, the next page after the last
+   * one's sort value (`startAfterDate`). Scope conversations.readonly.
+   */
+  async whatsappConversations(max = 400) {
+    const out: GhlConversationRef[] = [];
+    let after: string | null = null;
+    while (out.length < max) {
+      const q = new URLSearchParams({
+        locationId: this.opts.locationId,
+        lastMessageType: 'TYPE_WHATSAPP',
+        limit: '100',
+        sortBy: 'last_message_date',
+        sort: 'desc',
+      });
+      if (after) q.set('startAfterDate', after);
+      const res = await this.get<{ conversations?: RawConversation[] }>(
+        `/conversations/search?${q}`,
+        '2021-04-15',
+      );
+      const list = res.conversations ?? [];
+      for (const c of list) if (c.id && c.contactId) out.push({ id: c.id, contactId: c.contactId });
+      const last = list.at(-1);
+      const next = last?.sort?.[0] ?? last?.lastMessageDate;
+      if (list.length < 100 || next === undefined) break;
+      after = String(next);
+    }
+    return out.slice(0, max);
   }
 }
 
@@ -472,6 +580,10 @@ export class HttpGhlBridgeClient implements GhlBridgeClient {
 export class FakeGhlBridgeClient implements GhlBridgeClient {
   readonly phones = new Map<string, string>();
   readonly messages = new Map<string, GhlChatMessage[]>();
+
+  /** The sub-account's contacts (the smart import reads them like the contact import does). */
+  readonly crm = new FakeGhlClient();
+  opps: GhlOpportunity[] = [];
 
   constructor(private readonly locationId: string) {}
 
@@ -506,6 +618,23 @@ export class FakeGhlBridgeClient implements GhlBridgeClient {
     return [...(this.messages.get(contactId) ?? [])]
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .slice(0, limit);
+  }
+
+  async opportunities(max = 5000) {
+    return this.opps.slice(0, max);
+  }
+
+  async whatsappConversations(max = 400) {
+    const last = (l: GhlChatMessage[]) => Math.max(...l.map((m) => m.at.getTime()));
+    return [...this.messages.entries()]
+      .filter(([, l]) => l.some((m) => m.whatsapp))
+      .sort(([, a], [, b]) => last(b) - last(a))
+      .slice(0, max)
+      .map(([contactId]) => ({ id: `conv-${contactId}`, contactId }));
+  }
+
+  async conversationMessages(conversationId: string, limit = 20) {
+    return this.recentMessages(conversationId.replace(/^conv-/, ''), limit);
   }
 
   /** A person writes on WhatsApp (or the old bot, or a person in GHL, answers). */
