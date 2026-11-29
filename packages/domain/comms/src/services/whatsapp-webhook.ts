@@ -85,7 +85,7 @@ export async function ingestMetaWebhook(
       return stored;
     });
     if (r.outcome === 'duplicate') out.duplicates++;
-    else out.inbound++;
+    else if (r.outcome === 'stored') out.inbound++;
   }
   if (parsed.receipts.length) {
     await withOrg(db, orgId, async (tx) => {

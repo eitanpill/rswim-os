@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import {
+  addSmartImportPersonal,
   applySmartImport,
   discardSmartImport,
   requestSmartImport,
@@ -17,7 +18,7 @@ import { runForm } from '@/lib/forms';
 /** The smart import from GHL (feature A2): a swim school's page and a freediving club's. */
 const BASES = ['/admin/integrations/ghl', '/dive/ghl'] as const;
 const Base = z.enum(BASES);
-const ALL = [...BASES, '/admin/leads'];
+const ALL = [...BASES, '/admin/leads', '/admin/messages/chats/personal', '/dive/chats/personal'];
 const WithBase = <T extends z.ZodRawShape>(shape: T) => z.object({ base: Base, ...shape });
 
 export async function requestSmartImportAction(_: FormState, fd: FormData) {
@@ -81,5 +82,18 @@ export async function discardSmartImportAction(_: FormState, fd: FormData) {
     WithBase({ importId: z.uuid() }),
     (tx, _ctx, input) => discardSmartImport(tx, input.importId),
     { revalidate: ALL, redirectTo: () => fd.get('base') as string },
+  );
+}
+
+/** An import brought in before the personal list existed: its "not relevant" contacts join that list now. */
+export async function addSmartImportPersonalAction(_: FormState, fd: FormData) {
+  return runForm(
+    fd,
+    WithBase({ importId: z.uuid() }),
+    (tx, ctx, input) => addSmartImportPersonal(tx, ctx, input.importId),
+    {
+      revalidate: ALL,
+      success: (r, tr) => tr('ghlImport.personalAdded', { n: r.added }),
+    },
   );
 }

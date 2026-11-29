@@ -9,6 +9,7 @@ import { withSession } from '@/lib/db';
 import {
   applySmartImportAction,
   discardSmartImportAction,
+  addSmartImportPersonalAction,
   requestSmartImportAction,
   saveSmartClassesAction,
   undoSmartImportAction,
@@ -157,6 +158,8 @@ export async function SmartImportReview({
   const t = await getTranslations('ghlImport');
   const run = await withSession((tx) => getSmartImport(tx, id));
   if (!run) return <EmptyState title={t('notFound')} />;
+  const personalHref =
+    base === '/dive/ghl' ? '/dive/chats/personal' : '/admin/messages/chats/personal';
   const filter = SMART_CLASSES.includes(show as SmartClass) ? (show as SmartClass) : null;
   const items = filter ? run.items.filter((i) => i.class === filter) : run.items;
   const counts = Object.fromEntries(
@@ -294,9 +297,33 @@ export async function SmartImportReview({
               linked: run.stats.linked ?? 0,
             })}
           </p>
+          {run.stats.personal !== undefined ? (
+            <p className="mb-3 text-sm" data-testid="ghl-smart-personal">
+              {t('donePersonal', { n: run.stats.personal })}
+            </p>
+          ) : counts.skip > 0 ? (
+            <div className="mb-3 flex flex-col gap-2" data-testid="ghl-smart-personal-backfill">
+              <p className="text-sm text-ink-muted">
+                {t('addPersonalHint', { skip: counts.skip })}
+              </p>
+              <div>
+                <ActionButton
+                  action={addSmartImportPersonalAction}
+                  fields={fields}
+                  showSuccess
+                  data-testid="ghl-smart-add-personal"
+                >
+                  {t('addPersonal')}
+                </ActionButton>
+              </div>
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Link href={leadsHref} className="text-brand-ink underline">
               {t('toLeads')}
+            </Link>
+            <Link href={personalHref} className="text-brand-ink underline">
+              {t('toPersonal')}
             </Link>
             {run.canUndo ? (
               <ActionButton

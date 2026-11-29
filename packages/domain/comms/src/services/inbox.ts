@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { Classification, requiredText, type TriageActionKind } from '@rswim/contracts';
 import { and, desc, eq, inArray, schema, type Tx } from '@rswim/db';
 import { reportAbsence } from '@rswim/domain-attendance';
-import { advanceLead, getLead, touchLeadFromMessage } from '@rswim/domain-crm';
+import { advanceLead, getLead, isPersonalContact, touchLeadFromMessage } from '@rswim/domain-crm';
 import { DomainError, emit, isDomainError, type ServiceContext } from '@rswim/domain-core';
 import { getHousehold, guardiansOfHouseholds, senderOf, studentsByIds } from '@rswim/domain-people';
 import { lessonsOfStudents } from '@rswim/domain-scheduling';
@@ -35,6 +35,7 @@ export interface InboundInput {
 
 export type IntakeResult =
   | { outcome: 'duplicate' }
+  | { outcome: 'personal' }
   | {
       outcome: 'stored';
       inboundMessageId: string;
@@ -58,6 +59,10 @@ export async function intakeInbound(
     phoneE164: input.phoneE164,
     ghlContactId: input.ghlContactId,
   });
+  // One of the owner's personal contacts (not on file as a family or staff member): not the business's, so it is not
+  // stored, opens no lead and no bot answers it.
+  if (sender === null && (await isPersonalContact(tx, input.phoneE164)))
+    return { outcome: 'personal' };
   const guardian = sender?.kind === 'guardian' ? sender : null;
   const classification = classifyInbound(input.body, {
     students: guardian?.students ?? [],
