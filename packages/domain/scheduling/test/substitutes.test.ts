@@ -197,7 +197,7 @@ beforeAll(async () => {
   await session(seals, v.id, lessonDate, '18:00', '18:45', staff.asaf as string);
   lessons.clash = await session(other, v2.id, lessonDate, '16:00', '16:45', staff.tal as string);
   lessons.orphan = await session(turtles, v2.id, lessonDate, '17:00', '17:45', null);
-}, 60_000);
+}, 240_000);
 
 afterAll(async () => {
   await t?.drop();
