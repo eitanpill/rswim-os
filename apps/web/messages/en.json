@@ -1168,7 +1168,8 @@
         "parent_bot": "Parents' bot",
         "triage": "Sorting inbound messages",
         "insights": "Morning insight notes",
-        "import_columns": "Import column matching"
+        "import_columns": "Import column matching",
+        "import_contacts": "Sorting GHL contacts on import"
       },
       "nothingYet": "No AI use yet this month.",
       "hint": "An AI action is any piece of AI work: a copilot or parents' bot answer, sorting a message, a morning insight note or matching an import's columns. The allowance is part of the plan's price and resets on the 1st of each month."
@@ -4771,6 +4772,7 @@
       "hotel": "Hotel",
       "walk_in": "Walked in",
       "phone": "Phone call",
+      "ghl": "GHL",
       "other": "Other"
     },
     "instructor": {
@@ -6689,6 +6691,7 @@
       "hotel": "Hotel",
       "walk_in": "Walked in",
       "phone": "Phone call",
+      "ghl": "GHL",
       "other": "Other"
     },
     "lostReason": {
@@ -7456,6 +7459,89 @@
     "nextWhatsappOn": "WhatsApp runs through GHL: mode and conversations",
     "nextWhatsappHint": "Only when the business's number is already connected to WhatsApp inside GHL, officially.",
     "officeConnected": "The business is connected to GHL ({name}).",
-    "ownerOnly": "Only the owner connects GHL."
+    "ownerOnly": "Only the owner connects GHL.",
+    "writeBack": "Updating GHL from here:",
+    "writeBackOff": "Off. Changes here are not written to the GHL contacts.",
+    "writeBackOn": "On. Name, phone and email changed here are written to GHL too.",
+    "writeBackStart": "Turn on",
+    "writeBackStop": "Turn off",
+    "writeBackConfirm": "From now on, changes to families' details are written to their GHL contacts too. Turn on?"
+  },
+  "ghlImport": {
+    "title": "Smart import from GHL",
+    "intro": "The system reads the contacts, the pipelines and the latest WhatsApp conversations, and sorts every contact: customer, lead, past customer or not relevant. Nothing is saved or written to GHL until you have gone over the sort and approved it.",
+    "useAi": "Let Claude read the latest WhatsApp conversations to sort better",
+    "useAiHint": "Digits are masked before anything leaves the system. Without it, the sort uses tags and stages only.",
+    "start": "Read the sub-account",
+    "checkFirst": "Connect first, with a check that passed.",
+    "none": "No imports yet",
+    "counts": "{customer} customers · {lead} leads",
+    "queued": "Reading the sub-account. It takes a few minutes; the result appears here.",
+    "status": {
+      "running": "Reading",
+      "draft": "Waiting for you",
+      "succeeded": "Imported",
+      "failed": "Failed",
+      "undone": "Undone"
+    },
+    "reviewTitle": "What is in GHL",
+    "reviewSubtitle": "Go over the sort, correct what needs it, and approve",
+    "kickerDive": "Connections",
+    "back": "Back to the GHL connection",
+    "notFound": "Import not found",
+    "running": "Reading the sub-account. Refresh in a few minutes.",
+    "failed": "Reading failed: {error}",
+    "discarded": "This import was deleted.",
+    "found": "{contacts} contacts, {duplicates} duplicates dropped, {read} conversations read.",
+    "readBy": "Claude helped sort.",
+    "rulesOnly": "Sorted by tags and stages only.",
+    "filter": "Filter by kind",
+    "all": "All ({n})",
+    "class": {
+      "customer": "Customer",
+      "lead": "Lead",
+      "past": "Past customer",
+      "skip": "Not relevant"
+    },
+    "classOf": "Kind of {name}",
+    "reason": {
+      "existing": "Already here",
+      "won": "Won in GHL",
+      "stage": "From the stage",
+      "tag": "From a tag",
+      "ai": "From the conversation",
+      "default": "Nothing else to go on",
+      "no_contact": "No phone or name",
+      "owner": "You changed it"
+    },
+    "col": {
+      "contact": "Contact",
+      "ghl": "In GHL",
+      "learned": "From the conversation",
+      "class": "Kind"
+    },
+    "listTitle": "Contacts",
+    "more": "And {n} more. Filter by kind to see them.",
+    "save": "Save changes",
+    "saved": "{n, plural, =0 {Nothing changed} one {One change saved} other {# changes saved}}",
+    "applyTitle": "Import",
+    "applyHint": "{customer} customers come in as families (those already here are linked to their contact), {lead} leads and past customers go to the leads list, and {skip} stay out. You can undo for 24 hours.",
+    "applyHintDive": "{customer} customers come in as divers (those already here stay as they are), {lead} leads and past customers go to the leads list, and {skip} stay out. You can undo for 24 hours.",
+    "apply": "Import now",
+    "applyConfirm": "Import the contacts as sorted? Nothing is written to GHL.",
+    "applied": "Imported {families} new customers and {leads} leads; {linked} families linked.",
+    "discard": "Delete this reading",
+    "discardConfirm": "Delete this reading? Nothing will be imported.",
+    "doneTitle": "Imported",
+    "done": "{families} new customers, {leads} leads, {linked} families linked to their GHL contact.",
+    "toLeads": "To the leads list",
+    "undo": "Undo the import",
+    "undoConfirm": "Undo the import? What was used since stays.",
+    "undone": "Undone: {removed} removed, {kept} kept because they were used.",
+    "fromGhl": "Imported from GHL",
+    "pastNote": "Past customer according to GHL",
+    "errors": {
+      "running": "The sub-account is already being read. Wait for it to finish."
+    }
   }
 }

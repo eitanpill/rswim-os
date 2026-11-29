@@ -445,6 +445,11 @@ export const ghlConnections = pgTable(
     lastForeignAt: timestamp('last_foreign_at', { withTimezone: true }),
     whatsapp: boolean('whatsapp').notNull().default(false),
     summary: jsonb('summary'),
+    /**
+     * Whether changes made here (a family's name, phone, email) are written back to the business's GHL contacts. Off
+     * until the owner turns it on, so connecting and importing never touch the sub-account (feature A2).
+     */
+    writeBack: boolean('write_back').notNull().default(false),
     connectedBy: uuid('connected_by'),
     connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),

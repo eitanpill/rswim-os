@@ -59,6 +59,7 @@ export async function ghlBridge(tx: Tx) {
       lastForeignAt: ghlConnections.lastForeignAt,
       whatsapp: ghlConnections.whatsapp,
       summary: ghlConnections.summary,
+      writeBack: ghlConnections.writeBack,
       connectedAt: ghlConnections.connectedAt,
       updatedAt: ghlConnections.updatedAt,
     })
@@ -183,6 +184,17 @@ export async function setGhlWhatsApp(tx: Tx, raw: GhlWhatsAppInput) {
   });
 }
 
+/**
+ * Whether changes made here to a family (name, phone, email) are written to the matching GHL contact. Off by default:
+ * connecting, importing and working never touch the sub-account until the owner turns this on.
+ */
+export async function setGhlWriteBack(tx: Tx, raw: GhlWhatsAppInput) {
+  const { on } = GhlWhatsAppInput.parse(raw);
+  const view = await ghlBridge(tx);
+  if (!view || view.status !== 'connected') throw new DomainError('ghlBridge.errors.notConnected');
+  await ownBridge(tx, { writeBack: on === '1' });
+}
+
 /** Switches the connection off: nothing more is read from GHL; sending falls back to the school's other route. */
 export async function disconnectGhlBridge(tx: Tx) {
   await ownBridge(tx, { status: 'disconnected', mode: 'shadow' });
@@ -206,6 +218,8 @@ export interface LoadedGhlBridge {
   mode: GhlBridgeMode;
   /** WhatsApp runs through this sub-account (else it serves contacts and pipelines only). */
   whatsapp: boolean;
+  /** Changes made here go to the sub-account's contacts (the owner's choice; off by default). */
+  writeBack: boolean;
   connectedAt: Date;
 }
 
@@ -216,10 +230,11 @@ export async function loadGhlBridge(tx: Tx, orgId: string): Promise<LoadedGhlBri
     location_id: string;
     mode: GhlBridgeMode;
     whatsapp: boolean;
+    write_back: boolean;
     connected_at: Date | string;
     t: Buffer;
   }>(
-    sql`select id, location_id, mode, whatsapp, connected_at, enc_token t from ghl_connections
+    sql`select id, location_id, mode, whatsapp, write_back, connected_at, enc_token t from ghl_connections
         where organization_id = ${orgId} and status = 'connected'`,
   );
   const row = r.rows[0];
@@ -232,6 +247,7 @@ export async function loadGhlBridge(tx: Tx, orgId: string): Promise<LoadedGhlBri
     token: decryptField(dek, row.t, enc(row.id)),
     mode: row.mode,
     whatsapp: row.whatsapp,
+    writeBack: row.write_back,
     connectedAt: new Date(row.connected_at),
   };
 }

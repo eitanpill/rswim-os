@@ -25,6 +25,14 @@ The platform's per-school extra is retired. Proof: `packages/integrations/test/g
 `packages/seed/test/ghl-bridge.test.ts`, `packages/db/test/rls/isolation.test.ts`, `apps/web/e2e/ghl-connection.spec.ts`.
 Not verified against a real GHL sub-account yet.
 
+A2 the smart import (2026-11-29): the owner asks for a reading of the sub-account; the worker reads contacts,
+opportunities and the newest WhatsApp conversations and sorts every contact (customer, lead, past customer, not relevant)
+by rules and, if she allows, Claude; she corrects the draft and brings it in (families or divers, leads with their stage,
+links for families on file), undoable for 24 hours, and nothing is written to GHL (`ghl_connections.write_back` is off by
+default, mig 0091). Proof: `packages/domain/crm/test/smart-policies.test.ts` (100%),
+`packages/integrations/test/contacts-ai.test.ts`, `packages/seed/test/ghl-smart-import.test.ts`,
+`apps/web/e2e/ghl-connection.spec.ts`. Not verified against a real GHL sub-account yet.
+
 ## WhatsApp track (docs/whatsapp/PLAN.md)
 
 W1 leads in one place: a new number on WhatsApp opens a lead by itself, one lead list for swim schools and

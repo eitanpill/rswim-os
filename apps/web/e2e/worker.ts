@@ -6,10 +6,16 @@ import pg from 'pg';
 import { createDb, type Tx } from '@rswim/db';
 import { processAbsenceNotice } from '@rswim/domain-attendance';
 import { processPortalRequest } from '@rswim/domain-billing';
-import { runAutomation } from '@rswim/domain-comms';
+import { loadGhlBridge, runAutomation, runGhlBridgeCheck } from '@rswim/domain-comms';
+import { runSmartImport } from '@rswim/domain-crm';
 import { FakeParentBotModel, leadInviteToken, runParentBot } from '@rswim/domain-copilot';
 import { billingPeriod, billSchool, pendingDomainIds, verifyDomain } from '@rswim/domain-platform';
-import { FakeDnsResolver, FakePaymentProvider } from '@rswim/integrations';
+import {
+  FakeContactClassifier,
+  FakeDnsResolver,
+  FakeGhlBridgeClient,
+  FakePaymentProvider,
+} from '@rswim/integrations';
 import { ACCOUNT_PERSONAS } from '@rswim/db/personas';
 
 const ADMIN_URL =
@@ -215,5 +221,57 @@ export function leadWithInvite(phone: string, name: string): Promise<string> {
       [orgId, name, phone],
     );
     return (await leadInviteToken(tx, rows[0]!.id)) as string;
+  });
+}
+
+/**
+ * The worker's part of the GHL connection and the smart import (features A1, A2) on an in-memory sub-account: the
+ * connection check, then reading three fake contacts (a customer GHL marked won, a lead with a trial, a wrong number).
+ */
+export function checkGhl(): Promise<string> {
+  // The web app's master key in the E2E run (playwright.config.ts), to open the token as the worker does.
+  process.env.RSWIM_MASTER_KEY ??= Buffer.alloc(32, 7).toString('base64');
+  return asWorker(async (tx, orgId) => {
+    const bridge = await loadGhlBridge(tx, orgId);
+    if (!bridge) throw new Error('no GHL connection');
+    return runGhlBridgeCheck(tx, bridge, new FakeGhlBridgeClient(bridge.locationId));
+  });
+}
+
+export function readGhl(): Promise<Record<string, number> | null> {
+  return asWorker(async (tx, orgId, client) => {
+    const { rows } = await client.query<{ id: string }>(
+      `select id from import_runs where provider = 'ghl' and kind = 'smart' and status = 'running'
+       order by created_at desc limit 1`,
+    );
+    const fake = new FakeGhlBridgeClient('demo-location-0001');
+    const at = (m: number) => new Date(Date.UTC(2026, 10, 20, 8, m));
+    const contact = (id: string, firstName: string, lastName: string, phone: string) =>
+      fake.crm.contacts.set(id, { id, firstName, lastName, phone });
+    contact('e2e-n1', 'מיכל', 'ברקוביץ', '0508559101');
+    contact('e2e-l1', 'רונית', 'גלבוע', '0508559102');
+    contact('e2e-s1', 'משה', 'טעות', '0508559103');
+    const say = (id: string, phone: string, body: string, m: number) =>
+      fake.add(id, phone, {
+        id: `${id}-${m}`,
+        direction: 'inbound',
+        body,
+        at: at(m),
+        userId: null,
+      });
+    say('e2e-n1', '+972508559101', 'יובל בן 7', 1);
+    say('e2e-l1', '+972508559102', 'יש מקום בשיעור ניסיון?', 2);
+    say('e2e-s1', '+972508559103', 'טעות במספר', 3);
+    fake.opps = [
+      { contactId: 'e2e-n1', pipeline: 'הרשמה', stage: 'נרשם', status: 'won' },
+      { contactId: 'e2e-l1', pipeline: 'הרשמה', stage: 'נקבע שיעור ניסיון', status: 'open' },
+    ];
+    const ai = new FakeContactClassifier();
+    return runSmartImport(
+      tx,
+      { orgId, userId: null },
+      { crm: fake.crm, bridge: fake, classify: (i) => ai.classify(i), reader: ai.name },
+      rows[0]!.id,
+    );
   });
 }

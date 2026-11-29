@@ -13,6 +13,19 @@ WhatsApp page, for a number already connected to WhatsApp inside GHL officially:
 answers "not connected", nothing is read from GHL's conversations and nothing is sent through GHL. The platform's
 `ghl_bridge` option (2026-11-27) is retired; migration 0090 turned `whatsapp` on for the connections made before.
 
+## The smart import (feature A2, 2026-11-29)
+
+On the GHL page the owner asks for a reading of the sub-account. The worker (`crm-smart-import`) reads every contact
+(`POST /contacts/search`), every opportunity (`GET /opportunities/pipelines`, `GET /opportunities/search`), and the newest
+400 WhatsApp conversations (`GET /conversations/search?lastMessageType=TYPE_WHATSAPP`, `GET /conversations/{id}/messages`),
+sorts each contact (`smart-policies.ts` in `@rswim/domain-crm`, then Claude for the rest when the owner allowed it) and
+keeps a draft. The owner corrects the sort on `/admin/integrations/ghl/import/<id>` (`/dive/ghl/import/<id>`) and brings it
+in: families or divers, leads with source `ghl`, links for families already on file. Nothing is written to GHL, and it can
+be undone for 24 hours. Extra scope for the Private Integration: `opportunities.readonly`.
+
+Changes made here reach the GHL contacts only when the owner turns on "updating GHL from here" on the connection card
+(`ghl_connections.write_back`).
+
 ## How it works
 
 ```
