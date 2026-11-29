@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { BOT_MODES, type BotMode } from '@rswim/contracts';
 import { botSetup } from '@rswim/domain-comms';
 import { Badge, buttonVariants, Card, CardTitle, cn } from '@rswim/ui';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { ActionButton, ActionForm, CheckboxField, SubmitButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { markPersonalReviewedAction, setBotAudienceAction, setBotModeAction } from './actions';
@@ -52,6 +53,7 @@ const STATE_TONE: Record<BotMode, 'neutral' | 'warn' | 'ok'> = {
 
 function Step({
   done,
+  next,
   title,
   hint,
   children,
@@ -59,17 +61,25 @@ function Step({
   labels,
 }: {
   done: boolean;
+  /** The first step not done yet: the one the owner does now. */
+  next: boolean;
   title: string;
   hint: string;
   children?: React.ReactNode;
   testId: string;
-  labels: { done: string; todo: string };
+  labels: { done: string; todo: string; next: string };
 }) {
   return (
     <li
-      className="flex gap-3 rounded-2xl border border-line/70 p-3"
+      className={cn(
+        'flex gap-3 rounded-2xl border p-3',
+        next ? 'border-2 border-brand-500 bg-brand-50' : 'border-line/70',
+        done && 'opacity-80',
+      )}
       data-testid={testId}
       data-done={done ? 'yes' : 'no'}
+      data-next={next ? 'yes' : 'no'}
+      aria-current={next ? 'step' : undefined}
     >
       <span
         aria-label={done ? labels.done : labels.todo}
@@ -82,10 +92,15 @@ function Step({
       </span>
       <div className="flex flex-1 flex-col gap-2">
         <div>
-          <p className="font-semibold">{title}</p>
+          <p className="flex flex-wrap items-center gap-2 font-semibold">
+            {title}
+            {next ? <Badge className="bg-brand-600 text-white">{labels.next}</Badge> : null}
+          </p>
           <p className="text-sm text-ink-muted">{hint}</p>
         </div>
-        {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
+        {children && !done ? (
+          <div className="flex flex-wrap items-center gap-2">{children}</div>
+        ) : null}
       </div>
     </li>
   );
@@ -110,15 +125,161 @@ export async function BotSetup({
   const state = v.rules.mode;
   const familiesLabel = surface === 'dive' ? t('divers') : t('families');
   const yesNo = (b: boolean) => (b ? t('yes') : t('no'));
-  const stepLabels = { done: t('step.done'), todo: t('step.todo') };
+  const stepLabels = { done: t('step.done'), todo: t('step.todo'), next: t('step.next') };
 
+  const testWaiting = v.channel !== 'none' && v.lastInboundAt === null;
   const steps = [
-    v.channel !== 'none',
-    v.lastInboundAt !== null,
-    v.personalReviewedAt !== null,
-    ...(links.knowledge ? [v.knowledgeCount >= 3] : []),
-    v.rules.mode === 'live',
+    { key: 'connect', done: v.channel !== 'none' },
+    { key: 'test', done: v.lastInboundAt !== null },
+    { key: 'personal', done: v.personalReviewedAt !== null },
+    ...(links.knowledge ? [{ key: 'knowledge', done: v.knowledgeCount >= 3 }] : []),
+    { key: 'trial', done: v.mode !== 'off' },
+    { key: 'live', done: v.rules.mode === 'live' },
   ];
+  const nextKey = steps.find((s) => !s.done)?.key ?? null;
+  const allDone = nextKey === null;
+  const at = (key: string) => ({
+    done: steps.find((s) => s.key === key)?.done ?? false,
+    next: nextKey === key,
+    labels: stepLabels,
+  });
+
+  const stepsCard = (
+    <Card data-testid="bot-steps" data-next={nextKey ?? 'none'}>
+      <CardTitle
+        aside={
+          <span className="text-sm text-ink-muted">
+            {t('stepsDone', { done: steps.filter((s) => s.done).length, total: steps.length })}
+          </span>
+        }
+      >
+        {allDone ? t('stepsTitleDone') : t('stepsTitle')}
+      </CardTitle>
+      {!allDone ? <p className="mt-1 text-sm text-ink-muted">{t('stepsHint')}</p> : null}
+      <ol className="mt-3 flex flex-col gap-2">
+        <Step
+          testId="bot-step-connect"
+          {...at('connect')}
+          title={t('step.connect')}
+          hint={v.channel === 'none' ? t('step.connectHint') : t(`step.connected.${v.channel}`)}
+        >
+          <Link
+            href={links.whatsapp}
+            className={buttonVariants({
+              size: 'sm',
+              variant: nextKey === 'connect' ? 'primary' : 'secondary',
+            })}
+          >
+            {t('step.connectLink')}
+          </Link>
+        </Step>
+        <Step
+          testId="bot-step-test"
+          {...at('test')}
+          title={t('step.test')}
+          hint={
+            v.lastInboundAt
+              ? t('step.testDone', { when: TIME.format(v.lastInboundAt) })
+              : testWaiting
+                ? t('step.testWaiting')
+                : t('step.testHint')
+          }
+        >
+          {testWaiting ? <AutoRefresh seconds={10} forMinutes={10} /> : null}
+          <Link href={links.chats} className={buttonVariants({ size: 'sm', variant: 'secondary' })}>
+            {t('toChats')}
+          </Link>
+        </Step>
+        <Step
+          testId="bot-step-personal"
+          {...at('personal')}
+          title={t('step.personal')}
+          hint={
+            v.personalReviewedAt
+              ? t('step.personalReviewed', {
+                  when: TIME.format(v.personalReviewedAt),
+                  n: v.personalCount,
+                })
+              : t('step.personalHint', { n: v.personalCount })
+          }
+        >
+          <Link
+            href={links.personal}
+            className={buttonVariants({ size: 'sm', variant: 'secondary' })}
+          >
+            {t('step.personalLink')}
+          </Link>
+          {owner ? (
+            <ActionButton
+              action={markPersonalReviewedAction}
+              size="sm"
+              data-testid="bot-personal-reviewed"
+            >
+              {t('step.personalDone')}
+            </ActionButton>
+          ) : null}
+        </Step>
+        {links.knowledge ? (
+          <Step
+            testId="bot-step-knowledge"
+            {...at('knowledge')}
+            title={t('step.knowledge')}
+            hint={t('step.knowledgeHint', { n: v.knowledgeCount })}
+          >
+            <Link
+              href={links.knowledge}
+              className={buttonVariants({
+                size: 'sm',
+                variant: nextKey === 'knowledge' ? 'primary' : 'secondary',
+              })}
+            >
+              {t('step.knowledgeLink')}
+            </Link>
+          </Step>
+        ) : null}
+        <Step
+          testId="bot-step-trial"
+          {...at('trial')}
+          title={t('step.trial')}
+          hint={t('step.trialHint')}
+        >
+          {owner ? (
+            <ActionButton
+              action={setBotModeAction}
+              fields={{ mode: 'suggest' }}
+              size="sm"
+              data-testid="bot-step-trial-start"
+            >
+              {t('step.trialStart')}
+            </ActionButton>
+          ) : null}
+        </Step>
+        <Step
+          testId="bot-step-live"
+          {...at('live')}
+          title={t('step.live')}
+          hint={
+            v.suggestionsWaiting > 0
+              ? t('step.liveWaiting', { n: v.suggestionsWaiting })
+              : t('step.liveHint')
+          }
+        >
+          {owner && v.mode !== 'off' ? (
+            <ActionButton
+              action={setBotModeAction}
+              fields={{ mode: 'live' }}
+              size="sm"
+              variant="secondary"
+              confirm={t('liveConfirm')}
+              data-testid="bot-step-live-go"
+            >
+              {t('step.liveGo')}
+            </ActionButton>
+          ) : null}
+        </Step>
+      </ol>
+    </Card>
+  );
 
   return (
     <>
@@ -170,6 +331,8 @@ export async function BotSetup({
             </p>
           )}
         </Card>
+
+        {!allDone ? stepsCard : null}
 
         <Card data-testid="bot-mode">
           <CardTitle>{t('modeTitle')}</CardTitle>
@@ -244,104 +407,7 @@ export async function BotSetup({
           )}
         </Card>
 
-        <Card data-testid="bot-steps">
-          <CardTitle
-            aside={
-              <span className="text-sm text-ink-muted">
-                {t('stepsDone', { done: steps.filter(Boolean).length, total: steps.length })}
-              </span>
-            }
-          >
-            {t('stepsTitle')}
-          </CardTitle>
-          <ol className="mt-3 flex flex-col gap-2">
-            <Step
-              testId="bot-step-connect"
-              done={v.channel !== 'none'}
-              title={t('step.connect')}
-              hint={t('step.connectHint')}
-              labels={stepLabels}
-            >
-              <Link
-                href={links.whatsapp}
-                className={buttonVariants({ size: 'sm', variant: 'secondary' })}
-              >
-                {t('step.connectLink')}
-              </Link>
-            </Step>
-            <Step
-              testId="bot-step-test"
-              done={v.lastInboundAt !== null}
-              title={t('step.test')}
-              hint={
-                v.lastInboundAt
-                  ? t('step.testDone', { when: TIME.format(v.lastInboundAt) })
-                  : t('step.testHint')
-              }
-              labels={stepLabels}
-            >
-              <Link
-                href={links.chats}
-                className={buttonVariants({ size: 'sm', variant: 'secondary' })}
-              >
-                {t('toChats')}
-              </Link>
-            </Step>
-            <Step
-              testId="bot-step-personal"
-              done={v.personalReviewedAt !== null}
-              title={t('step.personal')}
-              hint={
-                v.personalReviewedAt
-                  ? t('step.personalReviewed', {
-                      when: TIME.format(v.personalReviewedAt),
-                      n: v.personalCount,
-                    })
-                  : t('step.personalHint', { n: v.personalCount })
-              }
-              labels={stepLabels}
-            >
-              <Link
-                href={links.personal}
-                className={buttonVariants({ size: 'sm', variant: 'secondary' })}
-              >
-                {t('step.personalLink')}
-              </Link>
-              {owner && !v.personalReviewedAt ? (
-                <ActionButton
-                  action={markPersonalReviewedAction}
-                  size="sm"
-                  data-testid="bot-personal-reviewed"
-                >
-                  {t('step.personalDone')}
-                </ActionButton>
-              ) : null}
-            </Step>
-            {links.knowledge ? (
-              <Step
-                testId="bot-step-knowledge"
-                done={v.knowledgeCount >= 3}
-                title={t('step.knowledge')}
-                hint={t('step.knowledgeHint', { n: v.knowledgeCount })}
-                labels={stepLabels}
-              >
-                <Link
-                  href={links.knowledge}
-                  className={buttonVariants({ size: 'sm', variant: 'secondary' })}
-                >
-                  {t('step.knowledgeLink')}
-                </Link>
-              </Step>
-            ) : null}
-            <Step
-              testId="bot-step-trial"
-              done={v.rules.mode === 'live'}
-              title={t('step.trial')}
-              hint={t('step.trialHint')}
-              labels={stepLabels}
-            />
-          </ol>
-        </Card>
+        {allDone ? stepsCard : null}
 
         <Card>
           <CardTitle>{t('moreTitle')}</CardTitle>

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { ghlBridge, ghlBridgeHookPath } from '@rswim/domain-comms';
 import { Badge, Card, CardTitle } from '@rswim/ui';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { ActionButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { requestOrigin } from '@/lib/payments';
@@ -55,6 +56,7 @@ export async function GhlBridgeSection({ owner, ghlHref }: { owner: boolean; ghl
           {bridge.checkedAt === null ? (
             <p className="text-sm text-ink-muted" data-testid="ghl-bridge-check-pending">
               {t('checkPending')}
+              <AutoRefresh />
             </p>
           ) : bridge.checkError ? (
             <p
