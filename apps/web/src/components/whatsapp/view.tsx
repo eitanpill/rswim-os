@@ -36,6 +36,7 @@ export async function WhatsAppConnection({
 }) {
   const t = await getTranslations('whatsapp');
   const format = await getFormatter();
+  const botHref = ghlHref.startsWith('/dive') ? '/dive/bot' : '/admin/bot';
   const { connection, templates } = await withSession(async (tx, ctx) => {
     const connection = await whatsappConnection(tx);
     return {
@@ -61,14 +62,14 @@ export async function WhatsAppConnection({
         <p className="text-ink-muted" data-testid="whatsapp-owner-only">
           {connected ? t('officeConnected', { phone: connection.displayPhone }) : t('ownerOnly')}
         </p>
-        <GhlBridgeSection owner={false} ghlHref={ghlHref} />
+        <GhlBridgeSection owner={false} ghlHref={ghlHref} botHref={botHref} />
       </>
     );
   return (
     <>
       {header}
       <div className="flex flex-col gap-4">
-        <GhlBridgeSection owner ghlHref={ghlHref} />
+        <GhlBridgeSection owner ghlHref={ghlHref} botHref={botHref} />
         <h2 className="mt-2 text-lg font-semibold">{t('metaTitle')}</h2>
         {connection ? (
           <Card data-testid="whatsapp-status" data-status={connection.status}>

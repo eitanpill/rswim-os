@@ -7418,19 +7418,19 @@
     "intro": "The number stays in GHL and GHL is the bridge: messages to the business's WhatsApp come to us and our bots answer through GHL. Only for a number already connected to WhatsApp inside GHL, officially.",
     "notConnected": "Not connected",
     "mode": {
-      "shadow": "Shadow mode",
-      "live": "Bot answers"
+      "shadow": "Suggests only",
+      "live": "Answers alone"
     },
     "officeConnected": "WhatsApp is connected through GHL ({mode}).",
     "checkPending": "Checking the connection with GHL...",
     "checkFailed": "GHL did not accept the token:",
     "checkOk": "Connected to the GHL account: {name}",
     "lastError": "GHL refused the last send:",
-    "foreignShadow": "Since shadow mode started, {n} answers went to customers from GHL and not from us (last {at}). If that is the old bot, turn it off before switching to ours.",
+    "foreignShadow": "Since the bot moved to \"suggests only\", {n} replies went to customers from GHL and not from us (the last {at}). If that is the old bot, turn it off before our bot answers alone.",
     "foreignLive": "{n} answers were sent from GHL and not from us (last {at}). In each of those conversations our bot stopped so the customer does not get two answers. If the old bot is still on, turn it off.",
     "hookUrl": "Webhook URL for GHL",
     "hookHint": "Copy this URL into a Webhook action of a GHL workflow (see below). It is secret; do not share it.",
-    "locationId": "Sub-account (Location) ID",
+    "locationId": "Account ID (Location ID)",
     "locationIdHint": "In GHL: Settings > Business Profile, or in the browser address after /location/",
     "token": "Private Integration token",
     "tokenHint": "Stored encrypted and never shown again. Paste it once.",
@@ -7438,13 +7438,10 @@
     "noInboundYet": "No message yet",
     "check": "Check connection",
     "checkAsked": "Checking with GHL; the result appears here in a moment",
-    "goLive": "Switch to our bot",
-    "goLiveConfirm": "Before you continue: did you turn off the old bot in GHL? Otherwise customers get two answers.",
-    "backToShadow": "Back to shadow mode",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Disconnect GHL? New messages will not reach us.",
-    "shadowHint": "In shadow mode the bot reads every message and writes its answer as a suggestion on the conversations screen. You decide to send or drop it; nothing goes out alone. Actions the bot wants to take (a trial, a payment link) also wait for you.",
-    "liveHint": "The bot answers on its own through GHL. When someone answers a customer directly in GHL, our bot stops in that conversation until it is given back on the conversations screen.",
+    "shadowHint": "The bot is on \"suggests only\": it reads every message and writes a reply as a suggestion on the conversations screen. You decide whether to send or delete it, and nothing goes out by itself. Actions the bot wants to take (a trial lesson, a payment link) wait for approval too. Switch to \"answers alone\" on the bot screen, after turning off the old bot in GHL.",
+    "liveHint": "The bot answers alone through GHL. When someone answers a customer directly in GHL, our bot stops in that conversation until it is handed back on the conversations screen.",
     "connect": "Connect",
     "replace": "Replace token or account",
     "save": "Save and check",
@@ -7455,15 +7452,12 @@
     "suggestionDismissed": "Suggestion dropped",
     "howTitle": "How to connect (about 10 minutes)",
     "how": {
-      "step1": "In GHL, in the business's sub-account: Settings > Private Integrations > Create new integration.",
-      "step2": "Tick the scopes: View Locations, View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages. Save and copy the token.",
-      "step3": "Paste the sub-account ID and the token here and press \"Save and check\".",
       "step4": "In GHL: Automation > Workflows > Create workflow. Trigger \"Customer Replied\" filtered to Reply channel = WhatsApp. Action \"Webhook\" (POST) to the address shown above. With a \"Custom webhook\" action the body is '{\"contact_id\": \"{{contact.id}}\"}'. Publish it.",
       "step5": "Send a WhatsApp message to the business's number and check it shows on the conversations screen with the bot's suggested answer.",
-      "step6": "After a few days in shadow mode, and only after you turned off the old bot in GHL, press \"Switch to our bot\"."
+      "step6": "After a few days of \"suggests only\", and only after turning off the old bot in GHL, switch to \"answers alone\" on the bot screen."
     },
     "errors": {
-      "locationId": "Invalid sub-account ID",
+      "locationId": "Invalid account ID",
       "token": "The token does not look right. Copy it again from Private Integrations",
       "noMasterKey": "The server has no encryption key; contact support",
       "ownerOnly": "Only the business owner can connect",
@@ -7474,12 +7468,13 @@
     },
     "needsConnection": "First connect the business's GHL sub-account.",
     "toConnection": "To the GHL connection",
-    "requirement": "Before turning it on: the business's number is already connected to WhatsApp inside GHL, officially (WhatsApp in GHL, not the WhatsApp Business app on a phone). It starts in shadow mode: the old GHL bot keeps answering and ours only suggests.",
+    "requirement": "Before turning it on: the business number is already connected to WhatsApp inside GHL through the official connection (WhatsApp in GHL, not the WhatsApp Business app on the phone). It starts on \"suggests only\": the old bot in GHL keeps answering, and our bot only suggests.",
     "checkFirstHint": "First the connection check must pass, on the GHL connection page.",
     "turnOn": "Run WhatsApp through GHL",
     "turnOnConfirm": "Is the business's number already connected to WhatsApp inside GHL, officially?",
     "turnOff": "Stop WhatsApp through GHL",
-    "turnOffConfirm": "Stop? New messages will not reach us through GHL. Contacts and pipelines keep working."
+    "turnOffConfirm": "Stop? New messages will not reach us through GHL. Contacts and pipelines keep working.",
+    "toBot": "To the bot screen: suggests only or answers alone"
   },
   "ghlConnection": {
     "kickerDive": "Settings",
@@ -7533,7 +7528,9 @@
     "writeBackOn": "On. Name, phone and email changed here are written to GHL too.",
     "writeBackStart": "Turn on",
     "writeBackStop": "Turn off",
-    "writeBackConfirm": "From now on, changes to families' details are written to their GHL contacts too. Turn on?"
+    "writeBackConfirm": "From now on, changes to families' details are written to their GHL contacts too. Turn on?",
+    "advanced": "Advanced settings",
+    "advancedHint": "Most businesses do not need to change anything here."
   },
   "ghlImport": {
     "title": "Smart import from GHL",
@@ -7644,7 +7641,7 @@
       "none": "Not connected yet"
     },
     "noChannel": "WhatsApp is not connected yet, so the bot gets no messages. Start with step 1 below.",
-    "bridgeShadow": "The GHL connection is still in shadow mode, so the bot only suggests even if you chose \"answers alone\". You can change it below.",
+    "bridgeShadow": "The GHL connection is still on \"suggests only\", so the bot only suggests even if you chose \"answers alone\". You can change it below.",
     "suggestionsWaiting": "{n, plural, one {One bot answer is waiting for you} other {# bot answers are waiting for you}}",
     "messagesWaiting": "{n, plural, one {One message is waiting for your answer} other {# messages are waiting for your answer}}",
     "toChats": "To the conversations",
