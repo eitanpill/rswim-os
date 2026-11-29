@@ -1254,6 +1254,10 @@ async function seedClub(
       set.add(d.id);
       const past = s.date < today;
       const isToday = s.date === today;
+      // Every draw happens whatever the clock says, so two runs a minute apart take the same random stream (the
+      // seed is re-runnable; a draw skipped because a session just started or ended would shift every later one).
+      const arrived = chance(0.7);
+      const r = random();
       let status =
         s.status === 'cancelled'
           ? 'cancelled'
@@ -1264,7 +1268,7 @@ async function seedClub(
                 ? 'cancelled'
                 : 'checked_in'
             : isToday
-              ? s.startsAt.getTime() < Date.now() && chance(0.7)
+              ? s.startsAt.getTime() < Date.now() && arrived
                 ? 'checked_in'
                 : 'booked'
               : 'booked';
@@ -1294,7 +1298,6 @@ async function seedClub(
         via = 'office';
         hold = s.endsAt;
       } else if (status === 'booked' && price > 0) {
-        const r = random();
         if (d === dana && s.id === danaUnpaid) {
           unpaid = true;
           via = 'whatsapp';
@@ -1338,9 +1341,9 @@ async function seedClub(
           s.title ?? need(programs[s.programCode]).he,
           price,
           // Paid ahead for a later session: rung up when they booked, never in the future.
-          ((at) =>
-            at.getTime() < Date.now() ? at : plusMinutes(new Date(), -between(5, 60 * 72)))(
+          ((at, ahead) => (at.getTime() < Date.now() ? at : plusMinutes(new Date(), -ahead)))(
             plusMinutes(s.startsAt, -between(10, 60 * 48)),
+            between(5, 60 * 72),
           ),
           payMethod(),
           s.programId,
