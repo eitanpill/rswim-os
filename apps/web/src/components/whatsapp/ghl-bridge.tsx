@@ -1,22 +1,31 @@
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { ghlBridge, ghlBridgeHookPath } from '@rswim/domain-comms';
-import { Badge, Card, CardTitle } from '@rswim/ui';
+import { Badge, buttonVariants, Card, CardTitle } from '@rswim/ui';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { ActionButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { requestOrigin } from '@/lib/payments';
-import { checkGhlBridgeAction, ghlBridgeModeAction, ghlWhatsAppAction } from './ghl-actions';
+import { checkGhlBridgeAction, ghlWhatsAppAction } from './ghl-actions';
 
 const STEPS = ['step4', 'step5', 'step6'] as const;
 
 /**
  * WhatsApp through the business's own GHL sub-account (the GHL bridge), for a swim school and a freediving club. The
  * sub-account itself is connected on the GHL page (`ghlHref`); here the owner, whose number is already connected to
- * WhatsApp inside GHL, turns WhatsApp through it on, copies the hook into one GHL workflow, watches the bots in shadow
- * mode and then lets them answer. The office sees whether it is on.
+ * WhatsApp inside GHL, turns WhatsApp through it on, copies the hook into one GHL workflow, watches the bots suggest and
+ * then, on the bot screen, lets them answer alone. The office sees whether it is on.
  */
-export async function GhlBridgeSection({ owner, ghlHref }: { owner: boolean; ghlHref: string }) {
+export async function GhlBridgeSection({
+  owner,
+  ghlHref,
+  botHref,
+}: {
+  owner: boolean;
+  ghlHref: string;
+  /** The bot screen, where the one switch (suggests only / answers alone) lives. */
+  botHref: string;
+}) {
   const t = await getTranslations('ghlBridge');
   const format = await getFormatter();
   const bridge = await withSession((tx) => ghlBridge(tx));
@@ -115,26 +124,13 @@ export async function GhlBridgeSection({ owner, ghlHref }: { owner: boolean; ghl
             >
               {t('check')}
             </ActionButton>
-            {bridge.mode === 'shadow' ? (
-              <ActionButton
-                action={ghlBridgeModeAction}
-                fields={{ mode: 'live' }}
-                disabled={!checked}
-                confirm={t('goLiveConfirm')}
-                data-testid="ghl-bridge-go-live"
-              >
-                {t('goLive')}
-              </ActionButton>
-            ) : (
-              <ActionButton
-                action={ghlBridgeModeAction}
-                fields={{ mode: 'shadow' }}
-                variant="secondary"
-                data-testid="ghl-bridge-shadow"
-              >
-                {t('backToShadow')}
-              </ActionButton>
-            )}
+            <Link
+              href={botHref}
+              className={buttonVariants({ variant: 'secondary' })}
+              data-testid="ghl-bridge-to-bot"
+            >
+              {t('toBot')}
+            </Link>
             <ActionButton
               action={ghlWhatsAppAction}
               fields={{ on: '0' }}

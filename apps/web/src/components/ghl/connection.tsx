@@ -137,27 +137,31 @@ export async function GhlConnectionView({
                 {t('disconnect')}
               </ActionButton>
             </div>
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/70 px-3 py-2 text-sm"
-              data-testid="ghl-write-back"
-              data-on={conn.writeBack ? '1' : '0'}
-            >
-              <p>
-                <span className="font-semibold">{t('writeBack')}</span>{' '}
-                <span className="text-ink-muted">
-                  {conn.writeBack ? t('writeBackOn') : t('writeBackOff')}
-                </span>
-              </p>
-              <ActionButton
-                action={ghlWriteBackAction}
-                fields={{ on: conn.writeBack ? '0' : '1' }}
-                variant="ghost"
-                confirm={conn.writeBack ? undefined : t('writeBackConfirm')}
-                data-testid="ghl-write-back-toggle"
+            <details className="text-sm" data-testid="ghl-advanced">
+              <summary className="cursor-pointer font-semibold">{t('advanced')}</summary>
+              <p className="my-2 text-ink-muted">{t('advancedHint')}</p>
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/70 px-3 py-2 text-sm"
+                data-testid="ghl-write-back"
+                data-on={conn.writeBack ? '1' : '0'}
               >
-                {conn.writeBack ? t('writeBackStop') : t('writeBackStart')}
-              </ActionButton>
-            </div>
+                <p>
+                  <span className="font-semibold">{t('writeBack')}</span>{' '}
+                  <span className="text-ink-muted">
+                    {conn.writeBack ? t('writeBackOn') : t('writeBackOff')}
+                  </span>
+                </p>
+                <ActionButton
+                  action={ghlWriteBackAction}
+                  fields={{ on: conn.writeBack ? '0' : '1' }}
+                  variant="ghost"
+                  confirm={conn.writeBack ? undefined : t('writeBackConfirm')}
+                  data-testid="ghl-write-back-toggle"
+                >
+                  {conn.writeBack ? t('writeBackStop') : t('writeBackStart')}
+                </ActionButton>
+              </div>
+            </details>
           </div>
         ) : null}
 
