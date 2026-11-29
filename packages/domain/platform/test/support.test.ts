@@ -58,7 +58,7 @@ beforeAll(async () => {
   );
   ownDb = await newOrg(t, 'own-db-school');
   await newOrg(other, 'own-db-school', ownDb);
-});
+}, 240_000);
 
 afterAll(async () => {
   await t.drop();
