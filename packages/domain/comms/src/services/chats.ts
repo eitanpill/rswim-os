@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { requiredText } from '@rswim/contracts';
 import { and, eq, inArray, schema, sql, type Tx } from '@rswim/db';
 import { DomainError, type ServiceContext } from '@rswim/domain-core';
-import { leadNames } from '@rswim/domain-crm';
+import { isPersonalContact, leadNames } from '@rswim/domain-crm';
 import { guardiansOfHouseholds } from '@rswim/domain-people';
 import { botScore, chatKind, windowOpen, type BotScore, type ChatKind } from '../policies';
 import { replyToInbound, replyToLead } from './inbox';
@@ -218,6 +218,8 @@ export async function getChat(tx: Tx, rawPhone: string, now = new Date()) {
     householdId: last.householdId,
     leadId: last.leadId,
     heldSince: hold?.takenAt ?? null,
+    /** One of the owner's personal contacts: nothing new from this number is kept, and no bot answers it. */
+    personal: await isPersonalContact(tx, phone),
     /** Free text may go only while WhatsApp's 24-hour window is open. */
     windowOpen: windowOpen(new Date(last.at), now),
     lines: lines.slice(-150),

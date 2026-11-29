@@ -158,6 +158,7 @@ const TENANT_TABLES = [
   'dive_conditions',
   'leads',
   'chat_holds',
+  'personal_contacts',
   'lodging_settings',
   'lodging_rooms',
   'lodging_beds',

@@ -25,6 +25,7 @@ import {
   type GhlClient,
   type GhlContact,
 } from '@rswim/integrations';
+import { addImportedPersonalContacts, removeImportedPersonalContacts } from './personal';
 import { syncHash } from './policies';
 import {
   familyNotes,
@@ -461,12 +462,15 @@ export async function applySmartImport(
       else existingLeads++;
     }
   });
+  // The contacts sorted "not relevant" (a friend, a wrong number): no bot answers them when they write on WhatsApp.
+  const personalAdded = await addImportedPersonalContacts(tx, ctx, importId, personalOf(run.items));
   const applied = {
     households: created.households.length,
     divers: created.divers.length,
     leads: created.leads.length,
     linked: created.linked.length,
     existingLeads,
+    personal: personalAdded,
   };
   await tx.execute(
     sql`update import_runs set status = 'succeeded', committed_at = now(),
@@ -476,11 +480,38 @@ export async function applySmartImport(
   return applied;
 }
 
+/** The "not relevant" contacts of a smart import, as personal contacts (skipped ones with a phone, not on file). */
+function personalOf(items: readonly SmartItem[]) {
+  return items
+    .filter((i) => i.class === 'skip' && i.phone && !i.existingId)
+    .map((i) => ({
+      phone: i.phone as string,
+      name: `${i.firstName} ${i.lastName}`.trim() || null,
+    }));
+}
+
+/**
+ * For an import brought in before the personal list existed: its "not relevant" contacts join the list now. Adding
+ * them twice changes nothing. Returns how many were added.
+ */
+export async function addSmartImportPersonal(tx: Tx, ctx: ServiceContext, importId: string) {
+  const run = await getSmartImport(tx, importId);
+  if (!run || run.status !== 'succeeded') throw new DomainError('common.errors.notFound');
+  const added = await addImportedPersonalContacts(tx, ctx, importId, personalOf(run.items));
+  await tx.execute(
+    sql`update import_runs set stats = stats || jsonb_build_object('personal',
+               coalesce((stats->>'personal')::int, 0) + ${added}::int)
+        where id = ${importId}`,
+  );
+  return { added };
+}
+
 // ─── Taking it back ─────────────────────────────────────────────────────────
 
 /**
  * Takes a brought-in import back within a day: families, divers and leads it made go (except what was used since: a
- * lesson, a payment, a booking, a lead that moved on), and the guardians it linked are unlinked from GHL again.
+ * lesson, a payment, a booking, a lead that moved on), the guardians it linked are unlinked from GHL again, and the
+ * personal contacts it added leave that list.
  */
 export async function undoSmartImport(tx: Tx, importId: string) {
   const run = await getSmartImport(tx, importId);
@@ -522,6 +553,7 @@ export async function undoSmartImport(tx: Tx, importId: string) {
       sql`update guardians set ghl_contact_id = null, ghl_synced_hash = null
           where id = ${l.guardianId} and ghl_contact_id = ${l.ghlId}`,
     );
+  await removeImportedPersonalContacts(tx, importId);
   await tx.execute(
     sql`update import_runs set status = 'undone', undone_at = now(),
                stats = stats || ${JSON.stringify({ removed, kept })}::jsonb

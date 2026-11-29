@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { displayPhoneIL } from '@rswim/contracts';
 import { isDomainError } from '@rswim/domain-core';
+import { listPersonalContacts } from '@rswim/domain-crm';
 import {
   botPerformance,
   CHAT_FILTERS,
@@ -12,9 +13,15 @@ import {
   type ChatRow,
 } from '@rswim/domain-comms';
 import { Badge, buttonVariants, Card, cn, EmptyState, StatTile } from '@rswim/ui';
-import { ActionButton, ActionForm, SubmitButton, TextareaField } from '@/components/form';
+import { ActionButton, ActionForm, Field, SubmitButton, TextareaField } from '@/components/form';
 import { withSession } from '@/lib/db';
-import { releaseChatAction, replyToChatAction, takeOverChatAction } from './actions';
+import {
+  addPersonalContactAction,
+  releaseChatAction,
+  removePersonalContactAction,
+  replyToChatAction,
+  takeOverChatAction,
+} from './actions';
 import { dismissSuggestionAction, sendSuggestionAction } from '@/components/whatsapp/ghl-actions';
 
 /** Where the conversations live: a swim school's messages, or a freediving club. */
@@ -95,6 +102,13 @@ export async function ChatsList({ base, filter }: { base: ChatsBase; filter: Cha
             {t(`filter.${f}`)}
           </Link>
         ))}
+        <Link
+          href={`${base}/personal`}
+          className="ms-auto min-h-tap rounded-xl px-3 py-2 text-ink-muted"
+          data-testid="chats-personal-link"
+        >
+          {t('personal.link')}
+        </Link>
       </nav>
 
       {chats.length === 0 ? (
@@ -199,6 +213,41 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
         </div>
       </Card>
 
+      {chat.kind === 'lead' || chat.kind === 'unknown' ? (
+        <Card data-testid="chat-personal" data-personal={chat.personal ? 'yes' : 'no'}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold">
+                {chat.personal ? t('personal.on') : t('personal.off')}
+              </p>
+              <p className="text-sm text-ink-muted">
+                {chat.personal ? t('personal.onHint') : t('personal.offHint')}
+              </p>
+            </div>
+            {chat.personal ? (
+              <ActionButton
+                action={removePersonalContactAction}
+                fields={{ phone: chat.phone }}
+                variant="secondary"
+                data-testid="chat-personal-remove"
+              >
+                {t('personal.remove')}
+              </ActionButton>
+            ) : (
+              <ActionButton
+                action={addPersonalContactAction}
+                fields={{ phone: chat.phone, name: chat.name ?? '' }}
+                variant="secondary"
+                confirm={t('personal.confirm')}
+                data-testid="chat-personal-add"
+              >
+                {t('personal.add')}
+              </ActionButton>
+            )}
+          </div>
+        </Card>
+      ) : null}
+
       <Card>
         <ol className="mb-3 flex flex-col gap-2" data-testid="chat-lines">
           {chat.lines.map((m) => (
@@ -255,6 +304,68 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
           />
           <SubmitButton>{t('send')}</SubmitButton>
         </ActionForm>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * The owner's personal contacts: numbers that are not the business's (friends, family). Their messages are not kept,
+ * open no lead and get no bot answer. Added here, from a conversation, or by the smart import from GHL.
+ */
+export async function PersonalContacts({ base }: { base: ChatsBase }) {
+  const t = await getTranslations('chats');
+  const list = await withSession((tx) => listPersonalContacts(tx));
+  return (
+    <div className="flex flex-col gap-4" data-testid="personal-contacts">
+      <div>
+        <Link href={base} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+          {t('back')}
+        </Link>
+      </div>
+      <Card>
+        <h2 className="mb-1 text-lg font-bold">{t('personal.title')}</h2>
+        <p className="mb-3 text-sm text-ink-muted">{t('personal.intro')}</p>
+        <ActionForm action={addPersonalContactAction} testId="personal-add-form">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Field name="phone" label={t('personal.phone')} inputMode="tel" dir="ltr" required />
+            <Field name="name" label={t('personal.name')} />
+          </div>
+          <div>
+            <SubmitButton data-testid="personal-add">{t('personal.addTyped')}</SubmitButton>
+          </div>
+        </ActionForm>
+      </Card>
+      <Card>
+        {list.length === 0 ? (
+          <EmptyState title={t('personal.none')} />
+        ) : (
+          <ul className="flex flex-col divide-y divide-line/60" data-testid="personal-list">
+            {list.map((p) => (
+              <li key={p.phone} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div>
+                  <p className="font-medium" dir="auto">
+                    {p.name ?? displayPhoneIL(p.phone)}
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    <span dir="ltr" className="tabular-nums">
+                      {displayPhoneIL(p.phone)}
+                    </span>
+                    {p.fromImport ? ` · ${t('personal.fromImport')}` : null}
+                  </p>
+                </div>
+                <ActionButton
+                  action={removePersonalContactAction}
+                  fields={{ phone: p.phone }}
+                  variant="ghost"
+                  data-testid="personal-remove"
+                >
+                  {t('personal.remove')}
+                </ActionButton>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </div>
   );

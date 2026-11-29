@@ -7353,6 +7353,25 @@
     },
     "errors": {
       "noSuggestion": "This suggestion was already sent or dropped"
+    },
+    "personal": {
+      "on": "Personal number: the bot does not answer and messages are not kept",
+      "off": "A business number",
+      "onHint": "Messages from this number do not enter the system, open no lead and get no bot answer.",
+      "offHint": "A friend or relative writing to the business number? Mark it personal and the bot will not answer. The lead it opened is removed (unless it booked a trial or joined).",
+      "add": "Personal, do not answer",
+      "remove": "Back to the business",
+      "confirm": "Mark this number as personal? The bot will not answer it, its messages will not be kept and its lead will be removed.",
+      "added": "Marked as personal. The bot will not answer it.",
+      "removed": "The number is the business's again",
+      "title": "Personal contacts",
+      "intro": "Friends and family who write to the business number. Their messages are not kept, open no lead and get no bot answer. A registered family, staff member or diver is always recognised first.",
+      "phone": "Phone",
+      "name": "Name (optional)",
+      "addTyped": "Add to the list",
+      "none": "The list is empty",
+      "fromImport": "from the GHL import",
+      "link": "Personal contacts"
     }
   },
   "ghlBridge": {
@@ -7535,8 +7554,8 @@
     "save": "Save changes",
     "saved": "{n, plural, =0 {Nothing changed} one {One change saved} other {# changes saved}}",
     "applyTitle": "Import",
-    "applyHint": "{customer} customers come in as families (those already here are linked to their contact), {lead} leads and past customers go to the leads list, and {skip} stay out. You can undo for 24 hours.",
-    "applyHintDive": "{customer} customers come in as divers (those already here stay as they are), {lead} leads and past customers go to the leads list, and {skip} stay out. You can undo for 24 hours.",
+    "applyHint": "{customer} customers come in as families (those already here are linked to their contact), {lead} leads and past customers join the leads list, and {skip} not relevant join the personal contacts: the bot will not answer them. You can undo within 24 hours.",
+    "applyHintDive": "{customer} customers come in as divers (those already here stay as they are), {lead} leads and past customers join the leads list, and {skip} not relevant join the personal contacts: the bot will not answer them. You can undo within 24 hours.",
     "apply": "Import now",
     "applyConfirm": "Import the contacts as sorted? Nothing is written to GHL.",
     "applied": "Imported {families} new customers and {leads} leads; {linked} families linked.",
@@ -7552,6 +7571,11 @@
     "pastNote": "Past customer according to GHL",
     "errors": {
       "running": "The sub-account is already being read. Wait for it to finish."
-    }
+    },
+    "donePersonal": "{n, plural, =0 {No contact joined the personal list} one {One contact joined the personal list: the bot will not answer it} other {# contacts joined the personal list: the bot will not answer them}}",
+    "addPersonal": "Add the not relevant ones to the personal contacts",
+    "addPersonalHint": "This import ran before the personal list existed. The {skip} contacts sorted as not relevant can still get a bot answer.",
+    "personalAdded": "{n, plural, =0 {All are already on the list} one {One contact added} other {# contacts added}} to the personal contacts",
+    "toPersonal": "To the personal contacts"
   }
 }

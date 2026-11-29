@@ -612,3 +612,12 @@ verified yet: any real processor; every processor runs as the sandboxed demo pro
 - Not built: a monthly coach report (the assistant's `month_report` answers about a month), and a coach for
   freediving clubs (they have no months in the brain's memory yet).
 - Not verified: real WhatsApp delivery (messaging runs on the fake).
+
+## Personal contacts the bot never answers (2026-11-29)
+
+- "Personal, don't answer" on a lead's or unknown number's conversation, and a list on
+  `/admin/messages/chats/personal` (`/dive/chats/personal`) to add by phone or give a number back to the business.
+- A personal number's messages are not stored, open no lead and wake no bot; marking it removes its open lead (not one
+  that booked a trial or joined) and dismisses its waiting messages. A family, staff member or diver is never hidden.
+- The GHL smart import adds its "not relevant" contacts (undo removes them); an earlier import adds them with one button.
+- Verified: `packages/seed/test/personal-contacts.test.ts`, `ghl-smart-import.test.ts`, RLS sweep.

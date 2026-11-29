@@ -28,7 +28,8 @@ import {
   orgDataKey,
   type ServiceContext,
 } from '@rswim/domain-core';
-import { ghlSettings, saveGhlLocation } from '@rswim/domain-crm';
+import { ghlSettings, isPersonalContact, saveGhlLocation } from '@rswim/domain-crm';
+import { senderOf } from '@rswim/domain-people';
 import type { GhlBridgeClient, GhlSurvey } from '@rswim/integrations';
 import { ghlPullPlan, type GhlPullPlan } from '../policies';
 import { intakeInbound } from './inbox';
@@ -295,7 +296,7 @@ export interface GhlPullResult {
   foreignReplies: number;
   deferred: number;
   /** The contact has no phone GHL would tell us, or GHL refused. */
-  skipped?: 'no_phone' | 'ghl_error';
+  skipped?: 'no_phone' | 'ghl_error' | 'personal';
 }
 
 /**
@@ -333,6 +334,12 @@ export async function runGhlBridgePull(
   }
   const phone = rawPhone ? toE164IL(rawPhone) : null;
   if (!phone) return { ...out, skipped: 'no_phone' };
+  // The owner's personal contact: neither the person's messages nor her answers to them are the business's.
+  if (
+    (await isPersonalContact(tx, phone)) &&
+    (await senderOf(tx, { phoneE164: phone, ghlContactId: contactId })) === null
+  )
+    return { ...out, skipped: 'personal' };
   const ids = list.map((m) => m.id);
   const known = new Set<string>();
   if (ids.length) {
@@ -375,7 +382,7 @@ export async function runGhlBridgePull(
       receivedAt: m.at,
     });
     if (r.outcome === 'duplicate') out.duplicates++;
-    else out.inbound++;
+    else if (r.outcome === 'stored') out.inbound++;
   }
   if (plan.inbound.length)
     await tx

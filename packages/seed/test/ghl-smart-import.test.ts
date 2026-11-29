@@ -4,8 +4,9 @@
  * 1. the worker reads contacts, opportunities and WhatsApp conversations and sorts them, and nothing is saved yet;
  * 2. the owner corrects the sort and brings it in: a family on file is linked (nothing goes to GHL), a new customer
  *    becomes a family with the children the conversation named, leads go to the board with their stage;
- * 3. the import is taken back within a day;
- * 4. changes made here go to GHL only after the owner turns that on.
+ * 3. the contacts sorted "not relevant" join the personal contacts, which no bot answers;
+ * 4. the import is taken back within a day;
+ * 5. changes made here go to GHL only after the owner turns that on.
  * Every phone and name is fake; GHL is the in-memory sub-account and Claude its rules-only stand-in.
  */
 import { randomBytes } from 'node:crypto';
@@ -17,6 +18,7 @@ import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import { connectGhlBridge, loadGhlBridge, setGhlWriteBack } from '@rswim/domain-comms';
 import type { ServiceContext } from '@rswim/domain-core';
 import {
+  addSmartImportPersonal,
   applySmartImport,
   getSmartImport,
   requestSmartImport,
@@ -181,7 +183,14 @@ describe('bringing it in', () => {
     });
     const calls = fake.crm.calls.length;
     const applied = await owner((tx) => applySmartImport(tx, office, runId, TEXTS));
-    expect(applied).toEqual({ households: 1, divers: 0, leads: 2, linked: 1, existingLeads: 0 });
+    expect(applied).toEqual({
+      households: 1,
+      divers: 0,
+      leads: 2,
+      linked: 1,
+      existingLeads: 0,
+      personal: 1,
+    });
     await expect(owner((tx) => applySmartImport(tx, office, runId, TEXTS))).rejects.toThrow(
       'common.errors.notFound',
     );
@@ -224,6 +233,12 @@ describe('bringing it in', () => {
       { phone_e164: '+972508557003', stage: 'new' },
     ]);
     expect(await q(`select 1 from leads where phone_e164 = '+972508557004'`)).toHaveLength(0);
+    // The wrong number joined the personal contacts: when it writes again, no bot answers it.
+    expect(await q(`select phone_e164, name, import_run_id from personal_contacts`)).toEqual([
+      { phone_e164: '+972508557004', name: 'משה', import_run_id: runId },
+    ]);
+    // Bringing it in again after the list existed adds nothing twice.
+    expect(await owner((tx) => addSmartImportPersonal(tx, office, runId))).toEqual({ added: 0 });
     // Nothing was sent to GHL, and nothing asks the worker to.
     expect(fake.crm.calls.length).toBe(calls);
     expect(
@@ -241,6 +256,7 @@ describe('bringing it in', () => {
     expect(await q(`select 1 from leads where source = 'ghl'`)).toHaveLength(0);
     const [g] = await q(`select ghl_contact_id from guardians where id = $1`, [known.id]);
     expect(g.ghl_contact_id).toBeNull();
+    expect(await q(`select 1 from personal_contacts`)).toHaveLength(0);
     expect((await owner((tx) => getSmartImport(tx, runId)))?.status).toBe('undone');
     await expect(owner((tx) => undoSmartImport(tx, runId))).rejects.toThrow(
       'imports.errors.undoClosed',

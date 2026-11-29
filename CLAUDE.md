@@ -160,7 +160,9 @@ transport, and a family with a lesson tomorrow who owes forms gets `forms_remind
 registered diver gets the divers' bot (`diver-bot.ts`): coming dives, passes, missing forms, and booking a session
 (a pass covers it, or the place is held with the link `/dive/me/pay/<bookingId>`). Every conversation sits on one screen
 (`/admin/messages/chats`, `/dive/chats`; `chats.ts` in `@rswim/domain-comms`): the thread by phone, a reply, the bot's
-last 30 days, and "I'm taking over" (`chat_holds`), which keeps every bot quiet for that number until it is given back.
+last 30 days, and "I'm taking over" (`chat_holds`), which keeps every bot quiet for that number until it is given back. Numbers that are
+the owner's own friends and family go on the personal contacts list (`personal_contacts`, `personal.ts` in
+`@rswim/domain-crm`, `/admin/messages/chats/personal`): their messages are never stored, open no lead and get no bot.
 
 The smart import from GHL (feature A2, `smart-import.ts` and `smart-policies.ts` in `@rswim/domain-crm`, worker
 `crm-smart-import`): the owner asks on the GHL page, the worker reads contacts, opportunities and the newest WhatsApp

@@ -652,6 +652,13 @@
       "when": 1795949414963,
       "tag": "0092_platform_support",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795959574559,
+      "tag": "0093_personal_contacts",
+      "breakpoints": true
     }
   ]
 }
