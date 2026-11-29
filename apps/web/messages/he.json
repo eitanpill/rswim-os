@@ -7419,7 +7419,7 @@
       "step1": "ב-GHL, בסאב-אקאונט של העסק: Settings > Private Integrations > Create new integration.",
       "step2": "מסמנים הרשאות: View Locations, View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages. שומרים ומעתיקים את הטוקן.",
       "step3": "מדביקים כאן את מזהה הסאב-אקאונט ואת הטוקן ולוחצים \"שמירה ובדיקה\".",
-      "step4": "ב-GHL: Automation > Workflows > Create workflow. טריגר \"Customer Replied\" עם סינון Reply channel = WhatsApp. פעולה \"Webhook\" (POST) עם הכתובת שמופיעה כאן למעלה. מפרסמים (Publish).",
+      "step4": "ב-GHL: Automation > Workflows > Create workflow. טריגר \"Customer Replied\" עם סינון Reply channel = WhatsApp. פעולה \"Webhook\" (POST) עם הכתובת שמופיעה כאן למעלה. בפעולת \"Custom webhook\" הגוף הוא '{\"contact_id\": \"{{contact.id}}\"}'. מפרסמים (Publish).",
       "step5": "שולחים הודעת וואטסאפ למספר של העסק ובודקים שהיא מופיעה במסך השיחות עם הצעת תשובה של הבוט.",
       "step6": "אחרי כמה ימים במצב צל, ורק אחרי שכיביתם את הבוט הישן ב-GHL, לוחצים \"להעביר לבוט שלנו\"."
     },

@@ -7419,7 +7419,7 @@
       "step1": "In GHL, in the business's sub-account: Settings > Private Integrations > Create new integration.",
       "step2": "Tick the scopes: View Locations, View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages. Save and copy the token.",
       "step3": "Paste the sub-account ID and the token here and press \"Save and check\".",
-      "step4": "In GHL: Automation > Workflows > Create workflow. Trigger \"Customer Replied\" filtered on Reply channel = WhatsApp. Action \"Webhook\" (POST) with the URL shown above. Publish.",
+      "step4": "In GHL: Automation > Workflows > Create workflow. Trigger \"Customer Replied\" filtered to Reply channel = WhatsApp. Action \"Webhook\" (POST) to the address shown above. With a \"Custom webhook\" action the body is '{\"contact_id\": \"{{contact.id}}\"}'. Publish it.",
       "step5": "Send a WhatsApp message to the business's number and check it shows on the conversations screen with the bot's suggested answer.",
       "step6": "After a few days in shadow mode, and only after you turned off the old bot in GHL, press \"Switch to our bot\"."
     },

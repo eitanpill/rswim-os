@@ -12,8 +12,10 @@ import { GHL_BRIDGE_PULL_REQUESTED } from './ghl-bridge';
 
 const { ghlConnections } = schema;
 
-/** Where GHL's workflow puts the contact: its standard webhook (contact_id) or a custom body (contactId). */
+/** Where GHL's workflow puts the contact: its standard webhook (contact_id) or a custom body (contactId, or id). */
 const HookBody = z.looseObject({
+  /** A "Custom webhook" body written by hand: `{"id": "{{contact.id}}"}`. */
+  id: z.string().optional(),
   contact_id: z.string().optional(),
   contactId: z.string().optional(),
   contact: z.looseObject({ id: z.string().optional() }).optional(),
@@ -32,7 +34,8 @@ export function hookContactId(body: unknown): string | null {
     d.contactId ??
     d.contact?.id ??
     d.customData?.contact_id ??
-    d.customData?.contactId;
+    d.customData?.contactId ??
+    d.id;
   return id && /^[A-Za-z0-9_-]{6,64}$/.test(id) ? id : null;
 }
 
