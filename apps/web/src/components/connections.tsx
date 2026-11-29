@@ -85,7 +85,7 @@ export async function ConnectionsView({ vertical }: { vertical: 'swim' | 'dive' 
     {
       key: 'bot',
       state: !botInPlan ? 'notInPlan' : rules.botEnabled ? 'on' : 'off',
-      href: !botInPlan ? plan : swim ? '/admin/messages/bot' : null,
+      href: !botInPlan ? plan : swim ? '/admin/bot' : '/dive/bot',
     },
     { key: 'triage', state: rules.aiTriage ? 'on' : 'off', href: swim ? '/admin/policies' : null },
   ];

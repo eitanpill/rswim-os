@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import {
   DEFAULT_ORG_RULES,
@@ -22,6 +23,9 @@ import { dmy, todayIL } from '@/lib/options';
 import { createPolicyVersionAction } from './actions';
 import { PolicyFieldInput } from './policy-field';
 import { SECTION_ORDER } from './sections';
+
+/** The bot's switches live on the bot settings screen (`/admin/bot`), not here. */
+const BOT_FIELDS = new Set(['comms.bot_enabled', 'comms.lead_bot_enabled']);
 
 type Search = { venue?: string; program?: string };
 
@@ -166,35 +170,55 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
                   {tp(`sections.${s.key}`)}
                 </summary>
                 <div className="mt-2 flex flex-col gap-3">
-                  {s.fields.map((f) => (
-                    <PolicyFieldInput
-                      key={f.path}
-                      field={f}
-                      label={tp(`fields.${f.path}`)}
-                      value={getRule(base, f.path)}
-                      isOrg={isOrg}
-                      inherited={
-                        parent
-                          ? t('inherited', {
-                              value: describe(f, getRule(parent.rules, f.path), tp, t),
-                              source: sourceOf(parent, f.path),
-                            })
-                          : undefined
-                      }
-                      options={
-                        f.type === 'enum' || f.type === 'multi'
-                          ? f.options.map((o) => ({ value: o, label: tp(`options.${o}`) }))
-                          : []
-                      }
-                      labels={{
-                        inherit: t('inherit'),
-                        yes: t('yes'),
-                        no: t('no'),
-                        override: t('override'),
-                        unit: f.type === 'int' && f.unit ? tp(`units.${f.unit}`) : '',
-                      }}
-                    />
-                  ))}
+                  {s.key === 'comms' ? (
+                    <p className="text-sm" data-testid="policy-bot-moved">
+                      {t('botMoved')}{' '}
+                      <Link href="/admin/bot" className="text-brand-ink underline">
+                        {t('botMovedLink')}
+                      </Link>
+                    </p>
+                  ) : null}
+                  {s.fields.map((f) =>
+                    BOT_FIELDS.has(f.path) ? (
+                      // The bot is set on its own screen; a new version keeps what the last one said.
+                      <input
+                        key={f.path}
+                        type="hidden"
+                        name={`r:${f.path}`}
+                        value={
+                          getRule(base, f.path) === undefined ? '' : String(getRule(base, f.path))
+                        }
+                      />
+                    ) : (
+                      <PolicyFieldInput
+                        key={f.path}
+                        field={f}
+                        label={tp(`fields.${f.path}`)}
+                        value={getRule(base, f.path)}
+                        isOrg={isOrg}
+                        inherited={
+                          parent
+                            ? t('inherited', {
+                                value: describe(f, getRule(parent.rules, f.path), tp, t),
+                                source: sourceOf(parent, f.path),
+                              })
+                            : undefined
+                        }
+                        options={
+                          f.type === 'enum' || f.type === 'multi'
+                            ? f.options.map((o) => ({ value: o, label: tp(`options.${o}`) }))
+                            : []
+                        }
+                        labels={{
+                          inherit: t('inherit'),
+                          yes: t('yes'),
+                          no: t('no'),
+                          override: t('override'),
+                          unit: f.type === 'int' && f.unit ? tp(`units.${f.unit}`) : '',
+                        }}
+                      />
+                    ),
+                  )}
                 </div>
               </details>
             ))}

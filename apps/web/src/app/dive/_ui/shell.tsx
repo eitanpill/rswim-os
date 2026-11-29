@@ -31,6 +31,7 @@ const PAGE_ICON: Record<DivePage, ReactNode> = {
   chats: di.phone,
   whatsapp: di.phone,
   ghl: di.anchor,
+  bot: di.phone,
 };
 
 /**
