@@ -95,7 +95,7 @@ export async function listChats(
 ): Promise<ChatRow[]> {
   const filter =
     q.filter === 'waiting'
-      ? sql`where (coalesce(o.n, 0) > 0 or coalesce(s.n, 0) > 0) and h.id is null`
+      ? sql`where coalesce(o.n, 0) > 0 or coalesce(s.n, 0) > 0`
       : q.filter === 'held'
         ? sql`where h.id is not null`
         : sql``;
