@@ -62,7 +62,10 @@ beforeAll(async () => {
   const [s] = await q(
     `select s.id from sessions s where s.organization_id = $1 and s.status = 'scheduled'
        and s.starts_at > now() + interval '1 day'
-       and s.date <= current_date + 6 order by s.starts_at limit 1`,
+       and s.date <= current_date + 6
+       -- The seed's own sick-instructor case already looks for a substitute for some lesson; not that one.
+       and not exists (select 1 from substitute_requests r where r.session_id = s.id)
+     order by s.starts_at limit 1`,
     [DEMO_ORG.id],
   );
   await q(`delete from session_staff where session_id = $1`, [s.id]);
