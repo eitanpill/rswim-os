@@ -24,7 +24,7 @@ let shared: string;
 let ownDb: string;
 const schoolDb = (orgId: string): Promise<Db> => Promise.resolve(orgId === ownDb ? other.db : t.db);
 
-const newUser = async (db: TestDatabase, label: string, id = randomUUID()) => {
+const newUser = async (db: TestDatabase, label: string, id: string = randomUUID()) => {
   await db.pool.query(`insert into auth.users (id, email) values ($1, $2)`, [
     id,
     `${label}-${id.slice(0, 8)}@example.test`,
@@ -32,7 +32,7 @@ const newUser = async (db: TestDatabase, label: string, id = randomUUID()) => {
   return id;
 };
 
-const newOrg = async (db: TestDatabase, slug: string, id = randomUUID()) => {
+const newOrg = async (db: TestDatabase, slug: string, id: string = randomUUID()) => {
   await db.pool.query(`insert into organizations (id, slug, name) values ($1, $2, $3)`, [
     id,
     slug,
