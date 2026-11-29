@@ -26,6 +26,10 @@ be undone for 24 hours. Extra scope for the Private Integration: `opportunities.
 Changes made here reach the GHL contacts only when the owner turns on "updating GHL from here" on the connection card
 (`ghl_connections.write_back`).
 
+Contacts sorted "not relevant" (with a phone, not already on file) join the owner's personal contacts
+(`personal_contacts`, `personal.ts` in `@rswim/domain-crm`): their WhatsApp messages are not stored, open no lead and get
+no bot answer. An import brought in before that list existed adds them with one button on its "brought in" card.
+
 ## How it works
 
 ```

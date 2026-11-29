@@ -72,5 +72,6 @@ export async function ingestInboundMessage(
       },
     ),
   );
+  if (result.outcome === 'personal') return 'ignored';
   return result.outcome === 'duplicate' ? 'duplicate' : result;
 }

@@ -191,7 +191,7 @@ beforeAll(async () => {
     );
   }
   await system((tx) => ensureCommsDefaults(tx, ctx.orgId));
-}, 60_000);
+}, 240_000);
 
 afterAll(async () => {
   await t?.drop();

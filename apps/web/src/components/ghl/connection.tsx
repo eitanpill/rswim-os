@@ -10,6 +10,7 @@ import {
   disconnectGhlBridgeAction,
   ghlWriteBackAction,
 } from '@/components/whatsapp/ghl-actions';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { withSession } from '@/lib/db';
 
 const STEPS = ['step1', 'step2', 'step3'] as const;
@@ -69,6 +70,7 @@ export async function GhlConnectionView({
             {conn.checkedAt === null ? (
               <p className="text-sm text-ink-muted" data-testid="ghl-connection-pending">
                 {t('checkPending')}
+                <AutoRefresh />
               </p>
             ) : conn.checkError ? (
               <p

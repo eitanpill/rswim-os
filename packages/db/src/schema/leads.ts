@@ -80,3 +80,27 @@ export const leads = pgTable(
     check('leads_who_check', sql`${t.name} is not null or ${t.phoneE164} is not null`),
   ],
 );
+
+/**
+ * The owner's personal contacts (friends, family): a number here is not the business's. Its WhatsApp messages are not
+ * stored, open no lead and get no bot answer, unless the number is on file as a family, staff member or diver. The
+ * owner adds one by hand or from a conversation, and the smart import from GHL adds the contacts she sorted as "not
+ * relevant" (`import_run_id`, so taking the import back takes them out too).
+ */
+export const personalContacts = pgTable(
+  'personal_contacts',
+  {
+    id: id(),
+    organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    phoneE164: text('phone_e164').notNull(),
+    name: text('name'),
+    importRunId: uuid('import_run_id'),
+    addedBy: uuid('added_by'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique('personal_contacts_org_id').on(t.organizationId, t.id),
+    unique('personal_contacts_phone').on(t.organizationId, t.phoneE164),
+  ],
+);

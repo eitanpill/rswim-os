@@ -4,3 +4,4 @@ export * from './lead-policies';
 export * from './leads';
 export * from './smart-policies';
 export * from './smart-import';
+export * from './personal';
