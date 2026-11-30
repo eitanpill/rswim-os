@@ -289,9 +289,15 @@ describe('demo seed', () => {
         DEMO_ORG.id,
       ]),
     ).toEqual([{ status: 'held', hold_reason: 'rest_window' }]);
+    // Still waiting, on a Sunday morning ahead, whatever day the data is built on.
     expect(
-      await rows(`select status from broadcasts where organization_id = $1`, [DEMO_ORG.id]),
-    ).toEqual([{ status: 'scheduled' }]);
+      await rows(
+        `select status, scheduled_for > now() ahead,
+                to_char(scheduled_for at time zone 'Asia/Jerusalem', 'D HH24:MI') at
+         from broadcasts where organization_id = $1`,
+        [DEMO_ORG.id],
+      ),
+    ).toEqual([{ status: 'scheduled', ahead: true, at: '1 10:00' }]);
   });
 
   it('sets up Phase 6: last month drafted with a dispute, a substitute offer for Noa and applicants', async () => {
