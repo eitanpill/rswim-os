@@ -5,9 +5,16 @@ import { verifyGhlWebhook } from '@rswim/integrations';
 import { acrossSchools } from '@/lib/db';
 
 /**
+ * The key for GHL's retired `x-wh-signature` header (RSA). Local runs and the E2E suite sign their own test events
+ * with it; a production deployment checks GHL's current signature only, whatever its environment holds.
+ */
+const legacyKey = () =>
+  process.env.RSWIM_ENV === 'production' ? null : (process.env.GHL_WEBHOOK_PUBLIC_KEY ?? null);
+
+/**
  * POST /api/webhooks/ghl: ContactCreate / ContactUpdate and InboundMessage (a family's WhatsApp) from LeadYourWay (GHL).
- * Verifies GHL's signature: `X-GHL-Signature` (Ed25519, GHL's published key) or, while GHL still sends it, the legacy
- * `x-wh-signature` (RSA, GHL_WEBHOOK_PUBLIC_KEY). Stores the event once and queues it; the worker applies it. Always answers fast: GHL retries on errors, and duplicates are dropped by id.
+ * Verifies GHL's signature: `X-GHL-Signature` (Ed25519, GHL's published key). Stores the event once and queues it; the
+ * worker applies it. Always answers fast: GHL retries on errors, and duplicates are dropped by id.
  */
 export async function POST(request: NextRequest) {
   const raw = await request.text();
@@ -17,7 +24,7 @@ export async function POST(request: NextRequest) {
       ghlSignature: request.headers.get('x-ghl-signature'),
       whSignature: request.headers.get('x-wh-signature'),
     },
-    { rsa: process.env.GHL_WEBHOOK_PUBLIC_KEY ?? null },
+    { rsa: legacyKey() },
   );
   if (!verified) {
     return new NextResponse('bad signature', { status: 401 });

@@ -229,7 +229,8 @@ export function verifyGhlSignature(
 /**
  * GHL's current webhook key (Ed25519, header `X-GHL-Signature`), as GHL publishes it in its webhook integration guide
  * (marketplace.gohighlevel.com/docs/webhook/WebhookIntegrationGuide, read 2026-11-27). The RSA `x-wh-signature` is
- * GHL's legacy header, announced for deprecation on 2026-09-01; it stays accepted with GHL_WEBHOOK_PUBLIC_KEY.
+ * GHL's legacy header, announced for deprecation on 2026-09-01; it is checked only where the caller passes a key
+ * (local runs and the E2E suite).
  */
 export const GHL_ED25519_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAi2HR1srL4o18O8BRa7gVJY7G7bupbN3H9AwJrHCDiOg=

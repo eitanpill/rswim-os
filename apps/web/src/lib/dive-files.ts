@@ -2,10 +2,10 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { UPLOAD_MAX_BYTES } from '@rswim/contracts';
 import { DomainError } from '@rswim/domain-core';
 import {
   LocalDiskStore,
-  MAX_UPLOAD_BYTES,
   sniffUpload,
   SupabaseStore,
   UPLOAD_KINDS,
@@ -44,7 +44,7 @@ export async function storeUpload(
   file: File,
   purpose: DivePurpose,
 ): Promise<{ path: string; mime: string; sizeBytes: number }> {
-  if (file.size > MAX_UPLOAD_BYTES) throw new DomainError('dive.errors.uploadTooBig');
+  if (file.size > UPLOAD_MAX_BYTES) throw new DomainError('dive.errors.uploadTooBig');
   const store = fileStore();
   if (!store) throw new DomainError('dive.errors.uploadUnavailable');
   const bytes = new Uint8Array(await file.arrayBuffer());

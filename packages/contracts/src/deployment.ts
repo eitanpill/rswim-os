@@ -3,7 +3,8 @@
  * app's health check answers 503 when this finds a problem, so a mistake shows up at deploy time and in the uptime
  * monitor, not as a fake payment or a persona sign-in in front of a real school (docs/saas/DEPLOY.md).
  *
- * Only names are ever reported, never values: the result goes to logs and to a public health endpoint.
+ * Only names are ever reported, never values, and only to the logs: the public health check says that something is
+ * wrong, not what.
  * Staging and local runs are not checked: staging keeps its fakes on until each provider's account exists.
  */
 

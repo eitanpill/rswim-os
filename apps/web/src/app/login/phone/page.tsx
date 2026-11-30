@@ -12,7 +12,8 @@ export default async function PhoneLoginPage({
 }) {
   const { phone, error, join, invite } = await searchParams;
   // Came from a club's join link: the actions check the club and send the visitor back to it. From a personal
-  // invite: the number it was sent to is ready, and the visitor goes back to the invite to enter.
+  // invite: the visitor types the number it was sent to (the page only says how it ends: a link can be passed on,
+  // and the number is the invited person's), then goes back to the invite to enter.
   const invited = invite
     ? await acrossSchools(
         (d) => inviteByToken(d, invite),
@@ -61,11 +62,15 @@ export default async function PhoneLoginPage({
               inputMode="tel"
               autoComplete="tel"
               placeholder="050-0000000"
-              defaultValue={invited ? invited.phoneE164.replace(/^\+972/, '0') : undefined}
               dir="ltr"
               required
               className={inputClass}
             />
+            {invited ? (
+              <span className="text-sm text-ink-muted" data-testid="invite-phone-hint">
+                {t('inviteHint', { lastDigits: invited.phoneE164.slice(-2) })}
+              </span>
+            ) : null}
           </label>
           <Button type="submit" size="full">
             {t('sendCode')}

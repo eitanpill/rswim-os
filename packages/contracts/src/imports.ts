@@ -19,9 +19,8 @@ export const IMPORT_KINDS_BY_VERTICAL = {
 export const IMPORT_STATUSES = ['draft', 'running', 'succeeded', 'failed', 'undone'] as const;
 export type ImportStatus = (typeof IMPORT_STATUSES)[number];
 
-/** One file's limits: rows read, bytes uploaded. */
+/** How many rows of one file are read (its size limit is every upload's, `UPLOAD_MAX_BYTES`). */
 export const IMPORT_MAX_ROWS = 3000;
-export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 /** An import can be taken back for this long after it was saved. */
 export const IMPORT_UNDO_HOURS = 24;
 
