@@ -887,6 +887,20 @@ export async function dismissInsight(
 // ─── Command center ─────────────────────────────────────────────────────────
 
 /** The owner's home numbers: today's lessons, this month's money, places held now and a month ago. */
+/** Today's scheduled lessons in time order (owner home), each with its group and how many children hold a seat. */
+export async function todayLessons(tx: Tx, today: string, limit = 6) {
+  return rows<{ id: string; time: string; group: string; children: number }>(
+    tx,
+    sql`select s.id, to_char(s.starts_at at time zone 'Asia/Jerusalem', 'HH24:MI') as time, t.name as "group",
+          (select count(*) from enrollments e where e.class_template_id = s.class_template_id
+             and e.status in ('active', 'cancel_requested') and e.starts_on <= s.date
+             and (e.ends_on is null or e.ends_on > s.date))::int children
+        from sessions s join class_templates t on t.id = s.class_template_id
+       where s.status = 'scheduled' and s.date = ${today}::date
+       order by s.starts_at limit ${limit}`,
+  );
+}
+
 export async function homeSummary(tx: Tx, today: string) {
   const period = today.slice(0, 7);
   const [money] = await moneyByMonth(tx, { from: period, to: period });

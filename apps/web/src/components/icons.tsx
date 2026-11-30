@@ -17,6 +17,35 @@ const Icon = ({ children }: { children: ReactNode }) => (
 );
 
 export const icons = {
+  chat: (
+    <Icon>
+      <path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.4-5.2A8.5 8.5 0 1 1 21 12z" />
+    </Icon>
+  ),
+  userPlus: (
+    <Icon>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M19 8v6M22 11h-6" />
+    </Icon>
+  ),
+  bot: (
+    <Icon>
+      <rect x="4" y="8" width="16" height="12" rx="3" />
+      <path d="M12 4v4M9 14h.01M15 14h.01" />
+    </Icon>
+  ),
+  bulb: (
+    <Icon>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
+    </Icon>
+  ),
+  chevron: (
+    <Icon>
+      <path d="m15 18-6-6 6-6" />
+    </Icon>
+  ),
   today: (
     <Icon>
       <path d="M3 10.5 12 3l9 7.5V21H3z" />
