@@ -122,7 +122,7 @@ version new signatures use, and earlier signatures keep pointing at the text the
 Documents are stored through `FileStore` (`@rswim/integrations`): the local disk with `RSWIM_FILES_FAKE=1` (local, E2E)
 and on the live demo, or Supabase Storage (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, private bucket
 `RSWIM_FILES_BUCKET`, default `dive-documents`). Uploads are checked by their first bytes (JPG, PNG, WEBP, PDF, up to
-8MB) and served only through `/api/dive/files/[id]`, which reads the `files` row as the signed-in person (RLS: the
+4 MB, `UPLOAD_MAX_BYTES`) and served only through `/api/dive/files/[id]`, which reads the `files` row as the signed-in person (RLS: the
 club's staff, or the diver who uploaded it). Without a store, forms are signed without attachments.
 
 The demo seeds sample texts (invented, not legal or medical advice), a signature behind every date already on a

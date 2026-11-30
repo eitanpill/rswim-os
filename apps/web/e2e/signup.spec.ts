@@ -147,6 +147,16 @@ test('the sign-in page links owners to sign-up', async ({ page }) => {
   await expect(page).toHaveURL(/\/signup$/);
 });
 
+test('the check-your-inbox screen also shows the way back in to someone who already has an account', async ({
+  page,
+}) => {
+  // The answer to a sign-up is the same whether or not the email has an account, so this screen serves both.
+  await page.goto('/signup?sent=dana%40example.test');
+  await expect(page.getByTestId('signup-sent')).toContainText('dana@example.test');
+  await page.getByTestId('signup-have-account').getByRole('link').click();
+  await expect(page).toHaveURL(/\/login\/forgot$/);
+});
+
 test('an owner who forgot the password finds the way to a new one', async ({ page }) => {
   await page.goto('/login');
   await page.getByTestId('forgot-link').click();

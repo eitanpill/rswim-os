@@ -25,3 +25,4 @@ export * from './ghl-import';
 export * from './ai';
 export * from './lodging';
 export * from './deployment';
+export * from './uploads';

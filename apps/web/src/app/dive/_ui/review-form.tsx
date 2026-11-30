@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
-import { ActionForm, Field, SubmitButton } from '@/components/form';
+import { UPLOAD_MAX_BYTES } from '@rswim/contracts';
+import { ActionForm, Field, FileField, SubmitButton } from '@/components/form';
 import { reviewAction } from '../forms-actions';
 
 /** The office clears a health declaration (with a doctor's note) or refuses it. */
@@ -11,16 +12,19 @@ export async function ReviewForm({
   uploads: boolean;
 }) {
   const t = await getTranslations('dive.forms');
+  const tErrors = await getTranslations('dive.errors');
   return (
     <ActionForm action={reviewAction} testId={`review-${signatureId}`}>
       <input type="hidden" name="signatureId" value={signatureId} />
       <Field name="note" label={t('reviewNote')} placeholder={t('reviewNotePlaceholder')} />
       {uploads ? (
-        <Field
+        <FileField
           name="document"
-          type="file"
           accept="image/jpeg,image/png,image/webp,application/pdf"
           label={t('uploadDoctor')}
+          hint={t('uploadHint')}
+          maxBytes={UPLOAD_MAX_BYTES}
+          tooBig={tErrors('uploadTooBig')}
           className="py-2 text-sm"
         />
       ) : null}

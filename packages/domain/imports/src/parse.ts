@@ -3,7 +3,7 @@
  * Excel still saves, with commas, semicolons or tabs, and a Google sheet shared by link (read as CSV).
  */
 import ExcelJS from 'exceljs';
-import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS } from '@rswim/contracts';
+import { IMPORT_MAX_ROWS, UPLOAD_MAX_BYTES } from '@rswim/contracts';
 import { DomainError } from '@rswim/domain-core';
 
 export interface Table {
@@ -170,6 +170,6 @@ export async function fetchSheet(link: string, fetchImpl: typeof fetch = fetch):
     throw new DomainError('imports.errors.sheetPrivate');
   }
   const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.byteLength > IMPORT_MAX_BYTES) throw new DomainError('imports.errors.tooLarge');
+  if (bytes.byteLength > UPLOAD_MAX_BYTES) throw new DomainError('imports.errors.tooLarge');
   return toTable(parseCsv(decodeText(bytes)));
 }

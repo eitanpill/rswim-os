@@ -42,6 +42,16 @@ export default async function SignupPage({
             {t('signIn')}
           </Link>
         </p>
+        {/* The screen is the same for an email that already has an account (no link is sent to it). */}
+        <p className="mt-2 text-center text-sm" data-testid="signup-have-account">
+          {t('resend.haveAccount')}{' '}
+          <Link
+            href="/login/forgot"
+            className="font-medium text-brand-ink underline-offset-4 hover:underline"
+          >
+            {t('resend.reset')}
+          </Link>
+        </p>
       </LoginFrame>
     );
   }

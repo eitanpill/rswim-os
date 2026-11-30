@@ -18,12 +18,10 @@ import { withControlPlane } from '@/lib/db';
 import type { FormState } from '@/lib/form-state';
 import { runForm } from '@/lib/forms';
 import { sandboxCardAnswer, startCardSetup } from '@/lib/platform-card';
+import { safeInternalPath } from '@/lib/safe-path';
 
 /** Only a path on this site, so a crafted link cannot send the owner elsewhere after the card page. */
-const safeBack = (v: FormDataEntryValue | null) => {
-  const s = typeof v === 'string' ? v : '';
-  return s.startsWith('/') && !s.startsWith('//') && !s.includes('\\') ? s : '/billing';
-};
+const safeBack = (v: FormDataEntryValue | null) => safeInternalPath(v, '/billing');
 
 const REFRESH = ['/billing', '/admin/plan'];
 

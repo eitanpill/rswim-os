@@ -5,6 +5,7 @@ import {
   IMPORT_FIELDS,
   IMPORT_MAX_ROWS,
   IMPORT_UNDO_HOURS,
+  UPLOAD_MAX_BYTES,
   type ImportKind,
 } from '@rswim/contracts';
 import {
@@ -26,7 +27,15 @@ import {
   undoImportAction,
   uploadImportAction,
 } from '@/lib/import-actions';
-import { ActionButton, ActionForm, CheckboxField, Field, SelectField, SubmitButton } from './form';
+import {
+  ActionButton,
+  ActionForm,
+  CheckboxField,
+  Field,
+  FileField,
+  SelectField,
+  SubmitButton,
+} from './form';
 
 type Base = '/admin/import' | '/dive/import';
 
@@ -55,12 +64,13 @@ export async function ImportHome({ base, kinds }: { base: Base; kinds: readonly 
               label={t('upload.kind')}
               options={kinds.map((k) => ({ value: k, label: t(`kinds.${k}`) }))}
             />
-            <Field
+            <FileField
               name="file"
-              type="file"
               accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               label={t('upload.file')}
               hint={t('upload.fileHint', { max: IMPORT_MAX_ROWS })}
+              maxBytes={UPLOAD_MAX_BYTES}
+              tooBig={t('errors.tooLarge')}
               className="py-2 text-sm"
             />
             <Field

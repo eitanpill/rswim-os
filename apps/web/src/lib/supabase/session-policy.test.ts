@@ -5,6 +5,7 @@ import {
   sessionCookieOptions,
   sessionTooOld,
   signedInAt,
+  tooOldForNewPassword,
 } from './session-policy';
 
 const DAY = 24 * 60 * 60;
@@ -79,5 +80,40 @@ describe('signedInAt / sessionTooOld', () => {
       { amr: [{ timestamp: 0 }] },
     ])
       expect(sessionTooOld(claims, now)).toBe(false);
+  });
+});
+
+describe('tooOldForNewPassword', () => {
+  const now = new Date('2026-11-30T12:00:00Z');
+  const minutesAgo = (m: number) => ({
+    amr: [{ method: 'otp', timestamp: Math.floor(now.getTime() / 1000) - m * 60 }],
+  });
+
+  it('accepts the session a reset link has just made', () => {
+    expect(tooOldForNewPassword(minutesAgo(0), now)).toBe(false);
+    expect(tooOldForNewPassword(minutesAgo(5), now)).toBe(false);
+    expect(tooOldForNewPassword(minutesAgo(60), now)).toBe(false);
+    // The sign-in service's clock a little ahead of ours.
+    expect(tooOldForNewPassword(minutesAgo(-2), now)).toBe(false);
+  });
+
+  it('refuses a session that has been open for a while', () => {
+    expect(tooOldForNewPassword(minutesAgo(61), now)).toBe(true);
+    expect(tooOldForNewPassword(minutesAgo(60 * 24 * 30), now)).toBe(true);
+  });
+
+  it('goes by when the session began, not by its latest step', () => {
+    const claims = {
+      amr: [
+        { method: 'password', timestamp: Math.floor(now.getTime() / 1000) - 3 * DAY },
+        { method: 'totp', timestamp: Math.floor(now.getTime() / 1000) - 60 },
+      ],
+    };
+    expect(tooOldForNewPassword(claims, now)).toBe(true);
+  });
+
+  it('does not refuse a token without a sign-in time', () => {
+    for (const claims of [null, undefined, {}, { amr: [] }, { amr: [{ timestamp: 'x' }] }])
+      expect(tooOldForNewPassword(claims, now)).toBe(false);
   });
 });

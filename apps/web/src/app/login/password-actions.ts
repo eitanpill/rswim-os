@@ -5,9 +5,11 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
+import { emailRefusal } from '@/lib/auth/email-errors';
 import type { FormState } from '@/lib/form-state';
 import { supabaseEnv } from '@/lib/supabase/env';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { signedInAt, tooOldForNewPassword } from '@/lib/supabase/session-policy';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 const Password = z.string().min(8).max(72);
@@ -25,7 +27,8 @@ async function origin(): Promise<string> {
  * implicit flow (the session arrives in the link itself), so it works in whichever browser opens it: someone who asked
  * in the store app usually opens the email in Safari, which never saw the app's cookies. It goes through
  * /auth/confirm, the redirect address Supabase already allows, which passes it on to /login/reset. The answer is the
- * same whether or not the email has an account, so the form can't be used to find out who has one.
+ * same whether or not the email has an account, on a second ask inside a minute too, so the form can't be used to
+ * find out who has one.
  */
 export async function sendResetLinkAction(_: FormState, fd: FormData): Promise<FormState> {
   const t = await getTranslations('login.forgot');
@@ -40,8 +43,12 @@ export async function sendResetLinkAction(_: FormState, fd: FormData): Promise<F
     redirectTo: `${await origin()}/auth/confirm?next=/login/reset`,
   });
   if (error) {
-    const tooSoon = error.status === 429 || /rate|seconds|security purposes/i.test(error.message);
-    return { ok: false, errors: {}, message: t(tooSoon ? 'errors.tooSoon' : 'errors.failed') };
+    // Supabase only refuses to send where there is an account to send to, so both refusals get the answer a send
+    // gets. The hourly allowance is worth a line in the log: while it lasts no reset link goes out at all.
+    const refusal = emailRefusal(error);
+    if (refusal === 'other') return { ok: false, errors: {}, message: t('errors.failed') };
+    if (refusal === 'send_limit')
+      console.warn('forgot password: the hourly email allowance is used up');
   }
   return { ok: true, errors: {}, message: t('sent'), savedAt: Date.now() };
 }
@@ -50,6 +57,8 @@ export async function sendResetLinkAction(_: FormState, fd: FormData): Promise<F
  * Sets the new password. The reset screen passes on the session that arrived in the link (`access_token` and
  * `refresh_token`, read from the address's fragment in the browser); a link that was already turned into a session
  * cookie (a template that uses a token hash) needs none. Then the person is signed in and goes home.
+ * Only the sign-in a link has just made may do this (`tooOldForNewPassword`): a session that has been open for a
+ * while is told to ask for a link, so having someone's unlocked phone is not enough to take the account over.
  */
 export async function setNewPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
   const t = await getTranslations('login.reset');
@@ -69,6 +78,9 @@ export async function setNewPasswordAction(_: FormState, fd: FormData): Promise<
   }
   const { data } = await supabase.auth.getUser();
   if (!data.user) return { ok: false, errors: {}, message: t('errors.expired') };
+  const claims = (await supabase.auth.getClaims()).data?.claims;
+  if (!signedInAt(claims)) console.warn('new password: the session has no sign-in time');
+  if (tooOldForNewPassword(claims)) return { ok: false, errors: {}, message: t('errors.expired') };
   const { error } = await supabase.auth.updateUser({ password: password.data });
   if (error) {
     const same = error.code === 'same_password' || /different from the old/i.test(error.message);

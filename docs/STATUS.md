@@ -456,7 +456,7 @@ verified yet: any real processor; every processor runs as the sandboxed demo pro
 ## Importing from the previous system, SaaS stage 5 (2026-11-17)
 - `/admin/import` (swim: families, team) and `/dive/import` (club: divers, team), linked from "more", the first-steps
   screen and the club's setup. The owner uploads an Excel (.xlsx) or CSV file (UTF-8 or Hebrew Windows encoding;
-  comma, semicolon or tab) or pastes a Google Sheets link shared by link, up to 3,000 rows and 5 MB
+  comma, semicolon or tab) or pastes a Google Sheets link shared by link, up to 3,000 rows and 4 MB
   (`@rswim/domain-imports`).
 - Columns are placed by Hebrew and English header rules; with `ANTHROPIC_API_KEY` the columns the rules could not
   place go to Claude (Haiku), which sees only the headers and two samples per column with every digit masked. The

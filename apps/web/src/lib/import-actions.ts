@@ -7,7 +7,7 @@
  */
 import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
-import { IMPORT_KINDS_BY_VERTICAL, IMPORT_MAX_BYTES, ImportKind } from '@rswim/contracts';
+import { IMPORT_KINDS_BY_VERTICAL, ImportKind, UPLOAD_MAX_BYTES } from '@rswim/contracts';
 import { DomainError, toDomainError } from '@rswim/domain-core';
 import {
   CommitInput,
@@ -37,7 +37,7 @@ async function readSource(fd: FormData): Promise<{ table: Table; fileName: strin
   const file = chosenFile(fd, 'file');
   const link = String(fd.get('sheetUrl') ?? '').trim();
   if (file) {
-    if (file.size > IMPORT_MAX_BYTES) throw new DomainError('imports.errors.tooLarge');
+    if (file.size > UPLOAD_MAX_BYTES) throw new DomainError('imports.errors.tooLarge');
     return {
       table: await readTable(file.name, new Uint8Array(await file.arrayBuffer())),
       fileName: file.name,
