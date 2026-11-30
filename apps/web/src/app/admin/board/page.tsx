@@ -32,7 +32,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
-        icon={icons.file}
+        icon={icons.board}
         title={t('title')}
         subtitle={t('subtitle')}
         actions={

@@ -2317,7 +2317,8 @@
       "title": "טפסים ותקנון",
       "allDone": "כל הטפסים חתומים",
       "accepted": "חתימות שנרשמו ({n})"
-    }
+    },
+    "count": "{n, plural, one {משפחה אחת} other {# משפחות}}"
   },
   "people": {
     "errors": {

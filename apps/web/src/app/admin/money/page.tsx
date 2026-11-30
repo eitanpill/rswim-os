@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { debtsDashboard } from '@rswim/domain-billing';
-import { Badge, Card, EmptyState, PageHeader } from '@rswim/ui';
+import { Badge, Card, cn, EmptyState, PageHeader } from '@rswim/ui';
 import { ActionForm, Field, SubmitButton } from '@/components/form';
 import { money } from '@/lib/billing';
 import { withSession } from '@/lib/db';
@@ -11,6 +11,13 @@ import { MoneyTabs } from './tabs';
 import { icons } from '@/components/icons';
 
 const BUCKETS = ['current', 'days31to60', 'days61to90', 'over90'] as const;
+/** How old a debt is, from fresh (brand) to worrying (red). */
+const BUCKET_COLOR: Record<(typeof BUCKETS)[number], string> = {
+  current: 'bg-brand-500',
+  days31to60: 'bg-warn',
+  days61to90: 'bg-danger/60',
+  over90: 'bg-danger',
+};
 
 /** The debts dashboard (brief §6.7): who owes, how old the debt is, the mandate and the collection case. */
 export default async function MoneyPage() {
@@ -27,18 +34,40 @@ export default async function MoneyPage() {
         <Card data-testid="debt-totals">
           <p className="text-sm text-ink-muted">{t('total')}</p>
           <p className="text-3xl font-semibold">{fmt(totals.balance)}</p>
-          <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {Number(totals.balance) > 0 ? (
+            <div aria-hidden className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-line/60">
+              {BUCKETS.map((b) =>
+                Number(totals[b]) > 0 ? (
+                  <span
+                    key={b}
+                    className={BUCKET_COLOR[b]}
+                    style={{ width: `${(Number(totals[b]) / Number(totals.balance)) * 100}%` }}
+                  />
+                ) : null,
+              )}
+            </div>
+          ) : null}
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
             {BUCKETS.map((b) => (
-              <div key={b} className="rounded-xl border border-line p-2">
-                <dt className="text-xs text-ink-muted">{t(b)}</dt>
-                <dd className="font-medium">{fmt(totals[b])}</dd>
+              <div
+                key={b}
+                className={cn('flex items-start gap-2', Number(totals[b]) === 0 && 'opacity-60')}
+              >
+                <span
+                  aria-hidden
+                  className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', BUCKET_COLOR[b])}
+                />
+                <div>
+                  <dt className="text-xs text-ink-muted">{t(b)}</dt>
+                  <dd className="font-semibold tabular-nums">{fmt(totals[b])}</dd>
+                </div>
               </div>
             ))}
           </dl>
         </Card>
         <Card data-testid="debts">
           {rows.length === 0 ? (
-            <EmptyState title={t('empty')} />
+            <EmptyState art="/illustrations/rubber-duck.webp" title={t('empty')} />
           ) : (
             <ul className="flex flex-col gap-2">
               {rows.map((r) => (

@@ -2317,7 +2317,8 @@
       "title": "Forms and regulations",
       "allDone": "Every form is signed",
       "accepted": "Recorded signatures ({n})"
-    }
+    },
+    "count": "{n, plural, one {One family} other {# families}}"
   },
   "people": {
     "errors": {
