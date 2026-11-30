@@ -1284,7 +1284,9 @@ async function seedClub(
       let hold: Date | null = null;
       let unpaid = false;
       // The desk always has someone to collect from today, whatever the hour the seed runs at (who arrived already is
-      // random by the clock, so without this an afternoon run could leave nobody owing).
+      // random by the clock, so without this an afternoon run could leave nobody owing). This one is held to the end
+      // of the day, not of the session: an unpaid booking leaves the desk once its hold has passed, and in the
+      // evening today's last session is over.
       if (
         s.id === deskSession &&
         !deskUnpaidToday &&
@@ -1296,7 +1298,7 @@ async function seedClub(
         status = 'booked';
         unpaid = true;
         via = 'office';
-        hold = s.endsAt;
+        hold = il(addDays(today, 1), '00:00');
       } else if (status === 'booked' && price > 0) {
         if (d === dana && s.id === danaUnpaid) {
           unpaid = true;

@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { e2eGhlKey } from './e2e/ghl-key';
+import { LONGEST_WAIT_MS } from './e2e/new-day';
 
 const PORT = 3100;
 const ADMIN_URL =
@@ -11,6 +12,8 @@ const E2E_DATABASE_URL = Object.assign(new URL(ADMIN_URL), { pathname: '/rswim_e
 
 export default defineConfig({
   testDir: './e2e',
+  // The browser tests are the spec files; a `.test.ts` beside them is a unit test of a helper, run by Vitest.
+  testMatch: '**/*.spec.ts',
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['html', { open: 'never' }], ['list']] : 'list',
@@ -33,7 +36,8 @@ export default defineConfig({
     command: `pnpm exec tsx e2e/prepare-db.ts && pnpm build && pnpm exec next start --port ${PORT}`,
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
+    // Just before midnight in Israel prepare-db.ts first waits for the new day (e2e/new-day.ts).
+    timeout: 240_000 + LONGEST_WAIT_MS,
     env: {
       RSWIM_DEV_AUTH: '1',
       RSWIM_COPILOT_FAKE: '1',
