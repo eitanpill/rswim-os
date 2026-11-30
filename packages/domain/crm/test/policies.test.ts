@@ -213,6 +213,32 @@ describe('planContactImport', () => {
       { action: 'duplicate_in_ghl', ghlId: 'old', primaryGhlId: 'c-009' },
     ]);
   });
+  it('keeps the older of two linked contacts sharing a phone as the primary', () => {
+    const partner = (id: string, ghlContactId: string): ExistingGuardian => ({
+      id,
+      householdId: 'h-couple',
+      phoneE164: '+972500000500',
+      email: null,
+      ghlContactId,
+    });
+    const contact = (id: string, dateAdded: string) => ({
+      id,
+      firstName: 'א',
+      lastName: 'ב',
+      phone: '0500000500',
+      dateAdded,
+    });
+    const p = planContactImport(
+      [contact('new', '2025-03-01'), contact('l2', '2025-02-01'), contact('l1', '2025-01-01')],
+      [partner('g-1', 'l1'), partner('g-2', 'l2')],
+      {},
+    );
+    expect(p.actions).toEqual([
+      { action: 'already_linked', ghlId: 'l1', guardianId: 'g-1' },
+      { action: 'already_linked', ghlId: 'l2', guardianId: 'g-2' },
+      { action: 'duplicate_in_ghl', ghlId: 'new', primaryGhlId: 'l1' },
+    ]);
+  });
   it('breaks ties on the same creation time by GHL id, so runs are deterministic', () => {
     const same = (id: string) => ({
       id,

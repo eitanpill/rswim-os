@@ -29,6 +29,6 @@
     "react": "^19.1.0",
     "typescript": "~5.9.3",
     "@types/node": "^22.0.0",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   }
 }

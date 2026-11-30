@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   displayPhoneIL,
   AppClaims,
+  BotAudienceInput,
   canEnterSurface,
   DomainEventEnvelope,
   hasPermission,
@@ -11,6 +12,8 @@ import {
   resolveDiveRules,
   DiverFilterSchema,
   PhoneE164,
+  SIGNATURE_PAD,
+  SignatureStrokes,
   toE164IL,
 } from '../src';
 
@@ -153,5 +156,43 @@ describe('phones', () => {
     expect(displayPhoneIL('+972501234567')).toBe('050-123-4567');
     expect(displayPhoneIL('+97226123456')).toBe('02-612-3456');
     expect(displayPhoneIL('+14155550100')).toBe('+14155550100');
+  });
+});
+
+describe('bot audience checkboxes', () => {
+  it('reads a ticked box as on and anything else as off', () => {
+    expect(BotAudienceInput.parse({ families: 'on', leads: 'on' })).toEqual({
+      families: true,
+      leads: true,
+    });
+    expect(BotAudienceInput.parse({ families: true })).toEqual({ families: true, leads: false });
+    expect(BotAudienceInput.parse({ families: 'off', leads: '' })).toEqual({
+      families: false,
+      leads: false,
+    });
+  });
+});
+
+describe('drawn signature', () => {
+  const stroke = (points: number): [number, number][] =>
+    Array.from({ length: points }, (_, i) => [i % SIGNATURE_PAD.width, i % SIGNATURE_PAD.height]);
+  const reason = (value: unknown) => SignatureStrokes.safeParse(value).error?.issues[0]?.message;
+
+  it('accepts strokes drawn on the pad', () => {
+    expect(SignatureStrokes.parse([stroke(5), stroke(3)])).toHaveLength(2);
+  });
+  it('asks again for a dot or a line too short to be a signature', () => {
+    expect(reason([stroke(7)])).toBe('dive.errors.signatureMissing');
+    expect(reason([])).toBeDefined();
+  });
+  it('refuses more points in total than the pad records', () => {
+    expect(reason([stroke(SIGNATURE_PAD.maxPoints), stroke(1)])).toBe(
+      'dive.errors.signatureMissing',
+    );
+  });
+  it('refuses a point outside the pad', () => {
+    expect(SignatureStrokes.safeParse([[...stroke(8), [SIGNATURE_PAD.width + 1, 0]]]).success).toBe(
+      false,
+    );
   });
 });
