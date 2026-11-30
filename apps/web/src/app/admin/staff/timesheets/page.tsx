@@ -8,6 +8,7 @@ import { enumLabel, enumOptions } from '@/lib/options';
 import { hoursOf, periodParam } from '@/lib/staffops';
 import { resolveTimesheetAction } from '../ops-actions';
 import { PeriodPicker, StaffOpsTabs } from '../ops-tabs';
+import { icons } from '@/components/icons';
 
 const TONE = { open: 'neutral', confirmed: 'ok', disputed: 'danger', resolved: 'ok' } as const;
 
@@ -26,7 +27,7 @@ export default async function TimesheetsPage({
 
   return (
     <>
-      <PageHeader icon="🪪" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.user} title={t('title')} subtitle={t('hint')} />
       <StaffOpsTabs active="timesheets" period={period} />
       <PeriodPicker period={period} />
       <Card data-testid="timesheets">

@@ -10,6 +10,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel, enumOptions, todayIL } from '@/lib/options';
 import { AttendanceTabs } from '../attendance/tabs';
 import { createClosureAction } from './actions';
+import { icons } from '@/components/icons';
 
 /**
  * Mass cancellations (brief §6.5): a pool closes for a few days, every lesson in the range is cancelled, each child
@@ -27,7 +28,7 @@ export default async function ClosuresPage() {
 
   return (
     <>
-      <PageHeader icon="🚧" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.alert} title={t('title')} subtitle={t('subtitle')} />
       <AttendanceTabs active="closures" />
       <div className="flex flex-col gap-4">
         <Card>

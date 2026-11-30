@@ -4,6 +4,7 @@ import { searchHouseholds } from '@rswim/domain-people';
 import { Avatar, buttonVariants, Card, EmptyState, PageHeader } from '@rswim/ui';
 import { inputClass } from '@/components/form';
 import { withSession } from '@/lib/db';
+import { icons } from '@/components/icons';
 
 export default async function FamiliesPage({
   searchParams,
@@ -16,7 +17,7 @@ export default async function FamiliesPage({
   return (
     <>
       <PageHeader
-        icon="👨‍👩‍👧"
+        icon={icons.families}
         title={t('title')}
         actions={
           <Link href="/admin/families/new" className={buttonVariants()}>
@@ -42,7 +43,11 @@ export default async function FamiliesPage({
       </form>
       {rows.length === 0 ? (
         <Card>
-          <EmptyState icon={q ? '🔍' : '🏡'} title={q ? t('noMatch') : t('empty')} />
+          <EmptyState
+            icon={q ? icons.search : undefined}
+            art={q ? undefined : '/illustrations/rubber-duck.webp'}
+            title={q ? t('noMatch') : t('empty')}
+          />
         </Card>
       ) : (
         <ul className="stagger grid gap-2 md:grid-cols-2">

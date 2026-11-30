@@ -25,6 +25,7 @@ import {
   updateInstitutionAction,
 } from '../actions';
 import { ContractFields, InstitutionFields } from '../fields';
+import { icons } from '@/components/icons';
 
 const STATE_TONE = {
   draft: 'neutral',
@@ -62,7 +63,11 @@ export default async function InstitutionPage({ params }: { params: Promise<{ id
 
   return (
     <>
-      <PageHeader icon="🏫" title={inst.name} subtitle={label('institutionKind', inst.kind)} />
+      <PageHeader
+        icon={icons.school}
+        title={inst.name}
+        subtitle={label('institutionKind', inst.kind)}
+      />
       <div className="flex flex-col gap-4">
         {contracts.map((c) => (
           <Card key={c.id} data-testid="contract">

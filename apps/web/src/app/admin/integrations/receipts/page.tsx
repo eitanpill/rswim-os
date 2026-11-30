@@ -5,6 +5,7 @@ import { ReceiptsConnect } from '@/components/receipts-connect';
 import { requireSurface } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
 import { receiptsSandbox } from '@/lib/receipts';
+import { icons } from '@/components/icons';
 
 /** The owner connects the school's own Morning account; the office and the accountant see whether one is connected. */
 export default async function ReceiptsPage() {
@@ -13,7 +14,7 @@ export default async function ReceiptsPage() {
   const connection = await withSession((tx) => invoicingConnection(tx));
   return (
     <>
-      <PageHeader icon="🧾" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.receipt} title={t('title')} subtitle={t('subtitle')} />
       {session.role === 'owner' ? (
         <ReceiptsConnect connection={connection} sandbox={receiptsSandbox()} />
       ) : (

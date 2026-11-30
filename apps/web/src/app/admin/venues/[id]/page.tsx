@@ -34,6 +34,7 @@ import {
   updateVenueAction,
 } from '../actions';
 import { VenueForm } from '../venue-form';
+import { icons } from '@/components/icons';
 
 const hhmm = (t: string) => t.slice(0, 5);
 type Pool = VenueDetail['pools'][number];
@@ -50,7 +51,7 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
   return (
     <>
       <PageHeader
-        icon="🏊"
+        icon={icons.wave}
         title={venue.name}
         subtitle={`${label('venueKind', venue.kind)} · ${label('venueStatus', venue.status)}`}
         actions={

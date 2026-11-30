@@ -6,6 +6,7 @@ import { Card, CardTitle, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { ReportTable } from '../../reports/shared';
 import { forecastTexts, monthLabel, shekels, span, spanShekels } from './view';
+import { icons } from '@/components/icons';
 
 /**
  * Looking ahead (docs/AI-BRAIN.md, stage 7): the coming months as ranges, the warnings, the important dates 2-6 weeks
@@ -20,7 +21,7 @@ export default async function BrainForecastPage() {
   });
   const header = (
     <PageHeader
-      icon="🔮"
+      icon={icons.board}
       title={t('title')}
       subtitle={t('subtitle')}
       actions={
@@ -51,7 +52,7 @@ export default async function BrainForecastPage() {
         <Card data-testid="forecast-months">
           <CardTitle>{t('months.title')}</CardTitle>
           {noHistory ? (
-            <EmptyState icon="🌱" title={t('noHistory')} />
+            <EmptyState icon={icons.sprout} title={t('noHistory')} />
           ) : (
             <ReportTable
               testId="forecast-table"
@@ -113,14 +114,22 @@ export default async function BrainForecastPage() {
                     data-testid="forecast-warning"
                     data-kind={w.kind}
                   >
-                    <p className="font-medium">⚠️ {x.title}</p>
+                    <p className="flex items-center gap-1.5 font-medium">
+                      <span
+                        aria-hidden
+                        className="inline-flex align-[-3px] [&_svg]:size-4 text-warn-ink"
+                      >
+                        {icons.alert}
+                      </span>
+                      {x.title}
+                    </p>
                     <p className="text-sm">{x.action}</p>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <EmptyState icon="🌤️" title={t('warnings.empty')} />
+            <EmptyState art="/illustrations/rubber-duck.webp" title={t('warnings.empty')} />
           )}
         </Card>
 
@@ -137,7 +146,15 @@ export default async function BrainForecastPage() {
                     data-testid="forecast-ahead-date"
                     data-kind={a.kind}
                   >
-                    <p className="font-medium">📅 {x.when}</p>
+                    <p className="flex items-center gap-1.5 font-medium">
+                      <span
+                        aria-hidden
+                        className="inline-flex align-[-3px] [&_svg]:size-4 text-brand-ink"
+                      >
+                        {icons.calendar}
+                      </span>
+                      {x.when}
+                    </p>
                     <p className="text-sm text-ink-muted">{x.lastYear}</p>
                     {a.usual ? (
                       <p className="text-sm text-ink-muted">
@@ -151,7 +168,7 @@ export default async function BrainForecastPage() {
             </ul>
           ) : (
             <EmptyState
-              icon="🗓️"
+              icon={icons.calendar}
               title={t('ahead.empty', { min: rules.alertMinDays, max: rules.alertMaxDays })}
             />
           )}

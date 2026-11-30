@@ -11,6 +11,7 @@ import { withSession } from '@/lib/db';
 import { TrialPromise } from '@/components/trial-promise';
 import { dmy, todayIL } from '@/lib/options';
 import { startCardAction } from '../actions';
+import { icons } from '@/components/icons';
 
 /**
  * Sign-up's last step: the owner saves the card the subscription is paid with after the trial (not charged now).
@@ -43,7 +44,7 @@ export default async function CardStepPage({
   return (
     <AppShell session={session} surface="onboarding" nav={[]}>
       <AquaHero
-        icon={saved ? '🎉' : '💳'}
+        icon={saved ? icons.party : icons.card}
         title={saved ? t('setup.savedTitle') : t('setup.title')}
         subtitle={saved ? undefined : t('setup.heroSubtitle')}
       >

@@ -8,6 +8,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { generateSessionsAction, updateTermAction } from '../actions';
 import { TermForm } from '../term-form';
+import { icons } from '@/components/icons';
 
 /** Dates outside a group's own start and end are counted, not listed: they are expected, not news. */
 const OUTSIDE = ['before_group_start', 'after_group_end'];
@@ -35,7 +36,7 @@ export default async function TermPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader
-        icon="📆"
+        icon={icons.calendar}
         title={term.name}
         subtitle={`${dmy(term.startsOn)} – ${dmy(term.endsOn)} · ${t('sessionCount', { n: sessionCount })}`}
       />

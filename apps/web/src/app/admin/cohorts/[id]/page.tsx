@@ -22,6 +22,7 @@ import {
   updateCohortAction,
 } from '../actions';
 import { CohortFields } from '../cohort-fields';
+import { icons } from '@/components/icons';
 
 /** One course or camp week: its groups and staff, the ratio, the roster, and registration. */
 export default async function CohortPage({ params }: { params: Promise<{ id: string }> }) {
@@ -49,7 +50,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader
-        icon="🏕️"
+        icon={icons.tent}
         title={c.name}
         subtitle={t('line', {
           program: c.programName,

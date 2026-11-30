@@ -10,16 +10,17 @@ import { myFindings } from '@/lib/finding';
 import { inNativeApp } from '@/lib/native-app-server';
 import { switchSchoolAction } from '../me/schools/actions';
 import { claimFamilyAction, openSchoolLinkAction } from './actions';
+import { icons } from '@/components/icons';
 
 const linkButton = buttonVariants();
 
 /** A path card's heading with its icon bubble. */
-function PathTitle({ icon, children }: { icon: string; children: ReactNode }) {
+function PathTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <h2 className="mb-1 flex items-center gap-2 font-semibold">
       <span
         aria-hidden
-        className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-lg"
+        className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-lg text-brand-ink [&_svg]:size-5"
       >
         {icon}
       </span>
@@ -41,7 +42,7 @@ export default async function StartPage() {
     <AppShell session={session} surface="start" nav={[]}>
       <h1 className="sr-only">{t('title')}</h1>
       <div className="flex flex-col gap-4">
-        <Hero emoji="👋" title={t('title')}>
+        <Hero emoji={icons.userPlus} title={t('title')}>
           <p>{t('subtitle')}</p>
         </Hero>
         {matches.map((m) => (
@@ -50,7 +51,7 @@ export default async function StartPage() {
             data-testid="phone-match"
             className="pop-in border-2 border-ok/60 bg-ok/5"
           >
-            <PathTitle icon="🎉">{t('found.title', { school: m.name })}</PathTitle>
+            <PathTitle icon={icons.party}>{t('found.title', { school: m.name })}</PathTitle>
             <p className="mb-3 text-sm text-ink-muted">
               {t(m.vertical === 'freediving' ? 'found.bodyDive' : 'found.body', { school: m.name })}
             </p>
@@ -63,7 +64,7 @@ export default async function StartPage() {
         {requests.length ? (
           <Card data-testid="my-requests">
             <div className="mb-2">
-              <PathTitle icon="📬">{t('requests.title')}</PathTitle>
+              <PathTitle icon={icons.inbox}>{t('requests.title')}</PathTitle>
             </div>
             <ul className="flex flex-col gap-3">
               {requests.map((r) => (
@@ -103,14 +104,14 @@ export default async function StartPage() {
         ) : null}
 
         <Card>
-          <PathTitle icon="🔍">{t('search.title')}</PathTitle>
+          <PathTitle icon={icons.search}>{t('search.title')}</PathTitle>
           <p className="mb-3 text-sm text-ink-muted">{t('search.body')}</p>
           <Link href="/schools" className={linkButton} data-testid="start-search">
             {t('search.go')}
           </Link>
         </Card>
         <Card>
-          <PathTitle icon="🔗">{t('link.title')}</PathTitle>
+          <PathTitle icon={icons.link}>{t('link.title')}</PathTitle>
           <p className="mb-3 text-sm text-ink-muted">{t('link.body')}</p>
           <ActionForm action={openSchoolLinkAction} testId="school-link">
             <Field
@@ -128,7 +129,7 @@ export default async function StartPage() {
         </Card>
         {matches.length === 0 ? (
           <Card>
-            <PathTitle icon="📱">{t('phone.title')}</PathTitle>
+            <PathTitle icon={icons.chat}>{t('phone.title')}</PathTitle>
             <p className="mb-3 text-sm text-ink-muted">{t('phone.body')}</p>
             <form action="/auth/signout" method="post">
               <Button type="submit" variant="secondary">
@@ -140,7 +141,7 @@ export default async function StartPage() {
         {/* Opening a business means choosing a paid plan: on the website only, never in the store app (stage 8). */}
         {(await inNativeApp()) ? null : (
           <Card>
-            <PathTitle icon="🏊">{t('owner.title')}</PathTitle>
+            <PathTitle icon={icons.wave}>{t('owner.title')}</PathTitle>
             <p className="mb-3 text-sm text-ink-muted">{t('owner.body')}</p>
             <Link href="/onboarding" className={linkButton} data-testid="start-owner">
               {t('owner.go')}

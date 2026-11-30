@@ -17,6 +17,7 @@ import { withSession } from '@/lib/db';
 import { enumLabel } from '@/lib/options';
 import { broadcastAction, cancelBroadcastAction } from '../actions';
 import { MessagesTabs, when } from '../tabs';
+import { icons } from '@/components/icons';
 
 /** One message to a segment of families: a venue, a group, a program, families who owe; now or at a set time. */
 export default async function BroadcastPage() {
@@ -31,7 +32,7 @@ export default async function BroadcastPage() {
   }));
   return (
     <>
-      <PageHeader icon="📨" title={t('title')} />
+      <PageHeader icon={icons.mail} title={t('title')} />
       <MessagesTabs active="broadcast" />
       <Card className="mb-4">
         <CardTitle>{t('title')}</CardTitle>

@@ -3,6 +3,7 @@ import { instructorKpis } from '@rswim/domain-reports';
 import { Card, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { pct, RangeBar, rangeFrom, ReportTable, ReportTabs } from '../shared';
+import { icons } from '@/components/icons';
 
 /** Instructor KPIs (brief §6.14): lessons taught, lessons a substitute took, children kept after three months. */
 export default async function InstructorsReport({
@@ -16,7 +17,7 @@ export default async function InstructorsReport({
 
   return (
     <>
-      <PageHeader icon="📊" title={t('title')} subtitle={t('instructors.subtitle')} />
+      <PageHeader icon={icons.board} title={t('title')} subtitle={t('instructors.subtitle')} />
       <ReportTabs active="instructors" />
       <RangeBar range={range} csv="instructors" />
       <Card>

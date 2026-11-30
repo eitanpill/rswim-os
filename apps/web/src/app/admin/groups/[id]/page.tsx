@@ -19,6 +19,7 @@ import {
 import { groupChoices } from '../choices';
 import { GroupForm } from '../group-form';
 import { ShiftChangeList } from '../../shifts/shift-change-list';
+import { icons } from '@/components/icons';
 
 export default async function GroupPage({
   params,
@@ -75,7 +76,7 @@ export default async function GroupPage({
   return (
     <>
       <PageHeader
-        icon="👥"
+        icon={icons.families}
         title={group.name}
         subtitle={`${tw(String(group.weekday))} ${hhmm(group.startsAt)} · ${choices.place.label}`}
         actions={

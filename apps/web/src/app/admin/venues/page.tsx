@@ -4,6 +4,7 @@ import { listVenues } from '@rswim/domain-venues';
 import { Badge, buttonVariants, Card, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { enumLabel } from '@/lib/options';
+import { icons } from '@/components/icons';
 
 const STATUS_TONE = {
   active: 'ok',
@@ -20,7 +21,7 @@ export default async function VenuesPage() {
   return (
     <>
       <PageHeader
-        icon="🏊"
+        icon={icons.wave}
         title={t('title')}
         subtitle={t('subtitle')}
         actions={

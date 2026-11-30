@@ -24,6 +24,7 @@ import {
   revertMigrationAction,
   saveItemAction,
 } from '../actions';
+import { icons } from '@/components/icons';
 
 const TONE = { draft: 'neutral', executed: 'ok', reverted: 'warn' } as const;
 
@@ -84,7 +85,7 @@ export default async function MigrationPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader
-        icon="🏊"
+        icon={icons.wave}
         title={t('wizardTitle', { venue: m.venueName })}
         subtitle={t('wizardLine', { date: dmy(m.effectiveOn), groups: p.groups.length })}
         actions={

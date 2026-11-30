@@ -16,6 +16,7 @@ import {
   savePriceItemAction,
 } from '../actions';
 import { PriceListForm } from '../price-list-form';
+import { icons } from '@/components/icons';
 
 export default async function PriceListPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -46,7 +47,7 @@ export default async function PriceListPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader
-        icon="🏷️"
+        icon={icons.tag}
         title={list.name}
         subtitle={`${venueName} · ${t('from', { date: dmy(list.effectiveFrom) })}`}
         actions={

@@ -5,6 +5,7 @@ import { withSession } from '@/lib/db';
 import { createGroupAction } from '../actions';
 import { groupChoices } from '../choices';
 import { GroupForm } from '../group-form';
+import { icons } from '@/components/icons';
 
 type Search = { pool?: string; program?: string; weekday?: string; startsAt?: string };
 
@@ -18,7 +19,7 @@ export default async function NewGroupPage({ searchParams }: { searchParams: Pro
   const t = await getTranslations('scheduling.groups');
   return (
     <>
-      <PageHeader icon="👥" title={t('new')} />
+      <PageHeader icon={icons.families} title={t('new')} />
       <Card>
         <GroupForm
           action={createGroupAction}

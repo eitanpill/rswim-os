@@ -17,6 +17,7 @@ import {
 } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { moveLeadAction, replyToLeadAction, updateLeadAction } from '../actions';
+import { icons } from '@/components/icons';
 
 /** The details the bot collects, in the order the office reads them. */
 const DETAIL_KEYS = [
@@ -54,7 +55,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader
-        icon="🙋"
+        icon={icons.userPlus}
         title={title}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">

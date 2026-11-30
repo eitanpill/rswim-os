@@ -6,6 +6,7 @@ import { inputClass } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { todayIL } from '@/lib/options';
 import { pct, ReportTable, ReportTabs } from '../shared';
+import { icons } from '@/components/icons';
 
 const LEVEL: Record<HeatLevel, string> = {
   none: 'bg-surface text-ink-muted',
@@ -33,7 +34,7 @@ export default async function OccupancyReport({
 
   return (
     <>
-      <PageHeader icon="📊" title={t('title')} subtitle={t('occupancy.subtitle')} />
+      <PageHeader icon={icons.board} title={t('title')} subtitle={t('occupancy.subtitle')} />
       <ReportTabs active="occupancy" />
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-sm font-medium">

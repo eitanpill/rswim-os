@@ -10,6 +10,7 @@ import {
   removeDomainAction,
   saveBrandingAction,
 } from './actions';
+import { icons } from '@/components/icons';
 
 const DOMAIN_TONE = { pending: 'neutral', verified: 'ok', failed: 'danger' } as const;
 
@@ -24,7 +25,7 @@ export default async function BrandingPage() {
   const hues = Object.keys(BRAND_HUES) as BrandHueKey[];
   return (
     <>
-      <PageHeader icon="🎨" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.palette} title={t('title')} subtitle={t('subtitle')} />
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardTitle>{t('look')}</CardTitle>

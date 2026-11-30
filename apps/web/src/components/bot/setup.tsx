@@ -4,6 +4,7 @@ import { BOT_MODES, type BotMode } from '@rswim/contracts';
 import { botSetup } from '@rswim/domain-comms';
 import { Badge, buttonVariants, Card, CardTitle, cn } from '@rswim/ui';
 import { AutoRefresh } from '@/components/auto-refresh';
+import { icons } from '@/components/icons';
 import { ActionButton, ActionForm, CheckboxField, SubmitButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { markPersonalReviewedAction, setBotAudienceAction, setBotModeAction } from './actions';
@@ -54,6 +55,7 @@ const STATE_TONE: Record<BotMode, 'neutral' | 'warn' | 'ok'> = {
 function Step({
   done,
   next,
+  n,
   title,
   hint,
   children,
@@ -63,6 +65,8 @@ function Step({
   done: boolean;
   /** The first step not done yet: the one the owner does now. */
   next: boolean;
+  /** The step's number, shown until it is done. */
+  n: number;
   title: string;
   hint: string;
   children?: React.ReactNode;
@@ -72,9 +76,8 @@ function Step({
   return (
     <li
       className={cn(
-        'flex gap-3 rounded-2xl border p-3',
-        next ? 'border-2 border-brand-500 bg-brand-50' : 'border-line/70',
-        done && 'opacity-80',
+        'flex gap-3 rounded-2xl',
+        next ? 'border-2 border-brand-500 bg-brand-50 p-3' : done ? 'px-3 py-1.5' : 'p-3',
       )}
       data-testid={testId}
       data-done={done ? 'yes' : 'no'}
@@ -84,25 +87,60 @@ function Step({
       <span
         aria-label={done ? labels.done : labels.todo}
         className={cn(
-          'flex size-8 shrink-0 items-center justify-center rounded-full text-base font-bold',
-          done ? 'bg-ok-strong text-white' : 'border-2 border-line text-ink-muted',
+          'flex shrink-0 items-center justify-center rounded-full text-sm font-bold [&_svg]:size-4',
+          done
+            ? 'size-7 bg-ok-strong text-white'
+            : next
+              ? 'size-8 bg-brand-600 text-white'
+              : 'size-8 border-2 border-line text-ink-muted',
         )}
       >
-        {done ? '✓' : ''}
+        {done ? icons.check : n}
       </span>
-      <div className="flex flex-1 flex-col gap-2">
-        <div>
-          <p className="flex flex-wrap items-center gap-2 font-semibold">
-            {title}
-            {next ? <Badge className="bg-brand-600 text-white">{labels.next}</Badge> : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {done ? (
+          <p className="text-sm">
+            <span className="font-medium">{title}</span>{' '}
+            <span className="text-ink-muted">· {hint}</span>
           </p>
-          <p className="text-sm text-ink-muted">{hint}</p>
-        </div>
+        ) : (
+          <div>
+            <p className="flex flex-wrap items-center gap-2 font-semibold">
+              {title}
+              {next ? <Badge className="bg-brand-600 text-white">{labels.next}</Badge> : null}
+            </p>
+            <p className="text-sm text-ink-muted">{hint}</p>
+          </div>
+        )}
         {children && !done ? (
           <div className="flex flex-wrap items-center gap-2">{children}</div>
         ) : null}
       </div>
     </li>
+  );
+}
+
+/** A small yes/no chip for whom the bot answers. */
+function Chip({
+  on,
+  children,
+  testId,
+}: {
+  on: boolean;
+  children: React.ReactNode;
+  testId: string;
+}) {
+  return (
+    <dd
+      data-testid={testId}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-medium [&_svg]:size-3.5',
+        on ? 'bg-ok/15 text-ok-ink' : 'bg-line/60 text-ink-muted',
+      )}
+    >
+      {on ? icons.check : null}
+      {children}
+    </dd>
   );
 }
 
@@ -139,6 +177,7 @@ export async function BotSetup({
   const nextKey = steps.find((s) => !s.done)?.key ?? null;
   const allDone = nextKey === null;
   const at = (key: string) => ({
+    n: steps.findIndex((s) => s.key === key) + 1,
     done: steps.find((s) => s.key === key)?.done ?? false,
     next: nextKey === key,
     labels: stepLabels,
@@ -286,24 +325,43 @@ export async function BotSetup({
       {header}
       <div className="flex flex-col gap-4" data-testid="bot-setup" data-mode={state}>
         <Card className={cn('border-2', STATE_CARD[state])} data-testid="bot-state">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={STATE_TONE[state]}>{t(`mode.${state}`)}</Badge>
-            <h2 className="text-xl font-bold">{t(`state.${state}`)}</h2>
-          </div>
-          <p className="mt-2">{t(`stateHint.${state}`)}</p>
-          <dl className="mt-3 flex flex-col gap-1 text-sm">
-            <div className="flex flex-wrap gap-x-3">
-              <dt className="font-medium">{t('answers')}</dt>
-              <dd data-testid="bot-state-families">
-                {familiesLabel}: {yesNo(v.rules.botEnabled)}
-              </dd>
-              <dd data-testid="bot-state-leads">
-                {t('leads')}: {yesNo(v.rules.leadBotEnabled)}
-              </dd>
+          <div className="flex items-start gap-3">
+            <span
+              className={cn(
+                'flex size-12 shrink-0 items-center justify-center rounded-2xl [&_svg]:size-6',
+                state === 'live'
+                  ? 'bg-ok-strong text-white'
+                  : state === 'suggest'
+                    ? 'bg-warn/25 text-warn-ink'
+                    : 'bg-line/60 text-ink-muted',
+              )}
+              aria-hidden
+            >
+              {icons.bot}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl font-bold">{t(`state.${state}`)}</h2>
+                <Badge tone={STATE_TONE[state]}>{t(`mode.${state}`)}</Badge>
+              </div>
+              <p className="mt-1 text-sm text-ink-muted">{t(`stateHint.${state}`)}</p>
             </div>
-            <div className="flex flex-wrap gap-x-3">
-              <dt className="font-medium">{t('channel.label')}</dt>
-              <dd data-testid="bot-state-channel">{t(`channel.${v.channel}`)}</dd>
+          </div>
+          <dl className="mt-3 flex flex-col gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <dt className="text-ink-muted">{t('answers')}</dt>
+              <Chip on={v.rules.botEnabled} testId="bot-state-families">
+                {familiesLabel}: {yesNo(v.rules.botEnabled)}
+              </Chip>
+              <Chip on={v.rules.leadBotEnabled} testId="bot-state-leads">
+                {t('leads')}: {yesNo(v.rules.leadBotEnabled)}
+              </Chip>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <dt className="text-ink-muted">{t('channel.label')}</dt>
+              <Chip on={v.channel !== 'none'} testId="bot-state-channel">
+                {t(`channel.${v.channel}`)}
+              </Chip>
             </div>
           </dl>
           {v.channel === 'none' ? (
@@ -338,23 +396,34 @@ export async function BotSetup({
           <CardTitle>{t('modeTitle')}</CardTitle>
           <p className="mt-1 text-sm text-ink-muted">{t('modeHint')}</p>
           {!owner ? <p className="mt-2 text-sm text-ink-muted">{t('ownerOnly')}</p> : null}
-          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+          <ul className="mt-3 flex flex-col gap-2">
             {BOT_MODES.map((m) => {
               const current = v.mode === m;
               return (
                 <li
                   key={m}
                   className={cn(
-                    'flex flex-col gap-2 rounded-2xl border p-3',
+                    'flex items-center gap-3 rounded-2xl border p-3',
                     current ? 'border-2 border-brand-500 bg-brand-50' : 'border-line',
                   )}
                   data-testid={`bot-mode-${m}`}
                   data-current={current ? 'yes' : 'no'}
                 >
-                  <p className="font-semibold">{t(`mode.${m}`)}</p>
-                  <p className="flex-1 text-sm text-ink-muted">{t(`modeDesc.${m}`)}</p>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'flex size-5 shrink-0 items-center justify-center rounded-full border-2',
+                      current ? 'border-brand-600' : 'border-line',
+                    )}
+                  >
+                    {current ? <span className="size-2.5 rounded-full bg-brand-600" /> : null}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{t(`mode.${m}`)}</p>
+                    <p className="text-sm text-ink-muted">{t(`modeDesc.${m}`)}</p>
+                  </div>
                   {current ? (
-                    <Badge tone="ok" className="self-start">
+                    <Badge tone="ok" className="shrink-0">
                       {t('current')}
                     </Badge>
                   ) : owner ? (
@@ -392,8 +461,12 @@ export async function BotSetup({
                   <p className="ms-8 text-xs text-ink-muted">{t('leadsHint')}</p>
                 </div>
               ) : (
-                <p className="text-sm text-warn-ink" data-testid="bot-leads-locked">
-                  🔒 {t('leadsLocked')}
+                <p
+                  className="flex items-start gap-2 rounded-xl bg-warn/10 p-2 text-sm text-warn-ink [&_svg]:size-4 [&_svg]:shrink-0"
+                  data-testid="bot-leads-locked"
+                >
+                  {icons.lock}
+                  <span>{t('leadsLocked')}</span>
                 </p>
               )}
               <div>
@@ -409,58 +482,66 @@ export async function BotSetup({
 
         {allDone ? stepsCard : null}
 
-        <Card>
-          <CardTitle>{t('moreTitle')}</CardTitle>
-          <ul className="mt-2 flex flex-col gap-1 text-sm">
-            {links.knowledge ? (
-              <li>
-                <Link
-                  href={links.knowledge}
-                  className="min-h-tap inline-block py-2 text-brand-ink underline"
-                >
-                  {t('more.knowledge')}
-                </Link>
-              </li>
-            ) : null}
-            {links.brain && owner ? (
-              <li>
-                <Link
-                  href={links.brain}
-                  className="min-h-tap inline-block py-2 text-brand-ink underline"
-                >
-                  {t('more.brain')}
-                </Link>
-              </li>
-            ) : null}
-            {owner ? (
-              <>
+        <Card className="p-0">
+          <details className="group">
+            <summary className="min-h-tap flex cursor-pointer list-none items-center gap-2 p-4 font-semibold [&::-webkit-details-marker]:hidden [&_svg]:size-5">
+              <span className="text-brand-ink">{icons.settings}</span>
+              <span className="flex-1">{t('moreTitle')}</span>
+              <span className="-rotate-90 text-ink-muted transition-transform group-open:rotate-90">
+                {icons.chevron}
+              </span>
+            </summary>
+            <ul className="flex flex-col gap-1 px-4 pb-3 text-sm">
+              {links.knowledge ? (
                 <li>
                   <Link
-                    href={links.connections}
+                    href={links.knowledge}
                     className="min-h-tap inline-block py-2 text-brand-ink underline"
                   >
-                    {t('more.aiLevel')}
+                    {t('more.knowledge')}
                   </Link>
                 </li>
+              ) : null}
+              {links.brain && owner ? (
                 <li>
                   <Link
-                    href={links.whatsapp}
+                    href={links.brain}
                     className="min-h-tap inline-block py-2 text-brand-ink underline"
                   >
-                    {t('more.whatsapp')}
+                    {t('more.brain')}
                   </Link>
                 </li>
-                <li>
-                  <Link
-                    href={links.ghl}
-                    className="min-h-tap inline-block py-2 text-brand-ink underline"
-                  >
-                    {t('more.ghl')}
-                  </Link>
-                </li>
-              </>
-            ) : null}
-          </ul>
+              ) : null}
+              {owner ? (
+                <>
+                  <li>
+                    <Link
+                      href={links.connections}
+                      className="min-h-tap inline-block py-2 text-brand-ink underline"
+                    >
+                      {t('more.aiLevel')}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href={links.whatsapp}
+                      className="min-h-tap inline-block py-2 text-brand-ink underline"
+                    >
+                      {t('more.whatsapp')}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href={links.ghl}
+                      className="min-h-tap inline-block py-2 text-brand-ink underline"
+                    >
+                      {t('more.ghl')}
+                    </Link>
+                  </li>
+                </>
+              ) : null}
+            </ul>
+          </details>
         </Card>
       </div>
     </>

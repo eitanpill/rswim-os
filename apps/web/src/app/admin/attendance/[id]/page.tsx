@@ -11,6 +11,7 @@ import { dateTimeIL, noticeText, sessionWhen } from '@/lib/attendance';
 import { withSession } from '@/lib/db';
 import { enumLabel, enumOptions } from '@/lib/options';
 import { reportAbsenceAction, withdrawNoticeAction } from '../actions';
+import { icons } from '@/components/icons';
 
 /** One lesson for the office: who is expected, notices and their decisions, and the form to record a new notice. */
 export default async function SessionAttendancePage({
@@ -42,7 +43,7 @@ export default async function SessionAttendancePage({
   return (
     <>
       <PageHeader
-        icon="✅"
+        icon={icons.check}
         title={lineup.session.groupName}
         subtitle={
           <>

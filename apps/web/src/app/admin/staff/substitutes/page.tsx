@@ -10,6 +10,7 @@ import { staffNames } from '@/lib/scheduling';
 import { when } from '../../messages/tabs';
 import { cancelSubstituteAction, requestSubstituteAction } from '../ops-actions';
 import { StaffOpsTabs } from '../ops-tabs';
+import { icons } from '@/components/icons';
 
 const TONE = { open: 'warn', filled: 'ok', unfilled: 'danger', cancelled: 'neutral' } as const;
 const SHOWN_REASONS = new Set(['knowsGroup', 'atVenueThatDay']);
@@ -42,7 +43,7 @@ export default async function SubstitutesPage() {
 
   return (
     <>
-      <PageHeader icon="🪪" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.user} title={t('title')} subtitle={t('hint')} />
       <StaffOpsTabs active="substitutes" />
       <div className="flex flex-col gap-4">
         <Card>

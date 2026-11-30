@@ -23,6 +23,7 @@ import {
 } from '../actions';
 import { GuardianFields, HouseholdFields, StudentFields } from '../fields';
 import { FamilyMoney, loadFamilyMoney } from './money';
+import { icons } from '@/components/icons';
 
 /** Age in years and months on the server's today, for the student card. */
 function age(dob: string | null): { years: number; months: number } | null {
@@ -70,7 +71,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <PageHeader icon="👨‍👩‍👧" title={household.displayName} />
+      <PageHeader icon={icons.families} title={household.displayName} />
       <div className="flex flex-col gap-4">
         <Card>
           <CardTitle>{t('guardians')}</CardTitle>
