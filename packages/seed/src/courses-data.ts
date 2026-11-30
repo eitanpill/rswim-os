@@ -1,6 +1,7 @@
 /**
  * Phase 8 demo courses, camps and an institution for the demo tenant (all fake):
- * - An intensive Hanukkah course (Sunday and Tuesday mornings) with its own regulations (no makeups), four children.
+ * - An intensive course (Sunday and Tuesday mornings) with its own regulations (no makeups), four children. It is
+ *   always about to start and still takes registrations, whatever day the data is built on.
  * - A summer camp week (a group per day) with Reut leading and Noa as counselor: twelve children, within the ratio.
  * - A school that pays for its third graders' Thursday group by contract: September invoiced, printed (fake Green
  *   Invoice) and partly paid; attendance marked for September's lessons.
@@ -26,6 +27,7 @@ import {
 } from '@rswim/domain-scheduling';
 import { FakeInvoicingProvider } from '@rswim/integrations';
 import type pg from 'pg';
+import { addDays, nextWeekday } from './scheduling-data';
 
 export interface CoursesDataSummary {
   cohorts: number;
@@ -44,6 +46,12 @@ export async function seedCoursesData(
     (await client.query(text, params)).rows[0] as T;
   const rows = async <T>(text: string, params: unknown[]) =>
     (await client.query(text, params)).rows as T[];
+
+  // The course's dates follow the day the data is built on, so the registrations below are never past its closing
+  // date: the first lesson is the first Sunday at least a week away, three weeks of lessons, closing five days before.
+  const { today } = await one<{ today: string }>(`select app.today()::text as today`, []);
+  const courseFrom = nextWeekday(addDays(today, 7), 0);
+  const courseTo = addDays(courseFrom, 18);
 
   // ─── Plain setup as the owner: programs, their regulations and prices, the groups ──
   const program = async (code: string, kind: string, he: string, dur: number) =>
@@ -120,25 +128,25 @@ export async function seedCoursesData(
     ).id;
   const courseGroups = [
     await group(
-      'קורס חנוכה – ראשון',
+      'קורס מרוכז – ראשון',
       course,
       gush,
       0,
       '09:00',
       45,
-      '2026-12-06',
-      '2026-12-25',
+      courseFrom,
+      addDays(courseTo, 1),
       lia,
     ),
     await group(
-      'קורס חנוכה – שלישי',
+      'קורס מרוכז – שלישי',
       course,
       gush,
       2,
       '09:00',
       45,
-      '2026-12-06',
-      '2026-12-25',
+      courseFrom,
+      addDays(courseTo, 1),
       lia,
     ),
   ];
@@ -179,14 +187,14 @@ export async function seedCoursesData(
   const tx = createDb(client) as unknown as Tx;
   const ctx: ServiceContext = { orgId, userId: null };
 
-  const hanukkah = await createTerm(tx, ctx, {
-    name: 'קורס חנוכה תשפ״ז',
+  const courseTerm = await createTerm(tx, ctx, {
+    name: 'קורס מרוכז',
     kind: 'course',
-    startsOn: '2026-12-06',
-    endsOn: '2026-12-24',
+    startsOn: courseFrom,
+    endsOn: courseTo,
     notes: null,
   });
-  await generateSessions(tx, ctx, hanukkah, courseGroups);
+  await generateSessions(tx, ctx, courseTerm, courseGroups);
   const summer = await createTerm(tx, ctx, {
     name: 'קיץ 2027',
     kind: 'summer',
@@ -203,12 +211,12 @@ export async function seedCoursesData(
   if (schoolYear) await generateSessions(tx, ctx, schoolYear.id, [schoolGroup]);
 
   const courseId = await createCohort(tx, ctx, {
-    name: 'קורס חנוכה מרוכז',
+    name: 'קורס מרוכז – המחזור הקרוב',
     programId: course,
-    startsOn: '2026-12-06',
-    endsOn: '2026-12-24',
+    startsOn: courseFrom,
+    endsOn: courseTo,
     capacity: 10,
-    registrationClosesOn: '2026-12-01',
+    registrationClosesOn: addDays(courseFrom, -5),
     notes: 'פעמיים בשבוע, בוקר. בלי השלמות (תקנון הקורס).',
   });
   const campId = await createCohort(tx, ctx, {

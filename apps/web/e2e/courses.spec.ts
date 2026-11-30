@@ -15,7 +15,7 @@ test('the office runs a camp week, prints a course roster and collects an instit
   const camp = page.getByTestId('cohort').filter({ hasText: 'קייטנת קיץ' });
   await expect(camp.getByTestId('cohort-ratio')).toContainText('יחס צוות תקין');
 
-  await page.getByRole('link', { name: 'קורס חנוכה מרוכז' }).click();
+  await page.getByRole('link', { name: 'קורס מרוכז – המחזור הקרוב' }).click();
   await expect(page.getByTestId('cohort-member')).toHaveCount(4);
   await expect(page.getByTestId('cohort-groups').locator('li')).toHaveCount(2);
   await page.getByTestId('roster-link').click();

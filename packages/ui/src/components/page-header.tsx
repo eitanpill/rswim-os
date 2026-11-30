@@ -26,7 +26,9 @@ export function PageHeader({
           ) : null}
           {title}
         </h1>
-        {subtitle ? <p className="mt-1 text-ink-muted">{subtitle}</p> : null}
+        {/* A div, not a paragraph: a subtitle may be a block of its own (the owner home's date line), and a block
+            inside a paragraph is invalid HTML that React answers by drawing the whole page again in the browser. */}
+        {subtitle ? <div className="mt-1 text-ink-muted">{subtitle}</div> : null}
       </div>
       {actions ? <div className="flex shrink-0 gap-2">{actions}</div> : null}
     </div>
