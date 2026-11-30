@@ -1,22 +1,20 @@
 import { getTranslations } from 'next-intl/server';
-import {
-  Badge,
-  buttonVariants,
-  Card,
-  CardTitle,
-  EmptyState,
-  Hero,
-  Money,
-  PageHeader,
-  StatTile,
-} from '@rswim/ui';
+import { Badge, buttonVariants, Card, CardTitle, EmptyState, Money, PageHeader } from '@rswim/ui';
 import { agorot } from '@rswim/money';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { openInboxCount } from '@rswim/domain-comms';
 import { leadCounts } from '@rswim/domain-crm';
 import { businessForecast, isAgentOwner, listAgentActions } from '@rswim/domain-copilot';
-import { homeSummary, listInsights, todayIL, type OwnerInsight } from '@rswim/domain-reports';
+import {
+  homeSummary,
+  listInsights,
+  todayIL,
+  todayLessons,
+  type OwnerInsight,
+} from '@rswim/domain-reports';
 import { ActionButton } from '@/components/form';
+import { icons } from '@/components/icons';
 import { TodayLine } from '@/components/today-card';
 import { getSession } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
@@ -29,15 +27,15 @@ import { ForecastCard } from './brain/forecast/card';
 const TONE = { high: 'danger', medium: 'warn', low: 'neutral' } as const;
 
 /**
- * Owner "Command Center" (brief §6.1): what the business brain waits for the owner to approve, what to look at today
- * (the insights feed: advisory only, nothing on it acts on its own), today's lessons, the open inbox, this month's
- * money and growth.
+ * Owner "Command Center" (brief §6.1), ordered by what she must do: one list of what waits for her (inbox, new leads,
+ * the brain's proposals), today's lessons by the hour, the month's money as collected-of-expected, then the insights
+ * feed (advisory only, nothing on it acts on its own) and the forecast. Tiles that would only show 0 are left out.
  */
 export default async function CommandCenter() {
   const t = await getTranslations('admin.home');
   const ti = await getTranslations('insights');
   const tb = await getTranslations('agent');
-  const [inbox, insights, home, waiting, leads, ahead] = await withSession(async (tx) => {
+  const [inbox, insights, home, waiting, leads, ahead, lessons] = await withSession(async (tx) => {
     const today = await todayIL(tx);
     return [
       await openInboxCount(tx),
@@ -48,84 +46,174 @@ export default async function CommandCenter() {
       await leadCounts(tx),
       // Looking ahead (brain stage 7): the owner's alone, like the brain's memory it reads.
       (await isAgentOwner(tx)) ? await businessForecast(tx, today) : null,
+      await todayLessons(tx, today),
     ] as const;
   });
   const text = await insightText();
   const lines = await insightDetailLines();
   const growth = home.seats - home.seatsBefore;
   const hello = await greeting((await getSession())?.displayName);
+  const expected = home.expectedAgorot;
+  const collected = home.money.collectedAgorot;
+  const share = expected > 0 ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
+  const rows = [
+    inbox > 0 && {
+      key: 'inbox',
+      href: '/admin/messages',
+      icon: icons.chat,
+      n: inbox,
+      title: t('rowInbox', { n: inbox }),
+      hint: t('rowInboxHint'),
+      urgent: true,
+    },
+    leads.waiting > 0 && {
+      key: 'leads',
+      href: '/admin/leads',
+      icon: icons.userPlus,
+      n: leads.waiting,
+      title: t('rowLeads', { n: leads.waiting }),
+      hint: t('rowLeadsHint'),
+      urgent: false,
+    },
+    waiting.length > 0 && {
+      key: 'brain',
+      href: '#home-brain-waiting',
+      icon: icons.bot,
+      n: waiting.length,
+      title: t('rowBrain', { n: waiting.length }),
+      hint: t('rowBrainHint'),
+      urgent: false,
+    },
+  ].filter((r) => r !== false);
 
   return (
     <>
       <PageHeader title={t('title')} subtitle={<TodayLine />} />
       <div className="grid gap-4 md:grid-cols-2" data-testid="home-grid">
-        <Hero
-          className="md:col-span-2"
-          eyebrow={`${hello} 👋`}
-          emoji={home.lessons > 0 ? '🌊' : '☀️'}
-          title={home.lessons > 0 ? t('heroLessons', { lessons: home.lessons }) : t('todayEmpty')}
-          data-testid="home-today"
-          actions={
-            <>
-              {inbox > 0 ? (
-                <Link
-                  href="/admin/messages"
-                  className={buttonVariants({ variant: 'onWater', size: 'sm' })}
-                  data-testid="home-inbox"
-                >
-                  💬 {t('inboxWaiting', { n: inbox })}
-                </Link>
-              ) : null}
-              {leads.waiting > 0 ? (
-                <Link
-                  href="/admin/leads"
-                  className={buttonVariants({ variant: 'onWater', size: 'sm' })}
-                  data-testid="home-leads"
-                >
-                  {t('leadsWaiting', { n: leads.waiting })}
-                </Link>
-              ) : null}
-              <Link
-                href="/admin/board"
-                className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-white ring-1 ring-white/50 hover:bg-white/10"
-              >
+        <Card className="md:col-span-2" data-testid="home-waiting">
+          <p className="mb-1 text-sm text-ink-muted">{hello}</p>
+          <CardTitle>{t('waitingTitle')}</CardTitle>
+          {rows.length === 0 ? (
+            <div className="flex items-center gap-4 py-2" data-testid="home-all-clear">
+              {/* Generated illustration (kie, 2026-11-30): water-themed, so it suits any school's brand hue. */}
+              <img
+                src="/illustrations/swim-kid.webp"
+                alt=""
+                width={148}
+                height={106}
+                className="bob shrink-0"
+              />
+              <div>
+                <p className="font-medium">{t('waitingAll')}</p>
+                <p className="text-sm text-ink-muted">{t('waitingAllHint')}</p>
+              </div>
+            </div>
+          ) : (
+            <ul className="flex flex-col">
+              {rows.map((r) => (
+                <li key={r.key} className="border-t border-line first:border-t-0">
+                  <Link
+                    href={r.href}
+                    data-testid={`home-${r.key}`}
+                    className="flex min-h-14 items-center gap-3 py-2 hover:bg-brand-50/50"
+                  >
+                    <span
+                      className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink"
+                      aria-hidden
+                    >
+                      {r.icon}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 font-medium">
+                        {r.title}
+                        {r.urgent ? (
+                          <span className="size-2 rounded-full bg-danger" aria-hidden />
+                        ) : null}
+                      </span>
+                      <span className="block text-sm text-ink-muted">{r.hint}</span>
+                    </span>
+                    <span className="text-ink-muted" aria-hidden>
+                      {icons.chevron}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card data-testid="home-today">
+          <CardTitle
+            aside={
+              <Link href="/admin/board" className="text-sm text-brand-ink underline">
                 {t('openBoard')}
               </Link>
-            </>
-          }
-        >
-          {home.lessons > 0 ? <p>{t('heroChildren', { children: home.children })}</p> : null}
-          {inbox > 0 || leads.waiting > 0 ? null : (
-            <p className="text-sm text-white/90">{t('needsYouEmpty')}</p>
+            }
+          >
+            {t('todayTitle')}
+          </CardTitle>
+          {lessons.length === 0 ? (
+            <p className="py-2 text-ink-muted">{t('todayNone')}</p>
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {lessons.map((l) => (
+                <li key={l.id} className="flex items-center gap-3">
+                  <time className="w-12 shrink-0 font-bold tabular-nums">{l.time}</time>
+                  <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2 rounded-xl bg-brand-50/60 px-3 py-2">
+                    <span className="truncate">{l.group}</span>
+                    <span className="shrink-0 text-sm text-ink-muted">
+                      {t('lessonChildren', { n: l.children })}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
           )}
-        </Hero>
-        <div className="grid grid-cols-2 gap-3 md:col-span-2 md:grid-cols-4">
-          <div data-testid="home-money" className="contents">
-            <StatTile
-              icon="💰"
-              label={t('expected')}
-              value={<Money agorot={agorot(home.expectedAgorot)} />}
-            />
-            <StatTile
-              icon="✅"
-              tone="ok"
-              label={t('collected')}
-              value={<Money agorot={agorot(home.money.collectedAgorot)} />}
-            />
-          </div>
-          <div data-testid="home-growth" className="contents">
-            <StatTile
-              icon="🧒"
-              label={t('seats')}
-              value={home.seats}
-              tone={growth < 0 ? 'danger' : 'brand'}
-              hint={t('seatsChange', { n: growth, s: growth > 0 ? `+${growth}` : String(growth) })}
-            />
-            <StatTile icon="🐣" label={t('trials')} value={home.trials} />
-          </div>
+        </Card>
+
+        <div className="grid gap-4">
+          <Card data-testid="home-money">
+            <CardTitle>{t('moneyTitle')}</CardTitle>
+            {expected > 0 || collected > 0 ? (
+              <>
+                <p className="text-3xl font-bold tracking-tight">
+                  <Money agorot={agorot(collected)} />
+                </p>
+                <div
+                  className="mt-2 h-2 overflow-hidden rounded-full bg-line"
+                  role="progressbar"
+                  aria-valuenow={share}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div className="h-full rounded-full bg-ok" style={{ width: `${share}%` }} />
+                </div>
+                <p className="mt-1 text-sm text-ink-muted">
+                  {t('moneyOf')} <Money agorot={agorot(expected)} /> {t('moneyExpected')}
+                </p>
+              </>
+            ) : (
+              <p className="py-1 text-ink-muted">{t('moneyNone')}</p>
+            )}
+          </Card>
+          <Card data-testid="home-growth">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-semibold">{t('seats')}</span>
+              <span className="text-3xl font-bold tracking-tight tabular-nums">{home.seats}</span>
+            </div>
+            <p className={`text-sm ${growth < 0 ? 'text-danger-ink' : 'text-ink-muted'}`}>
+              {t('seatsChange', { n: growth, s: growth > 0 ? `+${growth}` : String(growth) })}
+              {home.trials > 0 ? ` · ${t('trialsLine', { n: home.trials })}` : null}
+            </p>
+          </Card>
         </div>
+
         {waiting.length ? (
-          <Card className="md:col-span-2" data-testid="home-brain-waiting">
+          <Card
+            className="md:col-span-2 scroll-mt-4"
+            data-testid="home-brain-waiting"
+            id="home-brain-waiting"
+          >
             <CardTitle
               aside={
                 <Link href="/admin/brain" className="text-sm text-brand-ink underline">
@@ -133,10 +221,7 @@ export default async function CommandCenter() {
                 </Link>
               }
             >
-              <span className="flex items-center gap-2">
-                <span aria-hidden>🤖</span>
-                {tb('waiting.homeTitle')}
-              </span>
+              <TitleIcon icon={icons.bot}>{tb('waiting.homeTitle')}</TitleIcon>
             </CardTitle>
             <AgentActionList actions={waiting} />
           </Card>
@@ -153,13 +238,10 @@ export default async function CommandCenter() {
               </ActionButton>
             }
           >
-            <span className="flex items-center gap-2">
-              <span aria-hidden>💡</span>
-              {ti('title')}
-            </span>
+            <TitleIcon icon={icons.bulb}>{ti('title')}</TitleIcon>
           </CardTitle>
           {insights.length === 0 ? (
-            <EmptyState icon="🌤️" title={ti('empty')}>
+            <EmptyState icon={icons.bulb} title={ti('empty')}>
               {ti('emptyHint')}
             </EmptyState>
           ) : (
@@ -188,6 +270,17 @@ export default async function CommandCenter() {
         {ahead ? <ForecastCard forecast={ahead} /> : null}
       </div>
     </>
+  );
+}
+
+function TitleIcon({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span className="text-brand-ink" aria-hidden>
+        {icon}
+      </span>
+      {children}
+    </span>
   );
 }
 
