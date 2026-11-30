@@ -56,6 +56,8 @@ Tests that touch the database create a throwaway database through `TEST_DATABASE
 Local demo login without Supabase: `RSWIM_DEV_AUTH=1 pnpm --filter @rswim/web dev`, then pick a persona on `/login`.
 It is refused on Vercel production deployments. The web app also needs `DATABASE_URL` (it queries as the signed-in user).
 `pnpm test:e2e` rebuilds a `rswim_e2e` database (migrations + fake seed) through `TEST_DATABASE_ADMIN_URL` first.
+That data is built for one day, so a run that starts in the last ten minutes of the day in Israel first waits for the
+new day (`apps/web/e2e/new-day.ts`).
 
 GHL (LeadYourWay): every business connects its own sub-account in the app (`ghl_connections`, below); no GHL token is
 read from the environment. The marketplace webhook route checks GHL's published signature key; `GHL_WEBHOOK_PUBLIC_KEY`
