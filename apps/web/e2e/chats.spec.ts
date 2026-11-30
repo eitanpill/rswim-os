@@ -7,6 +7,10 @@ import { randomInt, randomUUID, sign } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eGhlKey } from './ghl-key';
 
+// One after another, not side by side: the last test flips the school's one bot switch to "suggests only" for a
+// moment, and the first one reads which of the two the bot is doing.
+test.describe.configure({ mode: 'default' });
+
 /** A signed GHL webhook, as WhatsApp delivers it. */
 async function whatsapp(request: APIRequestContext, phone: string, body: string) {
   const raw = JSON.stringify({
