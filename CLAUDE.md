@@ -55,8 +55,8 @@ Tests that touch the database create a throwaway database through `TEST_DATABASE
 A test must not pass or fail by the calendar. `scripts/on-another-day.sh '<moment>' <command>` runs a test command as
 if it were another day or hour (the tests, a throwaway Postgres and the browser share one shifted clock; Linux, needs
 `faketime`), for example `scripts/on-another-day.sh 'saturday 10:30' pnpm test`. `.github/workflows/other-days.yml`
-runs every suite that way each Tuesday (a Saturday morning, a Friday night, both midnights, the month's last day) and
-opens an issue when one fails.
+runs every suite that way each Tuesday (a Saturday morning, a Friday night, both midnights, the month's last day, a
+day five weeks ahead) and opens an issue when one fails.
 
 Local demo login without Supabase: `RSWIM_DEV_AUTH=1 pnpm --filter @rswim/web dev`, then pick a persona on `/login`.
 It is refused on Vercel production deployments. The web app also needs `DATABASE_URL` (it queries as the signed-in user).

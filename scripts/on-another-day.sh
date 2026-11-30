@@ -4,9 +4,11 @@
 #   scripts/on-another-day.sh 'saturday 10:30' pnpm test
 #   scripts/on-another-day.sh 'friday 21:00' pnpm --filter @rswim/domain-comms test
 #   scripts/on-another-day.sh 'month-end 12:00' pnpm test:e2e
+#   scripts/on-another-day.sh '5 weeks 10:00' pnpm --filter @rswim/seed test
 #
 # The first argument is a moment as `date -d` reads it, in Asia/Jerusalem unless it names a zone ('23:57 UTC');
-# `month-end` stands for the last day of this month. The command, a throwaway Postgres it reaches through
+# `month-end` stands for the last day of this month. A distance goes before the hour ('5 weeks 10:00'): after the
+# hour, `date` takes its number for a time zone. The command, a throwaway Postgres it reaches through
 # TEST_DATABASE_ADMIN_URL, and every process they start (the web server, the browser) share one shifted clock, which
 # keeps running from that moment.
 #
@@ -22,7 +24,7 @@ fail() {
 }
 
 if [ $# -lt 2 ]; then
-  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 when="$1"
@@ -65,11 +67,14 @@ if [[ "$when" == *month-end* ]]; then
 fi
 target="$(TZ="$zone" date -d "$when" +%s)" || fail "cannot read '$when' as a date"
 offset=$((target - $(date +%s)))
-# Timers and timeouts keep the real pace: only the calendar moves.
+# Timers and timeouts keep the real pace: only the calendar moves. The last setting belongs with that choice. Left to
+# decide for itself, the library rewrites the deadline of every timed wait as if the timers' clock had moved too, and
+# the wait ends at once: the browser's threads spin instead of sleeping, and a page takes thirty times longer to load.
 shifted=(
   "LD_PRELOAD=$lib${LD_PRELOAD:+:$LD_PRELOAD}"
   "FAKETIME=$(printf '%+d' "$offset")"
   "FAKETIME_DONT_FAKE_MONOTONIC=1"
+  "FAKETIME_FORCE_MONOTONIC_FIX=0"
 )
 
 # Postgres refuses to run as root, so there its programs run as the `postgres` user.

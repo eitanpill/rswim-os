@@ -14,7 +14,13 @@
     "typecheck": {},
     "test": {
       "outputs": ["coverage/**"],
-      "env": ["TEST_DATABASE_ADMIN_URL", "LD_PRELOAD", "FAKETIME", "FAKETIME_DONT_FAKE_MONOTONIC"]
+      "env": [
+        "TEST_DATABASE_ADMIN_URL",
+        "LD_PRELOAD",
+        "FAKETIME",
+        "FAKETIME_DONT_FAKE_MONOTONIC",
+        "FAKETIME_FORCE_MONOTONIC_FIX"
+      ]
     }
   },
   "agentGuidance": false

@@ -1,10 +1,11 @@
 name: Other days and hours
 
 # The test suites, run as if it were another day or hour (`scripts/on-another-day.sh`): a Saturday morning, a Friday
-# night, the minutes before midnight in Israel and in UTC, and the last day of the month. A test that passes or fails
-# by the calendar shows here on a weekday morning, with time to fix it, and not on the day itself. Runs every Tuesday,
-# on demand (optionally at one moment of your choice), and on a pull request that changes this workflow or the script.
-# The weekly run opens an issue when a suite fails. It is not part of CI.
+# night, the minutes before midnight in Israel and in UTC, the last day of the month, and a day five weeks ahead. A
+# test that passes or fails by the calendar shows here on a weekday morning, with time to fix it, and not on the day
+# itself; a date fixed in a test or in the demo data shows five weeks before it arrives. Runs every Tuesday, on demand
+# (optionally at one moment of your choice), and on a pull request that changes this workflow or the script. The
+# weekly run opens an issue when a suite fails. It is not part of CI.
 on:
   schedule:
     - cron: '41 4 * * 2'
@@ -12,7 +13,7 @@ on:
     inputs:
       when:
         description: >-
-          One moment instead of the usual five, as `date -d` reads it in Asia/Jerusalem (for example
+          One moment instead of the usual six, as `date -d` reads it in Asia/Jerusalem (for example
           "2027-01-31 09:00")
         required: false
         type: string
@@ -29,7 +30,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MOMENTS: '["saturday 10:30", "friday 21:00", "23:57", "23:57 UTC", "month-end 12:00"]'
+  MOMENTS: '["saturday 10:30", "friday 21:00", "23:57", "23:57 UTC", "month-end 12:00", "5 weeks 10:00"]'
 
 jobs:
   moments:
@@ -76,7 +77,8 @@ jobs:
       - name: Run the tests at that moment
         env:
           WHEN: ${{ matrix.when }}
-        run: scripts/on-another-day.sh "$WHEN" pnpm test
+        # Every package runs, also after one of them fails: the list of what depends on the calendar comes out whole.
+        run: scripts/on-another-day.sh "$WHEN" pnpm exec turbo run test --continue
 
   e2e:
     name: End-to-end tests (${{ matrix.when }})
@@ -134,6 +136,6 @@ jobs:
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh api --method POST "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="The weekly run of the test suites on a shifted clock failed: $run
 
-          Each failed job names its moment (a Saturday morning, a Friday night, just before midnight, the last day of the month). To see it locally: \`scripts/on-another-day.sh '<the moment>' pnpm test\` (or \`pnpm test:e2e\`). Fix the test or the code so the result does not depend on the calendar, and close this issue once the run is green again.
+          Each failed job names its moment (a Saturday morning, a Friday night, just before midnight, the last day of the month, a day five weeks ahead). To see it locally: \`scripts/on-another-day.sh '<the moment>' pnpm test\` (or \`pnpm test:e2e\`). Fix the test or the code so the result does not depend on the calendar, and close this issue once the run is green again.
 
-          בעברית: ההרצה השבועית של הבדיקות עם שעון מוזז נכשלה. כלומר יש בדיקה שהתוצאה שלה תלויה ביום או בשעה (למשל שבת, שישי בערב, חצות או סוף החודש). צריך לתקן אותה לפני שהיום הזה מגיע, ולסגור את הפנייה אחרי שההרצה חוזרת לירוק."
+          בעברית: ההרצה השבועית של הבדיקות עם שעון מוזז נכשלה. כלומר יש בדיקה שהתוצאה שלה תלויה ביום או בשעה (למשל שבת, שישי בערב, חצות, סוף החודש או תאריך בעוד חמישה שבועות). צריך לתקן אותה לפני שהיום הזה מגיע, ולסגור את הפנייה אחרי שההרצה חוזרת לירוק."
