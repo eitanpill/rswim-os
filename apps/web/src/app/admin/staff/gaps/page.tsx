@@ -6,6 +6,7 @@ import { Card, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { dmy, todayIL } from '@/lib/options';
 import { StaffOpsTabs } from '../ops-tabs';
+import { icons } from '@/components/icons';
 
 /** "Efrat, Sunday 16:00–19:00 has no instructor" (brief §6.8): next month's lessons without a lead, merged. */
 export default async function GapsPage() {
@@ -18,7 +19,7 @@ export default async function GapsPage() {
 
   return (
     <>
-      <PageHeader icon="🪪" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.user} title={t('title')} subtitle={t('hint')} />
       <StaffOpsTabs active="gaps" />
       <Card data-testid="staffing-gaps">
         {gaps.length === 0 ? (

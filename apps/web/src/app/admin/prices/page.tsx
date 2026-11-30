@@ -10,6 +10,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel, enumOptions, todayIL } from '@/lib/options';
 import { createPriceListAction } from './actions';
 import { PriceListForm } from './price-list-form';
+import { icons } from '@/components/icons';
 
 const STATUS_TONE = { draft: 'warn', published: 'ok', archived: 'neutral' } as const;
 
@@ -55,7 +56,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader icon="🏷️" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.tag} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         <Card>
           <CardTitle>{t('check.title')}</CardTitle>

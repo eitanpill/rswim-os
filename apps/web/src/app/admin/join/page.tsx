@@ -15,6 +15,7 @@ import { ShareButton } from '@/components/share-button';
 import { withSession } from '@/lib/db';
 import { requestOrigin } from '@/lib/payments';
 import { acceptJoinRequestAction, declineJoinRequestAction, saveListingAction } from './actions';
+import { icons } from '@/components/icons';
 
 const TONE = { new: 'warn', accepted: 'ok', declined: 'neutral', withdrawn: 'neutral' } as const;
 
@@ -39,7 +40,7 @@ export default async function JoinRequestsPage() {
   return (
     <>
       <div className="print:hidden">
-        <PageHeader icon="🔗" title={t('title')} subtitle={t('subtitle')} />
+        <PageHeader icon={icons.link} title={t('title')} subtitle={t('subtitle')} />
       </div>
       <div className="flex flex-col gap-4">
         <Card data-testid="join-requests" className="print:hidden">

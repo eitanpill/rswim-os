@@ -21,6 +21,7 @@ import { enumLabel } from '@/lib/options';
 import { metaTemplateAction } from '@/components/whatsapp/actions';
 import { saveTemplateAction, setAutomationAction } from '../actions';
 import { MessagesTabs } from '../tabs';
+import { icons } from '@/components/icons';
 
 /** The words families receive, and which event sends which of them. */
 export default async function TemplatesPage() {
@@ -33,7 +34,7 @@ export default async function TemplatesPage() {
   }));
   return (
     <>
-      <PageHeader icon="📨" title={t('tabs.templates')} />
+      <PageHeader icon={icons.mail} title={t('tabs.templates')} />
       <MessagesTabs active="templates" />
       <Card className="mb-4">
         <CardTitle>{t('templates.automations')}</CardTitle>

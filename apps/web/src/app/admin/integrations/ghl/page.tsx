@@ -3,6 +3,7 @@ import { PageHeader } from '@rswim/ui';
 import { GhlConnectionView } from '@/components/ghl/connection';
 import { SmartImportCard } from '@/components/ghl/smart-import';
 import { requireSurface } from '@/lib/auth/session';
+import { icons } from '@/components/icons';
 
 /**
  * A swim school's GHL sub-account: the owner connects it here (location id + Private Integration token), sees what it
@@ -14,7 +15,7 @@ export default async function GhlPage() {
   const owner = session.role === 'owner';
   return (
     <>
-      <PageHeader icon="🔌" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.plug} title={t('title')} subtitle={t('subtitle')} />
       <GhlConnectionView owner={owner} whatsappHref="/admin/integrations/whatsapp">
         {owner ? <SmartImportCard base="/admin/integrations/ghl" /> : null}
       </GhlConnectionView>

@@ -21,6 +21,7 @@ import {
   recordSickDayAction,
 } from '../ops-actions';
 import { PeriodPicker, StaffOpsTabs } from '../ops-tabs';
+import { icons } from '@/components/icons';
 
 /**
  * Monthly payroll (brief §6.8): draft the month from the lessons taught, review each instructor's payslip part and
@@ -54,7 +55,7 @@ export default async function PayrollPage({
 
   return (
     <>
-      <PageHeader icon="🪪" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.user} title={t('title')} subtitle={t('hint')} />
       <StaffOpsTabs active="payroll" period={period} />
       <PeriodPicker period={period} />
       <div className="flex flex-col gap-4">

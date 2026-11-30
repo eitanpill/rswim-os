@@ -8,6 +8,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { writeOffAction } from './actions';
 import { MoneyTabs } from './tabs';
+import { icons } from '@/components/icons';
 
 const BUCKETS = ['current', 'days31to60', 'days61to90', 'over90'] as const;
 
@@ -20,7 +21,7 @@ export default async function MoneyPage() {
 
   return (
     <>
-      <PageHeader icon="💰" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.money} title={t('title')} subtitle={t('subtitle')} />
       <MoneyTabs active="overview" />
       <div className="flex flex-col gap-4">
         <Card data-testid="debt-totals">

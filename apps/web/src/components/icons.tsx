@@ -17,6 +17,103 @@ const Icon = ({ children }: { children: ReactNode }) => (
 );
 
 export const icons = {
+  bed: (
+    <Icon>
+      <path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6" />
+      <circle cx="7" cy="11" r="2" />
+    </Icon>
+  ),
+  bus: (
+    <Icon>
+      <rect x="4" y="3.5" width="16" height="14" rx="2.5" />
+      <path d="M4 11h16M7 17.5V20M17 17.5V20" />
+      <path d="M8 14.5h0M16 14.5h0" />
+    </Icon>
+  ),
+  mail: (
+    <Icon>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
+    </Icon>
+  ),
+  plug: (
+    <Icon>
+      <path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0z" />
+      <path d="M12 17v5" />
+    </Icon>
+  ),
+  school: (
+    <Icon>
+      <path d="M3 10 12 4l9 6" />
+      <path d="M5 9.5V20h14V9.5" />
+      <path d="M10 20v-5h4v5" />
+    </Icon>
+  ),
+  tag: (
+    <Icon>
+      <path d="M3 12V4h8l10 10-8 8z" />
+      <circle cx="7.5" cy="8.5" r="1.5" />
+    </Icon>
+  ),
+  link: (
+    <Icon>
+      <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" />
+      <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />
+    </Icon>
+  ),
+  search: (
+    <Icon>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </Icon>
+  ),
+  key: (
+    <Icon>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 9-9M17 6l3 3M14.5 8.5l2 2" />
+    </Icon>
+  ),
+  trash: (
+    <Icon>
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+    </Icon>
+  ),
+  briefcase: (
+    <Icon>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M9 7V4.5h6V7M3 12.5h18" />
+    </Icon>
+  ),
+  sprout: (
+    <Icon>
+      <path d="M12 21v-9" />
+      <path d="M12 12C12 7 8 5 4 5c0 4 3 7 8 7zM12 10c0-4 3-6 8-6 0 4-3 6-8 6z" />
+    </Icon>
+  ),
+  moon: (
+    <Icon>
+      <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" />
+    </Icon>
+  ),
+  star: (
+    <Icon>
+      <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z" />
+    </Icon>
+  ),
+  palette: (
+    <Icon>
+      <path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2.5A3.5 3.5 0 0 0 21 11.5C21 6.8 17 3 12 3z" />
+      <circle cx="7.5" cy="11" r="1" />
+      <circle cx="10.5" cy="7" r="1" />
+      <circle cx="15" cy="7.5" r="1" />
+    </Icon>
+  ),
+  tent: (
+    <Icon>
+      <path d="M3 20 12 4l9 16z" />
+      <path d="m12 20-3-6h6z" />
+    </Icon>
+  ),
   wave: (
     <Icon>
       <path d="M2 8c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" />
@@ -84,6 +181,8 @@ export const icons = {
     <Icon>
       <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
       <path d="M13.5 6.5l4 4" />
+    </Icon>
+  ),
   lock: (
     <Icon>
       <rect x="4.5" y="10.5" width="15" height="10" rx="2" />

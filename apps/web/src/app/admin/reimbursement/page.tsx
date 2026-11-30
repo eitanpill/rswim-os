@@ -6,6 +6,7 @@ import { ActionForm, CheckboxField, Field, SelectField, SubmitButton } from '@/c
 import { withSession } from '@/lib/db';
 import { enumLabel, enumOptions } from '@/lib/options';
 import { saveProfileAction } from './actions';
+import { icons } from '@/components/icons';
 
 type Profile = Awaited<ReturnType<typeof listProfiles>>[number];
 
@@ -51,7 +52,7 @@ export default async function ReimbursementPage() {
   const profiles = await withSession((tx) => listProfiles(tx));
   return (
     <>
-      <PageHeader icon="↩️" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.repeat} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         <Card>
           {profiles.length === 0 ? (

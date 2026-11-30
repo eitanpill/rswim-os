@@ -7,6 +7,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { approveActionAction, replyAction, resolveInboundAction } from './actions';
 import { MessagesTabs, when } from './tabs';
+import { icons } from '@/components/icons';
 
 type Lesson = {
   sessionId: string;
@@ -32,7 +33,7 @@ export default async function InboxPage({
   const items = await withSession((tx) => listInbox(tx, { status }));
   return (
     <>
-      <PageHeader icon="📨" title={t('inbox.title')} />
+      <PageHeader icon={icons.mail} title={t('inbox.title')} />
       <MessagesTabs active="inbox" />
       <div className="mb-3 flex gap-2 text-sm">
         {(['open', 'closed'] as const).map((s) => (

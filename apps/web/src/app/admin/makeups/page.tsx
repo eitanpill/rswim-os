@@ -10,6 +10,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel, todayIL } from '@/lib/options';
 import { AttendanceTabs } from '../attendance/tabs';
 import { cancelMakeupAction, goodwillCreditAction, voidCreditAction } from './actions';
+import { icons } from '@/components/icons';
 
 /** Every live makeup credit: who holds it, until when, where it is booked; plus a goodwill credit. */
 export default async function MakeupsPage({
@@ -38,7 +39,7 @@ export default async function MakeupsPage({
 
   return (
     <>
-      <PageHeader icon="🔄" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.swap} title={t('title')} subtitle={t('subtitle')} />
       <AttendanceTabs active="makeups" />
       <div className="flex flex-col gap-4">
         {booked ? (

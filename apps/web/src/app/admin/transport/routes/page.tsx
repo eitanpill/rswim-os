@@ -9,6 +9,7 @@ import { withSession } from '@/lib/db';
 import { createRouteAction } from '../actions';
 import { RouteFields } from '../route-form';
 import { TransportTabs } from '../tabs';
+import { icons } from '@/components/icons';
 
 /** Routes from schools to after-school groups, and a form for a new one. */
 export default async function RoutesPage() {
@@ -30,7 +31,7 @@ export default async function RoutesPage() {
 
   return (
     <>
-      <PageHeader icon="🚐" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.bus} title={t('title')} subtitle={t('hint')} />
       <TransportTabs active="routes" />
       <div className="flex flex-col gap-4">
         {data.routes.length === 0 ? (

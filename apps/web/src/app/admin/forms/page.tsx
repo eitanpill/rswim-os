@@ -14,6 +14,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel, enumOptions, todayIL } from '@/lib/options';
 import { AttendanceTabs } from '../attendance/tabs';
 import { createFormVersionAction, publishFormAction } from './actions';
+import { icons } from '@/components/icons';
 
 /**
  * The regulations and the forms (brief §6.2): each version is a fixed text; publishing it asks every family to accept
@@ -26,7 +27,7 @@ export default async function FormsPage() {
 
   return (
     <>
-      <PageHeader icon="✍️" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.pen} title={t('title')} subtitle={t('subtitle')} />
       <AttendanceTabs active="forms" />
       <div className="flex flex-col gap-4">
         <Card>

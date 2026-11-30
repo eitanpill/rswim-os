@@ -4,6 +4,7 @@ import { listStaff } from '@rswim/domain-staff';
 import { Card, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { ShiftChangeList } from './shift-change-list';
+import { icons } from '@/components/icons';
 
 /** Every shift change: waiting answers first (escalated on top), then the recent history. */
 export default async function ShiftsPage() {
@@ -17,7 +18,7 @@ export default async function ShiftsPage() {
   });
   return (
     <>
-      <PageHeader icon="🔁" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.repeat} title={t('title')} subtitle={t('subtitle')} />
       <Card>
         {changes.length === 0 ? (
           <EmptyState title={t('empty')} />

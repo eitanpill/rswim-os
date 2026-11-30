@@ -6,6 +6,7 @@ import { ActionButton, type Action } from '@/components/form';
 import { explainer } from '@/lib/billing';
 import { enumLabel } from '@/lib/options';
 import { clockIL } from '@/lib/scheduling';
+import { icons } from '@/components/icons';
 
 export interface RunActions {
   stage: Action;
@@ -46,7 +47,7 @@ export async function RunCard({ view, actions }: { view: RunView; actions: RunAc
             {label('runStatus', run.status)}
           </Badge>
         }
-        icon="🚌"
+        icon={icons.bus}
       >
         {route.name}
       </CardTitle>

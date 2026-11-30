@@ -19,6 +19,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel, enumOptions, todayIL } from '@/lib/options';
 import { clockIL, staffNames } from '@/lib/scheduling';
 import { bookSlotAction, cancelBookingAction, cancelSlotAction, openSlotsAction } from './actions';
+import { icons } from '@/components/icons';
 
 /** Private, pair, therapy and trial slots for the next four weeks: open, book, cancel. */
 export default async function SlotsPage() {
@@ -44,7 +45,7 @@ export default async function SlotsPage() {
 
   return (
     <>
-      <PageHeader icon="🧑‍🏫" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.user} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         <Card>
           {data.slots.length === 0 ? (

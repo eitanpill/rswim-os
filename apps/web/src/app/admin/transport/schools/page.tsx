@@ -5,6 +5,7 @@ import { ActionForm, Field, SubmitButton, TextareaField } from '@/components/for
 import { withSession } from '@/lib/db';
 import { createSchoolAction, updateSchoolAction } from '../actions';
 import { TransportTabs } from '../tabs';
+import { icons } from '@/components/icons';
 
 /** Partner schools the after-school routes pick children up from. */
 export default async function SchoolsPage() {
@@ -30,7 +31,7 @@ export default async function SchoolsPage() {
 
   return (
     <>
-      <PageHeader icon="🚐" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.bus} title={t('title')} subtitle={t('hint')} />
       <TransportTabs active="schools" />
       <div className="flex flex-col gap-4">
         {schools.length === 0 ? (

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import type { PlanFeature } from '@rswim/contracts';
@@ -5,6 +6,7 @@ import { myFeatures } from '@rswim/domain-platform';
 import { PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { inNativeApp } from '@/lib/native-app-server';
+import { icons } from '@/components/icons';
 
 const LINKS = [
   'chats',
@@ -102,48 +104,48 @@ const FEATURE: Partial<Record<(typeof LINKS)[number], PlanFeature>> = {
   institutions: 'institutions',
 };
 
-const ICON: Record<(typeof LINKS)[number], string> = {
-  chats: '💬',
-  bot: '🤖',
-  leads: '🙋',
-  lodging: '🛏️',
-  connections: '🔌',
-  import: '📥',
-  join: '🔗',
-  onboarding: '🚀',
-  plan: '⭐',
-  branding: '🎨',
-  templates: '💬',
-  reports: '📊',
-  brain: '🧠',
-  copilot: '🤖',
-  messages: '📨',
-  transport: '🚐',
-  cohorts: '🏕️',
-  institutions: '🏫',
-  attendance: '✅',
-  makeups: '🔄',
-  trials: '🐣',
-  closures: '🚧',
-  forms: '✍️',
-  groups: '👥',
-  terms: '📆',
-  shifts: '🔁',
-  slots: '🧑‍🏫',
-  waitlist: '⏳',
-  venues: '🏊',
-  programs: '📚',
-  prices: '🏷️',
-  policies: '📜',
-  reimbursement: '↩️',
-  staff: '🪪',
-  payroll: '💵',
-  substitutes: '🙋',
-  recruiting: '🌱',
-  payments: '💳',
-  receipts: '🧾',
-  whatsapp: '💬',
-  ghl: '📇',
+const ICON: Record<(typeof LINKS)[number], ReactNode> = {
+  chats: icons.chat,
+  bot: icons.bot,
+  leads: icons.userPlus,
+  lodging: icons.bed,
+  connections: icons.plug,
+  import: icons.inbox,
+  join: icons.link,
+  onboarding: icons.star,
+  plan: icons.star,
+  branding: icons.palette,
+  templates: icons.chat,
+  reports: icons.board,
+  brain: icons.bot,
+  copilot: icons.bot,
+  messages: icons.mail,
+  transport: icons.bus,
+  cohorts: icons.tent,
+  institutions: icons.school,
+  attendance: icons.check,
+  makeups: icons.swap,
+  trials: icons.star,
+  closures: icons.alert,
+  forms: icons.pen,
+  groups: icons.families,
+  terms: icons.calendar,
+  shifts: icons.repeat,
+  slots: icons.user,
+  waitlist: icons.clock,
+  venues: icons.wave,
+  programs: icons.book,
+  prices: icons.tag,
+  policies: icons.file,
+  reimbursement: icons.repeat,
+  staff: icons.user,
+  payroll: icons.money,
+  substitutes: icons.userPlus,
+  recruiting: icons.sprout,
+  payments: icons.card,
+  receipts: icons.receipt,
+  whatsapp: icons.chat,
+  ghl: icons.user,
 };
 
 /** The same screens, grouped the way an owner thinks about the business. */
@@ -201,7 +203,7 @@ export default async function MorePage() {
   };
   return (
     <>
-      <PageHeader icon="🧭" title={t('title')} />
+      <PageHeader icon={icons.board} title={t('title')} />
       <div className="flex flex-col gap-6">
         {SECTIONS.map((section) => {
           const links = section.links.filter(allowed);
@@ -224,7 +226,7 @@ export default async function MorePage() {
                     >
                       <span
                         aria-hidden
-                        className="grid size-10 place-items-center rounded-xl bg-brand-50 text-xl"
+                        className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-ink [&_svg]:size-[22px]"
                       >
                         {ICON[k]}
                       </span>

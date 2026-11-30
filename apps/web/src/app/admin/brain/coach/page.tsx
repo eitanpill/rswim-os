@@ -10,6 +10,7 @@ import {
 import { todayIL } from '@rswim/domain-reports';
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
+import { icons } from '@/components/icons';
 
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 
@@ -30,7 +31,7 @@ export default async function BrainCoachPage() {
   );
   const header = (
     <PageHeader
-      icon="🧭"
+      icon={icons.board}
       title={t('title')}
       subtitle={t('subtitle')}
       actions={
@@ -64,7 +65,7 @@ export default async function BrainCoachPage() {
               <p className="mt-3 text-xs text-ink-muted">{t('howToReply')}</p>
             </>
           ) : (
-            <EmptyState icon="🌤️" title={t('nothing')} />
+            <EmptyState art="/illustrations/rubber-duck.webp" title={t('nothing')} />
           )}
         </Card>
         <Card data-testid="coach-month">
@@ -77,13 +78,13 @@ export default async function BrainCoachPage() {
               <p className="mt-3 text-xs text-ink-muted">{t('month.when')}</p>
             </>
           ) : (
-            <EmptyState icon="🗓️" title={t('month.empty')} />
+            <EmptyState icon={icons.calendar} title={t('month.empty')} />
           )}
         </Card>
         <Card data-testid="coach-history">
           <CardTitle>{t('history')}</CardTitle>
           {view.history.length === 0 ? (
-            <EmptyState icon="🗓️" title={t('noHistory')} />
+            <EmptyState icon={icons.calendar} title={t('noHistory')} />
           ) : (
             <ul className="flex flex-col divide-y divide-line">
               {view.history.map((w) => (

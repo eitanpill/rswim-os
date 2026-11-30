@@ -8,6 +8,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel, todayIL } from '@/lib/options';
 import { addOverrideAction, createTermAction, deleteOverrideAction } from './actions';
 import { TermForm } from './term-form';
+import { icons } from '@/components/icons';
 
 /** Terms (school year, summer, courses) and the school's own calendar exceptions. */
 export default async function TermsPage() {
@@ -27,7 +28,7 @@ export default async function TermsPage() {
 
   return (
     <>
-      <PageHeader icon="📆" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.calendar} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         <Card>
           {terms.length === 0 ? (

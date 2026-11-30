@@ -8,6 +8,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel, enumOptions, shekelValue, weekdayOptions } from '@/lib/options';
 import { createApplicantAction, updateApplicantAction } from '../ops-actions';
 import { StaffOpsTabs } from '../ops-tabs';
+import { icons } from '@/components/icons';
 
 const SCORES = ['water', 'kids', 'reliability'] as const;
 const scoreOptions = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }));
@@ -36,7 +37,7 @@ export default async function RecruitingPage({
 
   return (
     <>
-      <PageHeader icon="🪪" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.user} title={t('title')} subtitle={t('hint')} />
       <StaffOpsTabs active="recruiting" />
       <div className="flex flex-col gap-4">
         {APPLICANT_STAGES.map((stage) => {

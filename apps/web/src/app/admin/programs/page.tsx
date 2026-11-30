@@ -21,6 +21,7 @@ import {
   moveLevelAction,
   updateProgramAction,
 } from './actions';
+import { icons } from '@/components/icons';
 
 type Program = Awaited<ReturnType<typeof listPrograms>>[number];
 
@@ -30,7 +31,7 @@ export default async function ProgramsPage() {
   const programs = await withSession((tx) => listPrograms(tx));
   return (
     <>
-      <PageHeader icon="📚" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.book} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         {programs.length === 0 ? (
           <Card>

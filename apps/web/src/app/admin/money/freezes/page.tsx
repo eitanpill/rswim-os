@@ -6,6 +6,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { decideFreezeAction } from '../actions';
 import { MoneyTabs } from '../tabs';
+import { icons } from '@/components/icons';
 
 /** Freezes waiting for the owner (when `billing.freeze_requires_approval` is on). */
 export default async function FreezesPage() {
@@ -24,7 +25,7 @@ export default async function FreezesPage() {
   const placeOf = new Map(places.map((p) => [p.enrollmentId, p]));
   return (
     <>
-      <PageHeader icon="💰" title={t('title')} />
+      <PageHeader icon={icons.money} title={t('title')} />
       <MoneyTabs active="freezes" />
       <Card>
         <CardTitle>{t('title')}</CardTitle>

@@ -5,6 +5,7 @@ import { periodLabel } from '@/lib/billing';
 import { withSession } from '@/lib/db';
 import { dmy } from '@/lib/options';
 import { RangeBar, rangeFrom, ReportTable, ReportTabs } from '../shared';
+import { icons } from '@/components/icons';
 
 /** Churn (brief §6.14): places that ended per month, by the reason the family gave. */
 export default async function ChurnReport({
@@ -21,7 +22,7 @@ export default async function ChurnReport({
 
   return (
     <>
-      <PageHeader icon="📊" title={t('title')} subtitle={t('churn.subtitle')} />
+      <PageHeader icon={icons.board} title={t('title')} subtitle={t('churn.subtitle')} />
       <ReportTabs active="churn" />
       <RangeBar range={range} csv="churn" />
       <div className="flex flex-col gap-4">

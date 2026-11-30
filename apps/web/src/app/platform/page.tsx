@@ -21,6 +21,7 @@ import { requestBillingAction, updateSchoolAction } from './actions';
 import { SchoolDatabases } from './databases';
 import { enterSchoolAction } from './support-actions';
 import { NetworkOverview } from './network';
+import { icons } from '@/components/icons';
 
 const STATUS_TONE = {
   trialing: 'neutral',
@@ -56,16 +57,16 @@ export default async function PlatformHome({
   return (
     <>
       <PageHeader
-        icon="🛰️"
+        icon={icons.globe}
         title={t('title')}
         subtitle={t('subtitle', { count: schools.length })}
       />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="platform-stats">
-        <StatTile icon="🏫" label={t('stats.schools')} value={schools.length} />
-        <StatTile icon="✅" tone="ok" label={t('stats.active')} value={count('active')} />
-        <StatTile icon="🐣" label={t('stats.trialing')} value={count('trialing')} />
+        <StatTile icon={icons.school} label={t('stats.schools')} value={schools.length} />
+        <StatTile icon={icons.check} tone="ok" label={t('stats.active')} value={count('active')} />
+        <StatTile icon={icons.star} label={t('stats.trialing')} value={count('trialing')} />
         <StatTile
-          icon="⚠️"
+          icon={icons.alert}
           tone={trouble > 0 ? 'danger' : 'brand'}
           label={t('stats.trouble')}
           value={trouble}
@@ -79,7 +80,7 @@ export default async function PlatformHome({
       <NetworkOverview />
       <SchoolDatabases />
       <Card className="mb-4">
-        <CardTitle icon="💳">{t('billing')}</CardTitle>
+        <CardTitle icon={icons.card}>{t('billing')}</CardTitle>
         <ActionForm
           action={requestBillingAction}
           className="md:flex-row md:items-end"
@@ -99,7 +100,7 @@ export default async function PlatformHome({
       </Card>
       {schools.length === 0 ? (
         <Card>
-          <EmptyState icon="🏫" title={t('empty')} />
+          <EmptyState icon={icons.school} title={t('empty')} />
         </Card>
       ) : (
         <ul className="stagger flex flex-col gap-3">
@@ -267,7 +268,7 @@ export default async function PlatformHome({
         </ul>
       )}
       <Card className="mt-4" data-testid="support-visits">
-        <CardTitle icon="🔑">{tSupport('visits')}</CardTitle>
+        <CardTitle icon={icons.key}>{tSupport('visits')}</CardTitle>
         {visits.length === 0 ? (
           <p className="text-sm text-ink-muted">{tSupport('noVisits')}</p>
         ) : (

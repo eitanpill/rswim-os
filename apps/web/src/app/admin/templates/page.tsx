@@ -13,6 +13,7 @@ import {
 import { withSession } from '@/lib/db';
 import { enumOptions } from '@/lib/options';
 import { installTemplateAction, shareTemplateAction } from './actions';
+import { icons } from '@/components/icons';
 
 /** Ready-made regulations, catalogs and message wording, installed in one tap; the school can share its own. */
 export default async function TemplatesPage() {
@@ -23,7 +24,7 @@ export default async function TemplatesPage() {
   const mine = list.filter((x) => x.status !== 'published');
   return (
     <>
-      <PageHeader icon="💬" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.chat} title={t('title')} subtitle={t('subtitle')} />
       {published.length === 0 ? (
         <Card>
           <EmptyState title={t('empty')} />

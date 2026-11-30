@@ -6,6 +6,7 @@ import { Badge, Card, EmptyState, PageHeader, cn } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { enumLabel } from '@/lib/options';
 import { MessagesTabs, when } from '../tabs';
+import { icons } from '@/components/icons';
 
 type Explained = { code: string; params: Record<string, string | number> } | null;
 
@@ -31,7 +32,7 @@ export default async function MessageLogPage({
   };
   return (
     <>
-      <PageHeader icon="📨" title={t('comms.log.title')} />
+      <PageHeader icon={icons.mail} title={t('comms.log.title')} />
       <MessagesTabs active="log" />
       <nav className="mb-3 flex flex-wrap gap-1 text-sm">
         {[undefined, ...MESSAGE_STATUSES].map((s) => (

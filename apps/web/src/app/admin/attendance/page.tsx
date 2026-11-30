@@ -9,6 +9,7 @@ import { dmy, enumLabel, todayIL } from '@/lib/options';
 import { clockIL } from '@/lib/scheduling';
 import { inputClass } from '@/components/form';
 import { AttendanceTabs } from './tabs';
+import { icons } from '@/components/icons';
 
 /** The office's day: every lesson on a date, each opening its lineup and the absence form. */
 export default async function AttendancePage({
@@ -29,7 +30,7 @@ export default async function AttendancePage({
 
   return (
     <>
-      <PageHeader icon="✅" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.check} title={t('title')} subtitle={t('subtitle')} />
       <AttendanceTabs active="day" />
       <div className="flex flex-col gap-4">
         <form className="flex flex-wrap items-end gap-2" method="get">

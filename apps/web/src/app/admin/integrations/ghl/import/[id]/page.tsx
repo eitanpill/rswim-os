@@ -4,6 +4,7 @@ import { PageHeader } from '@rswim/ui';
 import { SmartImportReview } from '@/components/ghl/smart-import';
 import { notFound } from 'next/navigation';
 import { requireSurface } from '@/lib/auth/session';
+import { icons } from '@/components/icons';
 
 /** One reading of a swim school's GHL sub-account: the owner reviews the sort and brings it in (feature A2). */
 export default async function GhlImportPage({
@@ -20,7 +21,7 @@ export default async function GhlImportPage({
   const t = await getTranslations('ghlImport');
   return (
     <>
-      <PageHeader icon="🔌" title={t('reviewTitle')} subtitle={t('reviewSubtitle')} />
+      <PageHeader icon={icons.plug} title={t('reviewTitle')} subtitle={t('reviewSubtitle')} />
       <Link
         href="/admin/integrations/ghl"
         className="mb-3 inline-block text-sm text-brand-ink underline"

@@ -11,6 +11,7 @@ import { getSession } from '@/lib/auth/session';
 import { withSignedIn } from '@/lib/db';
 import { todayIL } from '@/lib/options';
 import { createSchoolAction } from './actions';
+import { icons } from '@/components/icons';
 
 const VERTICAL_ICON = { swim: '🏊', freediving: '🤿' } as const;
 
@@ -29,7 +30,7 @@ export default async function OnboardingPage() {
   const popular = plans.length >= 3 ? plans[1]?.code : undefined;
   return (
     <AppShell session={session} surface="onboarding" nav={[]}>
-      <AquaHero icon="🏊" title={t('heroTitle')} subtitle={t('heroSubtitle')}>
+      <AquaHero icon={icons.wave} title={t('heroTitle')} subtitle={t('heroSubtitle')}>
         <SignupSteps current={2} labels={t.raw('steps') as [string, string, string]} />
       </AquaHero>
       <p className="mb-4 rounded-xl bg-brand-50 px-3 py-2 text-sm">{t('parentHint')}</p>

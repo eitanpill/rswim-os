@@ -13,6 +13,7 @@ import { ActionButton, ActionForm, SubmitButton, TextareaField } from '@/compone
 import { withSession } from '@/lib/db';
 import { ReportTable } from '../../reports/shared';
 import { archiveMemoryAction, rememberAction } from '../actions';
+import { icons } from '@/components/icons';
 
 const day = new Intl.DateTimeFormat('he-IL', {
   timeZone: 'UTC',
@@ -40,7 +41,7 @@ export default async function BrainMemoryPage() {
   );
   const header = (
     <PageHeader
-      icon="🧠"
+      icon={icons.bot}
       title={t('title')}
       subtitle={t('subtitle')}
       actions={

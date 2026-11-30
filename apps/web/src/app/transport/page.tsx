@@ -7,6 +7,7 @@ import { withSession } from '@/lib/db';
 import { greeting } from '@/lib/greeting';
 import { dmy, todayIL } from '@/lib/options';
 import { escortMarkAction, escortStageAction } from './actions';
+import { icons } from '@/components/icons';
 
 /**
  * The escort's phone (brief §6.10): today's runs of their routes, opened on first look. One big button for the next
@@ -21,12 +22,16 @@ export default async function EscortHome() {
   const left = runs.filter((v) => v.run.status === 'planned' || v.run.status === 'underway').length;
   return (
     <>
-      <PageHeader icon="🚌" title={t('title')} subtitle={t('today', { date: dmy(today) })} />
+      <PageHeader icon={icons.bus} title={t('title')} subtitle={t('today', { date: dmy(today) })} />
       <div className="flex flex-col gap-4">
         {runs.length > 0 ? (
           <Hero
-            eyebrow={`${hello} 👋`}
-            emoji={left > 0 ? '🚌' : '🌟'}
+            eyebrow={hello}
+            emoji={
+              <span className="grid size-14 place-items-center rounded-2xl bg-white/15 [&_svg]:size-8">
+                {left > 0 ? icons.bus : icons.check}
+              </span>
+            }
             title={left > 0 ? t('heroRuns', { runs: runs.length }) : t('heroDone')}
             data-testid="escort-hero"
           >
@@ -35,7 +40,7 @@ export default async function EscortHome() {
         ) : null}
         {runs.length === 0 ? (
           <Card>
-            <EmptyState icon="🚌" title={t('empty')} />
+            <EmptyState icon={icons.bus} title={t('empty')} />
           </Card>
         ) : (
           runs.map((v) => (
