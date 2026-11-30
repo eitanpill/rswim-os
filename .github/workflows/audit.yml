@@ -1,0 +1,53 @@
+name: Dependency audit
+
+# Known security advisories for the locked dependency versions (`pnpm audit`). Runs every Monday morning, on demand,
+# and on every pull request that changes a dependency. The weekly run opens an issue when it finds something, so a new
+# advisory is not missed between changes. It is not part of CI: an advisory published tomorrow must not block a release.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - '**/package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Reads the lockfile only (nothing is installed). Fails from "high" up; `pnpm audit` lists the rest. A registry
+      # outage is not a finding, so it does not fail the run.
+      - name: Audit the locked versions
+        id: audit
+        run: pnpm audit --audit-level high --ignore-registry-errors
+      - name: Open an issue when the weekly run finds something
+        if: failure() && steps.audit.outcome == 'failure' && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Dependencies need a security update
+        run: |
+          if gh api --method GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f 'creator=github-actions[bot]' \
+            -f per_page=100 --jq '.[].title' | grep -Fxq "$TITLE"; then
+            echo "An issue is already open."
+            exit 0
+          fi
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="The weekly dependency audit found an advisory rated high or critical for the versions in the lockfile: $run
+
+          What to do: run \`pnpm audit\`, update the packages it names (see the overrides in \`pnpm-workspace.yaml\`), and close this issue once the audit is green again.
+
+          בעברית: הבדיקה השבועית מצאה התראת אבטחה חדשה באחת הספריות שהמערכת משתמשת בהן. צריך לעדכן את הספרייה ולסגור את הפנייה הזו אחרי שהבדיקה חוזרת לירוק."

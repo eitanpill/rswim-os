@@ -217,8 +217,9 @@ export class ApnsPushProvider implements PushProvider {
   /* c8 ignore stop */
 
   async send(target: PushTarget, message: PushMessage) {
-    /* c8 ignore next -- the real connection; tests pass `request` */
+    /* c8 ignore start -- the real connection; tests pass `request` */
     const request = this.opts.request ?? ((p, h, b) => this.http2(p, h, b));
+    /* c8 ignore stop */
     const res = await request(
       `/3/device/${target.token}`,
       {

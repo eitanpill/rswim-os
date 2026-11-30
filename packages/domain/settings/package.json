@@ -17,15 +17,15 @@
     "@rswim/db": "workspace:*",
     "@rswim/domain-core": "workspace:*",
     "@rswim/money": "workspace:*",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@rswim/config": "workspace:*",
     "@types/node": "^22.0.0",
-    "@vitest/coverage-v8": "^3.2.7",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.39.5",
     "typescript": "~5.9.3",
-    "vitest": "^3.2.7",
+    "vitest": "^4.1.12",
     "@rswim/domain-venues": "workspace:*"
   }
 }

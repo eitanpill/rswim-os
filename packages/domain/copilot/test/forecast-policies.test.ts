@@ -196,6 +196,12 @@ describe('dates ahead', () => {
     expect(may[0]?.action).toBe('open_registration');
     const aug = forecast(input({ today: '2026-08-10' }), R).ahead;
     expect(aug.map((a) => a.kind)).toEqual(['school_year']);
+    const further = { name: { he: 'רחוק יותר', en: 'Further away' }, date: '2026-12-30' };
+    const two = forecast(input({ holidays: [further, ...holidays] }), R).ahead;
+    expect(two.map((a) => [a.date, a.daysAway])).toEqual([
+      ['2026-12-15', 18],
+      ['2026-12-30', 33],
+    ]);
   });
 
   it('compares with the same month last year and picks what to do', () => {
