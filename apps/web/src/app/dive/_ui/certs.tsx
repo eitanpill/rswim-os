@@ -1,7 +1,14 @@
 import { getTranslations } from 'next-intl/server';
-import { DIVE_CERT_AGENCIES, DIVE_LEVELS } from '@rswim/contracts';
+import { DIVE_CERT_AGENCIES, DIVE_LEVELS, UPLOAD_MAX_BYTES } from '@rswim/contracts';
 import type { CertCard, PendingCert } from '@rswim/domain-dive';
-import { ActionForm, CheckboxField, Field, SelectField, SubmitButton } from '@/components/form';
+import {
+  ActionForm,
+  CheckboxField,
+  Field,
+  FileField,
+  SelectField,
+  SubmitButton,
+} from '@/components/form';
 import { reviewCertAction, submitCertAction } from '../signup-actions';
 import { dateShort } from './format';
 import { di } from './icons';
@@ -20,6 +27,7 @@ const STATUS_TONE: Record<CertCard['status'], Tone> = {
 export async function CertForm({ diverId, uploads }: { diverId?: string; uploads: boolean }) {
   const t = await getTranslations('dive.certs');
   const tLevel = await getTranslations('dive.level');
+  const tErrors = await getTranslations('dive.errors');
   return (
     <ActionForm action={submitCertAction} resetOnSuccess testId="cert-form">
       {diverId ? <input type="hidden" name="diverId" value={diverId} /> : null}
@@ -46,13 +54,14 @@ export async function CertForm({ diverId, uploads }: { diverId?: string; uploads
         <Field name="issuedOn" label={t('issuedOn')} type="date" dir="ltr" />
       </div>
       {uploads ? (
-        <Field
+        <FileField
           name="document"
-          type="file"
           accept="image/jpeg,image/png,image/webp,application/pdf"
           capture="environment"
           label={t('photo')}
           hint={t('photoHint')}
+          maxBytes={UPLOAD_MAX_BYTES}
+          tooBig={tErrors('uploadTooBig')}
           className="py-2 text-sm"
         />
       ) : null}

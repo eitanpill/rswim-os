@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
+import { UPLOAD_MAX_BYTES } from '@rswim/contracts';
 import type { FormTemplate } from '@rswim/domain-dive';
-import { ActionForm, Field, SubmitButton } from '@/components/form';
+import { ActionForm, Field, FileField, SubmitButton } from '@/components/form';
 import { signFormAction } from '../forms-actions';
 import { di } from './icons';
 import { Chip, Panel } from './kit';
@@ -26,6 +27,7 @@ export async function FormSign({
   uploads: boolean;
 }) {
   const t = await getTranslations('dive.forms');
+  const tErrors = await getTranslations('dive.errors');
   const kind = template.kind;
   return (
     <ActionForm action={signFormAction} className="gap-4" testId={`sign-${kind}`} keepValues>
@@ -105,12 +107,13 @@ export async function FormSign({
 
       {kind !== 'waiver' && uploads ? (
         <Panel testId="form-document">
-          <Field
+          <FileField
             name="document"
-            type="file"
             accept="image/jpeg,image/png,image/webp,application/pdf"
             label={kind === 'insurance' ? t('uploadPolicy') : t('uploadDoctor')}
             hint={t('uploadHint')}
+            maxBytes={UPLOAD_MAX_BYTES}
+            tooBig={tErrors('uploadTooBig')}
             className="py-2 text-sm"
           />
         </Panel>

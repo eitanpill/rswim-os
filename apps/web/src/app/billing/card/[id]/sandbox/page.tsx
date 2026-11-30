@@ -7,6 +7,7 @@ import { getSession } from '@/lib/auth/session';
 import { withControlPlane } from '@/lib/db';
 import { SandboxCardVault } from '@rswim/integrations';
 import { cardVault } from '@/lib/platform-card';
+import { safeInternalPath } from '@/lib/safe-path';
 import { sandboxCardAction } from '../../../actions';
 
 /**
@@ -27,12 +28,8 @@ export default async function CardSandboxPage({
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const setup = await withControlPlane((tx) => cardSetup(tx, id));
   if (!setup || setup.status !== 'open') notFound();
-  const asked = (await searchParams).back ?? '';
   // Only a path on this site: the link below and the answer's redirect never leave it.
-  const back =
-    asked.startsWith('/') && !asked.startsWith('//') && !asked.includes('\\')
-      ? asked
-      : '/billing/card';
+  const back = safeInternalPath((await searchParams).back, '/billing/card');
   const t = await getTranslations('platform.billing.sandbox');
   const field = 'rounded-xl border border-line bg-surface px-3 py-2.5';
   const answer = (value: string, label: string, variant: 'primary' | 'secondary' | 'ghost') => (

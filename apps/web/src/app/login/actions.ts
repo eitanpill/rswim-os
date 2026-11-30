@@ -6,10 +6,8 @@ import { schoolPublic } from '@rswim/domain-platform';
 import { redirect } from 'next/navigation';
 import { dbForSlug, withAnon } from '@/lib/db';
 import { sendCodeError, verifyCodeError } from '@/lib/auth/sms-errors';
+import { safeInternalPath } from '@/lib/safe-path';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-
-const safeNext = (v: FormDataEntryValue | null) =>
-  typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : '/';
 
 export async function signInWithPassword(formData: FormData) {
   const supabase = await createSupabaseServerClient();
@@ -19,7 +17,7 @@ export async function signInWithPassword(formData: FormData) {
     password: String(formData.get('password') ?? ''),
   });
   if (error) redirect('/login?error=invalid');
-  redirect(safeNext(formData.get('next')));
+  redirect(safeInternalPath(formData.get('next')));
 }
 
 /**

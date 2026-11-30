@@ -30,10 +30,11 @@ import {
 let fake: FakeGhlClient | undefined;
 
 /**
- * The GHL client for an org, or null when GHL is not set up for it.
- * - GHL_API_TOKEN: the location's private integration token (kept in the worker's environment, never the database).
- * - RSWIM_GHL_FAKE=1: an in-memory GHL for local demos, loaded from RSWIM_GHL_FAKE_CONTACTS (a JSON file of fake
- *   contacts) when given. Never touches the real account.
+ * The GHL client for an org, or null when GHL is not set up for it: the business's own sub-account, with the token its
+ * owner entered in the app (`ghl_connections`, sealed with the org's data key). No GHL token is read from the
+ * environment.
+ * - RSWIM_GHL_FAKE=1: an in-memory GHL for local demos and tests, loaded from RSWIM_GHL_FAKE_CONTACTS (a JSON file of
+ *   fake contacts) when given. Never touches a real account.
  */
 export async function ghlFor(
   tx: Tx,
@@ -41,24 +42,21 @@ export async function ghlFor(
 ): Promise<{ client: GhlClient; tagMap: TagMap; writeBack: boolean } | null> {
   const settings = await ghlSettings(tx, orgId);
   if (!settings) return null;
-  // The business's own sub-account token (the GHL bridge) first, then the platform's (tenant #1's) environment. A
-  // business's own sub-account is written to only when its owner chose that; the platform's location always was.
   const bridge = await loadGhlBridge(tx, orgId);
-  const writeBack = bridge ? bridge.writeBack : true;
   if (process.env.RSWIM_GHL_FAKE === '1') {
     fake ??= new FakeGhlClient(fakeContacts());
     return {
       client: bridge ? fakeGhlBridge(bridge.locationId).crm : fake,
       tagMap: settings.tagMap,
-      writeBack,
+      // A business's own sub-account is written to only when its owner chose that; the demo's shared one always is.
+      writeBack: bridge ? bridge.writeBack : true,
     };
   }
-  const token = bridge?.token ?? process.env.GHL_API_TOKEN;
-  if (!token) return null;
+  if (!bridge) return null;
   return {
-    client: new HttpGhlClient({ token, locationId: bridge?.locationId ?? settings.locationId }),
+    client: new HttpGhlClient({ token: bridge.token, locationId: bridge.locationId }),
     tagMap: settings.tagMap,
-    writeBack,
+    writeBack: bridge.writeBack,
   };
 }
 
@@ -78,7 +76,7 @@ let fakeCloud: FakeMessagingProvider | undefined;
  * - RSWIM_MESSAGING_FAKE=1: in-memory WhatsApp for local demos and CI (with the window rules when a number is
  *   connected). Never touches a real account.
  * - The business's own GHL sub-account when the owner runs WhatsApp through it (the GHL bridge), with its own token.
- * - Otherwise WhatsApp through the org's GHL location with GHL_API_TOKEN.
+ * - Otherwise none: nothing is sent through a GHL account the business did not connect itself.
  */
 export async function messagingFor(tx: Tx, orgId: string): Promise<MessagingProvider | null> {
   const own = await loadWhatsApp(tx, orgId);
@@ -104,26 +102,20 @@ export async function messagingFor(tx: Tx, orgId: string): Promise<MessagingProv
     };
   }
   // The business's own GHL sub-account (the GHL bridge) when its WhatsApp runs there: its token, and GHL's refusals
-  // kept for the owner. A connection for contacts only sends nothing through GHL (nor through the platform's token).
+  // kept for the owner. A connection for contacts only sends nothing through GHL.
   const bridge = await loadGhlBridge(tx, orgId);
-  if (bridge && !bridge.whatsapp) return null;
-  if (bridge) {
-    const ghl = new GhlMessagingProvider({ token: bridge.token, locationId: bridge.locationId });
-    return {
-      async send(ctx, message) {
-        try {
-          return await ghl.send(ctx, message);
-        } catch (e) {
-          if (e instanceof GhlApiError) await recordGhlBridgeError(tx, e.message);
-          throw e;
-        }
-      },
-    };
-  }
-  const settings = await ghlSettings(tx, orgId);
-  const token = process.env.GHL_API_TOKEN;
-  if (!settings || !token) return null;
-  return new GhlMessagingProvider({ token, locationId: settings.locationId });
+  if (!bridge?.whatsapp) return null;
+  const ghl = new GhlMessagingProvider({ token: bridge.token, locationId: bridge.locationId });
+  return {
+    async send(ctx, message) {
+      try {
+        return await ghl.send(ctx, message);
+      } catch (e) {
+        if (e instanceof GhlApiError) await recordGhlBridgeError(tx, e.message);
+        throw e;
+      }
+    },
+  };
 }
 
 const fakeBridges = new Map<string, FakeGhlBridgeClient>();

@@ -1,22 +1,18 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { inviteByToken } from '@rswim/domain-copilot';
-import { schoolPublic } from '@rswim/domain-platform';
+import { myPhone, schoolPublic } from '@rswim/domain-platform';
 import { ActionForm, SubmitButton } from '@/components/form';
 import { getSession } from '@/lib/auth/session';
-import { acrossSchools, withAnon } from '@/lib/db';
+import { acrossSchools, withAnon, withSignedIn } from '@/lib/db';
 import { Frame } from '../../join/[slug]/swim';
 import { joinByInviteAction } from './actions';
-
-/** 050-***-4567: enough for the person to recognise their number, not enough for anyone else. */
-const masked = (e164: string) => {
-  const local = e164.replace(/^\+972/, '0');
-  return `${local.slice(0, 3)}-***-${local.slice(-4)}`;
-};
 
 /**
  * A personal invite the business's bot sent on WhatsApp. It opens in the app when installed (every screen path is an
  * app link), shows the business, and signs the person in with their own phone; then one tap and they are in.
+ * A link can be passed on, so whoever only holds it sees the business and the last two digits of the invited number,
+ * enough for its owner to know which phone to use. The name is shown once they signed in with that number.
  */
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -40,9 +36,11 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     );
 
   const session = await getSession();
-  const hello = invite.firstName
-    ? t('helloName', { name: invite.firstName, school: school.name })
-    : t('hello', { school: school.name });
+  const theirs = session ? (await withSignedIn((tx) => myPhone(tx))) === invite.phoneE164 : false;
+  const hello =
+    theirs && invite.firstName
+      ? t('helloName', { name: invite.firstName, school: school.name })
+      : t('hello', { school: school.name });
 
   if (session?.orgId === invite.orgId)
     return (
@@ -75,16 +73,18 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     return (
       <Frame school={school} title={hello} sub={t('sub')}>
         <ol className="flex flex-col gap-2" data-testid="invite-how">
-          {[t('how.phone', { phone: masked(invite.phoneE164) }), t('how.code'), t('how.in')].map(
-            (s, i) => (
-              <li key={s} className="flex items-center gap-3">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-ink">
-                  {i + 1}
-                </span>
-                <span dir="auto">{s}</span>
-              </li>
-            ),
-          )}
+          {[
+            t('how.phone', { lastDigits: invite.phoneE164.slice(-2) }),
+            t('how.code'),
+            t('how.in'),
+          ].map((s, i) => (
+            <li key={s} className="flex items-center gap-3">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-ink">
+                {i + 1}
+              </span>
+              <span dir="auto">{s}</span>
+            </li>
+          ))}
         </ol>
         <a
           href={`/login/phone?invite=${token}`}

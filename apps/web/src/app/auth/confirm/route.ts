@@ -1,8 +1,7 @@
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+import { safeInternalPath } from '@/lib/safe-path';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-
-const safeNext = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') ? v : '/');
 
 /**
  * Where Supabase's confirmation email lands: it signs the new owner in and goes on to `next` (opening the business).
@@ -10,7 +9,7 @@ const safeNext = (v: string | null) => (v && v.startsWith('/') && !v.startsWith(
  */
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
-  const next = safeNext(url.searchParams.get('next'));
+  const next = safeInternalPath(url.searchParams.get('next'));
   // A password reset link (implicit flow) carries its session in the fragment, which the browser keeps across this
   // redirect: the reset screen reads it, or says the link expired.
   if (

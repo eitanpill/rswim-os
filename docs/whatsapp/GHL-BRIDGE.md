@@ -60,7 +60,8 @@ person ──WhatsApp──▶ GHL sub-account ──workflow "Customer Replied"
   sends or drops it on the conversations screen. Brain actions a bot takes from WhatsApp wait for the owner
   (`waitReason: 'shadow'`). Live mode needs a passed connection check; each switch resets the count of foreign replies.
 - **Marketplace webhook** (`/api/webhooks/ghl`, unchanged path) now also accepts GHL's current `X-GHL-Signature`
-  (Ed25519, published key in `GHL_ED25519_PUBLIC_KEY`); the legacy RSA header needs `GHL_WEBHOOK_PUBLIC_KEY`.
+  (Ed25519, published key in `GHL_ED25519_PUBLIC_KEY`); the retired RSA header is checked outside production only
+  (`GHL_WEBHOOK_PUBLIC_KEY`, local runs and the E2E suite).
 
 Fakes: `RSWIM_GHL_FAKE=1` reads an in-memory sub-account (`FakeGhlBridgeClient`); `RSWIM_MESSAGING_FAKE=1` keeps sending
 fake. Tests: `packages/seed/test/ghl-bridge.test.ts`, `packages/integrations/test/ghl-bridge.test.ts`,

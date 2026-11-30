@@ -171,7 +171,7 @@ rotation: it unlocks every school's encrypted data.
 | `PLATFORM_CARDCOM_TERMINAL_NUMBER`, `PLATFORM_CARDCOM_API_NAME` | ✓ | ✓ | the platform's own Cardcom terminal: opens the sign-up card step (`/billing/card`) and charges the schools' subscriptions; unset = the card step stays closed |
 | `PLATFORM_CARDCOM_API_PASSWORD` | ✓ | ✓ | secret; the same terminal's API password (refunds only) |
 | `RSWIM_CARDCOM_LIVE` | ✓ | ✓ | `1` lets a business that connected Cardcom take real payments; set only after the test in `docs/payments/CARDCOM.md` |
-| `GHL_API_TOKEN` / `GHL_WEBHOOK_PUBLIC_KEY` | | ✓ / ✓ web | only if the platform keeps GHL as its own CRM |
+| `GHL_API_TOKEN` / `GHL_WEBHOOK_PUBLIC_KEY` | | | not used: leave both unset. Each business connects its own GHL sub-account in the app, and production checks GHL's current webhook signature only |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_ORG_SLUG` | | ✓ | only when the per-school database switch is turned on |
 | `RSWIM_IOS_APP_IDS` | ✓ | | the store app's `<Team ID>.il.co.aquaswim.app`; lets links open the iPhone app (`docs/store/APP.md`) |
 | `RSWIM_ANDROID_CERT_SHA256` | ✓ | | the Play signing fingerprints, comma-separated; lets links open the Android app |

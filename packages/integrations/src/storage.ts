@@ -95,7 +95,6 @@ export const UPLOAD_KINDS = {
   'application/pdf': { ext: 'pdf', magic: [[0x25, 0x50, 0x44, 0x46]] },
 } as const;
 export type UploadMime = keyof typeof UPLOAD_KINDS;
-export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 /** What a file really is, from its first bytes; null when it is none of the accepted kinds. */
 export function sniffUpload(bytes: Uint8Array): UploadMime | null {

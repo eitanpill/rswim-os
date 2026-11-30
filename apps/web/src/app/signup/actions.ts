@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { sql } from '@rswim/db';
 import { DEV_COOKIE, isDevAuthEnabled, signupCookieValue } from '@/lib/auth/dev';
+import { emailRefusal } from '@/lib/auth/email-errors';
 import { getSession } from '@/lib/auth/session';
 import { db } from '@/lib/db';
 import type { FormState } from '@/lib/form-state';
@@ -50,6 +51,13 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
       options: { data: { full_name: input.name }, emailRedirectTo: await confirmUrl() },
     });
     if (error) {
+      // A second try inside the minute between two emails: the first link is on its way, so the answer is the screen
+      // that says so. An email that already has an account never gets this refusal, and must not look different.
+      if (emailRefusal(error) === 'just_sent') {
+        redirect(`/signup?sent=${encodeURIComponent(input.email)}`);
+      }
+      // "Taken" comes back only where email confirmation is off (a local Supabase): there a new account is signed
+      // in at once, so the two cases can't look alike anyway.
       const taken = /already|registered|exists/i.test(error.message);
       return {
         ok: false,
@@ -57,16 +65,10 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
         message: taken ? t('forms.fixErrors') : t('account.signup.errors.failed'),
       };
     }
-    // Supabase answers a sign-up for an email that already has a confirmed account with a user that has no
-    // identities and sends nothing: say so, or the person waits for an email that never comes.
-    if (data.user && (data.user.identities?.length ?? 0) === 0) {
-      return {
-        ok: false,
-        errors: { email: t('account.signup.errors.taken') },
-        message: t('forms.fixErrors'),
-      };
-    }
-    // Email confirmation on (production): the account waits for the link. Off: signed in already.
+    // Email confirmation on (production): the account waits for the link. Supabase answers the same way for an email
+    // that already has an account and sends nothing, and so do we: the form can't be used to find out who has one.
+    // The check-your-inbox screen tells an owner who already has an account how to get back in.
+    // Confirmation off: signed in already.
     if (!data.session) redirect(`/signup?sent=${encodeURIComponent(input.email)}`);
     redirect('/onboarding');
   }
@@ -97,7 +99,9 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
 
 /**
  * "Send the link again" on the check-your-inbox screen: a new confirmation link for an account that is still waiting
- * for one. Supabase limits how often it emails one address, so a refusal says to wait a minute.
+ * for one. Supabase leaves a minute between two emails to one address; a press inside that minute gets the same
+ * answer as a send (the link went out a moment ago), because only an account that is still waiting can be refused
+ * that way, and the answer must not say which kind of account an address has.
  */
 export async function resendSignupAction(_: FormState, fd: FormData): Promise<FormState> {
   const t = await getTranslations();
@@ -111,13 +115,8 @@ export async function resendSignupAction(_: FormState, fd: FormData): Promise<Fo
     email,
     options: { emailRedirectTo: await confirmUrl() },
   });
-  if (error) {
-    const tooSoon = error.status === 429 || /rate|seconds|security purposes/i.test(error.message);
-    return {
-      ok: false,
-      errors: {},
-      message: t(tooSoon ? 'account.signup.resend.tooSoon' : 'account.signup.resend.failed'),
-    };
+  if (error && emailRefusal(error) !== 'just_sent') {
+    return { ok: false, errors: {}, message: t('account.signup.resend.failed') };
   }
   return { ok: true, errors: {}, message: t('account.signup.resend.sent'), savedAt: Date.now() };
 }

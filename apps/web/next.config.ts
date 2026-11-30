@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { securityHeaders } from './src/lib/security-headers';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
@@ -24,14 +25,17 @@ const config: NextConfig = {
     '@rswim/integrations',
   ],
   serverExternalPackages: ['pg'],
-  // Uploaded import files reach 5 MB (IMPORT_MAX_BYTES); the default limit for a server action is 1 MB.
-  experimental: { serverActions: { bodySizeLimit: '6mb' } },
+  // A form may carry a file of up to 4 MB (UPLOAD_MAX_BYTES in @rswim/contracts); the default limit for a server
+  // action is 1 MB. A little above the file limit, so a file just over it still gets the app's own message.
+  experimental: { serverActions: { bodySizeLimit: '5mb' } },
   poweredByHeader: false,
   // The floating dev badge sits on top of demo screenshots; dev errors still show.
   devIndicators: false,
   typedRoutes: false,
   // Lint runs as its own CI step with the shared config.
   eslint: { ignoreDuringBuilds: true },
+  // On every path, files included. Worked out once, when the app is built.
+  headers: async () => [{ source: '/:path*', headers: securityHeaders(process.env) }],
 };
 
 export default withNextIntl(config);

@@ -12,6 +12,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -143,6 +144,47 @@ export function Field({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
         className={cn(inputClass, className)}
+        {...props}
+      />
+    </Label>
+  );
+}
+
+/**
+ * A file to upload. One over `maxBytes` (the caller passes `UPLOAD_MAX_BYTES`) never leaves the browser: the request
+ * would be turned down on the way and the person would see a failure with no reason. The field is emptied and says
+ * why (`tooBig`); the server checks the size again.
+ */
+export function FileField({
+  name,
+  label,
+  hint,
+  maxBytes,
+  tooBig,
+  className,
+  ...props
+}: { name: string; label: string; hint?: string; maxBytes: number; tooBig: string } & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'onChange'
+>) {
+  const fromServer = useFormResult().errors[name];
+  const [over, setOver] = useState(false);
+  const error = over ? tooBig : fromServer;
+  const id = useId();
+  return (
+    <Label label={label} hint={hint} error={error} htmlFor={id}>
+      <input
+        id={id}
+        name={name}
+        type="file"
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={cn(inputClass, className)}
+        onChange={(e) => {
+          const tooLarge = [...(e.currentTarget.files ?? [])].some((f) => f.size > maxBytes);
+          if (tooLarge) e.currentTarget.value = '';
+          setOver(tooLarge);
+        }}
         {...props}
       />
     </Label>

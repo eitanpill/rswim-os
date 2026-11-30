@@ -11,6 +11,8 @@ import type { CookieOptions } from '@supabase/ssr';
  */
 export const SESSION_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
 export const SESSION_MAX_AGE_DAYS = 365;
+/** How long after the sign-in a reset link made a new password is still accepted. */
+export const NEW_PASSWORD_WINDOW_MINUTES = 60;
 
 export function sessionCookieOptions(
   env: Record<string, string | undefined> = process.env,
@@ -49,4 +51,17 @@ export function sessionTooOld(claims: unknown, now: Date = new Date()): boolean 
   const at = signedInAt(claims);
   if (!at) return false;
   return now.getTime() - at.getTime() > SESSION_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/**
+ * True when this session is too old to set a new password. A reset link signs the person in and leads straight to
+ * the form, so its session is minutes old; one that has been open longer (a phone left unlocked, a shared computer)
+ * has to ask for a link first, and the link goes to the account's email. As in {@link sessionTooOld}, a token with no
+ * sign-in time is not refused: tokens are signed, so nobody can take the time out of one, and refusing would lock
+ * everyone out of the reset if the sign-in service ever left it out.
+ */
+export function tooOldForNewPassword(claims: unknown, now: Date = new Date()): boolean {
+  const at = signedInAt(claims);
+  if (!at) return false;
+  return now.getTime() - at.getTime() > NEW_PASSWORD_WINDOW_MINUTES * 60 * 1000;
 }

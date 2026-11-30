@@ -27,6 +27,26 @@ async function upload(page: Page, kind: string, name: string, body: Buffer) {
   await expect(page.getByTestId('import-draft')).toBeVisible();
 }
 
+test('a file over the size limit is turned down in the browser, with the reason', async ({
+  page,
+}) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/import');
+  const form = page.getByTestId('import-upload');
+  const file = form.getByLabel('קובץ אקסל או CSV');
+  await file.setInputFiles({
+    name: 'big.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.alloc(4 * 1024 * 1024 + 1, 'a'),
+  });
+  await expect(form).toContainText('הקובץ גדול מדי (עד 4MB)');
+  // Nothing is left in the field to send.
+  expect(await file.evaluate((el: HTMLInputElement) => el.files?.length)).toBe(0);
+  // A file inside the limit clears the message.
+  await file.setInputFiles({ name: 'ok.csv', mimeType: 'text/csv', buffer: csv([['a', 'b']]) });
+  await expect(form).not.toContainText('הקובץ גדול מדי');
+});
+
 test('AC: a families file is previewed with its problems, imported, and taken back', async ({
   page,
 }) => {

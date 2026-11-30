@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { contentSecurityPolicy, securityHeaders } from './security-headers';
+
+const production = { NODE_ENV: 'production' };
+const directive = (policy: string, name: string) =>
+  policy
+    .split('; ')
+    .find((d) => d.startsWith(`${name} `))
+    ?.split(' ')
+    .slice(1);
+
+describe('securityHeaders', () => {
+  it('sends the three plain rules and the content policy as a report only', () => {
+    const headers = Object.fromEntries(securityHeaders(production).map((h) => [h.key, h.value]));
+    expect(headers['X-Content-Type-Options']).toBe('nosniff');
+    expect(headers['Referrer-Policy']).toBe('strict-origin-when-cross-origin');
+    expect(headers['Permissions-Policy']).toBe(
+      'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+    );
+    expect(headers['Content-Security-Policy-Report-Only']).toBe(contentSecurityPolicy(production));
+    // Nothing is blocked yet: no enforced policy and no frame rule of its own.
+    expect(headers).not.toHaveProperty('Content-Security-Policy');
+    expect(headers).not.toHaveProperty('X-Frame-Options');
+  });
+});
+
+describe('contentSecurityPolicy', () => {
+  it('keeps everything on this site and says where to report', () => {
+    const policy = contentSecurityPolicy(production);
+    expect(directive(policy, 'default-src')).toEqual(["'self'"]);
+    expect(directive(policy, 'script-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(directive(policy, 'connect-src')).toEqual(["'self'"]);
+    expect(directive(policy, 'frame-ancestors')).toEqual(["'self'"]);
+    expect(directive(policy, 'form-action')).toEqual(["'self'"]);
+    expect(directive(policy, 'object-src')).toEqual(["'none'"]);
+    expect(directive(policy, 'report-uri')).toEqual(['/api/csp-report']);
+    expect(policy.endsWith('report-uri /api/csp-report')).toBe(true);
+  });
+
+  it('lets the browser reach the error tracker, without the key from its address', () => {
+    const policy = contentSecurityPolicy({
+      ...production,
+      NEXT_PUBLIC_SENTRY_DSN: 'https://publickey123@o42.ingest.de.sentry.io/77',
+    });
+    expect(directive(policy, 'connect-src')).toEqual(["'self'", 'https://o42.ingest.de.sentry.io']);
+    expect(policy).not.toContain('publickey123');
+    expect(
+      directive(
+        contentSecurityPolicy({ ...production, NEXT_PUBLIC_SENTRY_DSN: 'not an address' }),
+        'connect-src',
+      ),
+    ).toEqual(["'self'"]);
+  });
+
+  it('allows what a dev server needs only outside a production build', () => {
+    const dev = contentSecurityPolicy({ NODE_ENV: 'development' });
+    expect(directive(dev, 'script-src')).toContain("'unsafe-eval'");
+    expect(directive(dev, 'connect-src')).toContain('ws:');
+    expect(contentSecurityPolicy(production)).not.toContain('unsafe-eval');
+  });
+
+  it("allows the hosting's review toolbar on a preview deployment only", () => {
+    const preview = contentSecurityPolicy({ ...production, VERCEL_ENV: 'preview' });
+    expect(directive(preview, 'script-src')).toContain('https://vercel.live');
+    expect(directive(preview, 'frame-src')).toEqual(["'self'", 'https://vercel.live']);
+    expect(directive(preview, 'frame-ancestors')).toEqual(["'self'"]);
+    expect(contentSecurityPolicy({ ...production, VERCEL_ENV: 'production' })).not.toContain(
+      'vercel',
+    );
+  });
+});

@@ -57,9 +57,11 @@ Local demo login without Supabase: `RSWIM_DEV_AUTH=1 pnpm --filter @rswim/web de
 It is refused on Vercel production deployments. The web app also needs `DATABASE_URL` (it queries as the signed-in user).
 `pnpm test:e2e` rebuilds a `rswim_e2e` database (migrations + fake seed) through `TEST_DATABASE_ADMIN_URL` first.
 
-GHL (LeadYourWay): the worker reads `GHL_API_TOKEN`; the webhook route needs `GHL_WEBHOOK_PUBLIC_KEY`. For local demos
-run the worker with `RSWIM_GHL_FAKE=1` (optionally `RSWIM_GHL_FAKE_CONTACTS=<fake contacts json>`). Never point tests
-at the real account.
+GHL (LeadYourWay): every business connects its own sub-account in the app (`ghl_connections`, below); no GHL token is
+read from the environment. The marketplace webhook route checks GHL's published signature key; `GHL_WEBHOOK_PUBLIC_KEY`
+(GHL's retired RSA header) is read outside production only, for local runs and the E2E suite. For local demos run the
+worker with `RSWIM_GHL_FAKE=1` (optionally `RSWIM_GHL_FAKE_CONTACTS=<fake contacts json>`). Never point tests at the
+real account.
 
 Receipts: the business's processor issues the receipt for each payment it takes, so the worker skips those
 (`processorIssuesReceipts()`, off only with `RSWIM_INVOICING_FAKE=1`). Payments the office records (cash, transfer) get
@@ -88,9 +90,10 @@ with the business's secret key (`hash` header). Tranzila (`tranzila.ts`, `docs/p
 `RSWIM_TRANZILA_LIVE=1`, card, Bit and token standing orders on the DirectNG page with a handshake that binds the sum,
 its unsigned notify trusted only through the reports API, refunds made in Tranzila.
 
-WhatsApp goes through GHL conversations: the worker sends with `GHL_API_TOKEN`, or to an in-memory fake with
-`RSWIM_MESSAGING_FAKE=1` (a phone containing 0000000 fails). Inbound WhatsApp arrives on the same GHL webhook route
-(`InboundMessage`). With the `comms.ai_triage` policy on, the worker re-classifies inbound messages with Claude using
+WhatsApp goes through the business's own connection (its number on Meta's Cloud API, or its GHL sub-account once the
+owner turned that on; both below), or to an in-memory fake with `RSWIM_MESSAGING_FAKE=1` (a phone containing 0000000
+fails); a business with no connection sends nothing. Inbound WhatsApp from GHL's marketplace arrives on the GHL webhook
+route (`InboundMessage`). With the `comms.ai_triage` policy on, the worker re-classifies inbound messages with Claude using
 `ANTHROPIC_API_KEY`; without it the rules classifier decides alone. With `comms.bot_enabled` on, the parents' bot
 (`/admin/messages/bot`) answers families from their own data and the office's approved answers, with Claude
 (`ANTHROPIC_API_KEY`) or a rules-based fake (`RSWIM_BOT_FAKE=1`) in the worker, records absences, books makeups and asks
@@ -248,6 +251,14 @@ has RLS disabled. Admin screens follow one pattern: a server action calls `runFo
     `text-warn-ink` (freediving: `var(--dive-*-ink)`); white text sits on `brand-600/700`, `ok-strong`, `danger` or
     `--dive-*-strong`; text on a bright fill uses `text-on-bright`. `packages/ui/test/contrast.test.ts` checks the token
     pairs for every brand hue in both modes and blocks the old classes.
+
+## Security plumbing to keep in step
+- The browser's rules live in `apps/web/src/lib/security-headers.ts`. The content policy is report-only for now
+  (`docs/DECISIONS.md`, 2026-11-30); a new outside source in the browser (a script, an image host, a frame, a fetch)
+  is added there, and `e2e/security.spec.ts` fails when a screen steps outside the policy.
+- An address that carries a key (a token in the path, the query or the fragment) is added to
+  `apps/web/src/lib/scrub-url.ts`, which keeps it out of the error tracker and the logs.
+- A file upload uses `FileField` with `UPLOAD_MAX_BYTES` (4 MB: the web host refuses a larger request).
 
 ## Domain glossary
 See `docs/DOMAIN_GLOSSARY.md`. Quick ones: makeup = השלמה, freeze = הקפאה, standing order = הוראת קבע, after-school = צהרון, camp = קייטנה, trial = שיעור ניסיון, regulations = תקנון, household = billing unit.

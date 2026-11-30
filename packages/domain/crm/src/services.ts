@@ -88,7 +88,7 @@ export async function ghlSettings(
     : null;
 }
 
-/** Connects the org to a GHL location (the API token lives in the worker's environment, never in the database). */
+/** Names the org's GHL location (its token is kept sealed with the business's own connection, `ghl_connections`). */
 export async function saveGhlLocation(
   tx: Tx,
   ctx: ServiceContext,
