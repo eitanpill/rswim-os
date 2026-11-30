@@ -52,7 +52,8 @@ jobs:
   unit:
     name: Unit and domain tests (${{ matrix.when }})
     needs: moments
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 ships Postgres 16, the version the main CI runs the tests on (its `postgres:16` service).
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -80,7 +81,7 @@ jobs:
   e2e:
     name: End-to-end tests (${{ matrix.when }})
     needs: moments
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
