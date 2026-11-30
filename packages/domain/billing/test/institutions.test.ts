@@ -37,12 +37,16 @@ import {
   registerToCohort,
 } from '@rswim/domain-scheduling';
 import { FakeInvoicingProvider } from '@rswim/integrations';
-import { draftRun } from '../src';
+import { addDays, draftRun } from '../src';
 
 let t: TestDatabase;
 let ctx: ServiceContext;
 const users = { accountant: '', instructor: '' };
 const kids: string[] = [];
+/** The course's first and last day, and the camp week's first day (a Sunday four weeks later): set from the
+ * database's today, so registration is open on any day the test runs. */
+const courseDates = { from: '', to: '' };
+let campFrom = '';
 const ids = {
   venue: '',
   pool: '',
@@ -86,6 +90,13 @@ async function group(name: string, programId: string, weekday: number, staffId: 
 
 beforeAll(async () => {
   t = await createTestDatabase();
+  // The first Sunday at least a week away, and three weeks and a bit of lessons.
+  const [{ sunday }] = await q(
+    `select (d + ((7 - extract(dow from d)::int) % 7))::text sunday from (select app.today() + 7 d) x`,
+  );
+  courseDates.from = sunday;
+  courseDates.to = addDays(sunday, 23);
+  campFrom = addDays(sunday, 28);
   const [org] = await q(
     `insert into organizations (slug, name) values ('cohorts', 'שחייה דמו') returning id`,
   );
@@ -204,12 +215,12 @@ describe('an intensive course: fixed cohort, twice a week, its own regulations',
   it('registers a child into both weekly groups, once', async () => {
     cohortId = await owner((tx) =>
       createCohort(tx, ctx, {
-        name: 'קורס חנוכה',
+        name: 'קורס מרוכז',
         programId: ids.course,
-        startsOn: '2026-12-06',
-        endsOn: '2026-12-29',
+        startsOn: courseDates.from,
+        endsOn: courseDates.to,
         capacity: 2,
-        registrationClosesOn: '2026-12-01',
+        registrationClosesOn: addDays(courseDates.from, -5),
       }),
     );
     expect(
@@ -229,14 +240,14 @@ describe('an intensive course: fixed cohort, twice a week, its own regulations',
     ).toEqual([
       {
         class_template_id: ids.courseSun,
-        starts_on: '2026-12-06',
-        ends_on: '2026-12-30',
+        starts_on: courseDates.from,
+        ends_on: addDays(courseDates.to, 1),
         source: 'cohort',
       },
       {
         class_template_id: ids.courseTue,
-        starts_on: '2026-12-06',
-        ends_on: '2026-12-30',
+        starts_on: courseDates.from,
+        ends_on: addDays(courseDates.to, 1),
         source: 'cohort',
       },
     ]);
@@ -261,7 +272,8 @@ describe('an intensive course: fixed cohort, twice a week, its own regulations',
   });
 
   it('bills the course package once per child, not once per weekly group', async () => {
-    await owner((tx) => draftRun(tx, ctx, '2026-12'));
+    // The package is charged in the month the course starts.
+    await owner((tx) => draftRun(tx, ctx, courseDates.from.slice(0, 7)));
     const lines = await q(
       `select student_id, kind, amount_agorot from billing_run_lines where kind = 'package' order by student_id`,
     );
@@ -288,8 +300,8 @@ describe('a camp week keeps its staff ratio', () => {
       createCohort(tx, ctx, {
         name: 'קייטנה שבוע 1',
         programId: ids.camp,
-        startsOn: '2027-07-04',
-        endsOn: '2027-07-08',
+        startsOn: campFrom,
+        endsOn: addDays(campFrom, 4),
         capacity: 30,
       }),
     );
