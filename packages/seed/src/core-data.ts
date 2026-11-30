@@ -100,10 +100,14 @@ export async function seedCoreData(
      values ($1, $2, 'rent', 'per_lane_hour', 9000, '2026-09-01', '2027-08-31', '2027-06-01')`,
     [orgId, jerusalem],
   );
-  // The council runs the Gush Etzion pool on a fixed monthly fee, and the contract ends at the end of the year.
+  // The council runs the Gush Etzion pool on a fixed monthly fee and is closing it: the contract ends at the end of
+  // 2026, or at the end of the month after the data is built when that is later. So the pool is always about to
+  // close, and last month (the one the demo staffs) has its rent on file.
   await client.query(
     `insert into venue_contracts (organization_id, venue_id, kind, rent_model, amount_agorot, starts_on, ends_on, notes)
-     values ($1, $2, 'rent', 'fixed_monthly', 450000, '2026-09-01', '2026-12-31', 'המועצה סוגרת את הבריכה לשיפוץ (דמו)')`,
+     values ($1, $2, 'rent', 'fixed_monthly', 450000, '2026-09-01',
+             greatest(date '2026-12-31', (date_trunc('month', app.today()) + interval '2 months - 1 day')::date),
+             'המועצה סוגרת את הבריכה לשיפוץ (דמו)')`,
     [orgId, gush],
   );
   await client.query(

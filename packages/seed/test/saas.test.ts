@@ -56,6 +56,7 @@ import { createVenue } from '@rswim/domain-venues';
 import { FakeDnsResolver, FakeInvoicingProvider, FakePaymentProvider } from '@rswim/integrations';
 import { seedDemo } from '../src/demo';
 import { TEMPLATE_NAMES } from '../src/saas-data';
+import { addDays } from '../src/scheduling-data';
 
 let t: TestDatabase;
 let orgId = '';
@@ -212,6 +213,17 @@ describe('a new school', () => {
 
 describe('platform billing', () => {
   const payments = new FakePaymentProvider();
+  /** The 1st of the month after the one a date falls in. */
+  const nextMonth = (iso: string) => `${addDays(`${iso.slice(0, 7)}-01`, 31).slice(0, 7)}-01`;
+  // The growth plan (399 ₪ a month) from the 15th to the end of the month, by the month's length.
+  const GROWTH_FROM_THE_15TH: Record<string, number> = {
+    28: 19950,
+    29: 20638,
+    30: 21280,
+    31: 21881,
+  };
+  /** The month the school renewed in, which the platform admin sees as its last invoice. */
+  let renewed = '';
 
   it('bills nothing during the trial, then the plan’s price once it ends', async () => {
     expect(
@@ -344,11 +356,20 @@ describe('platform billing', () => {
   it('lets its owner change plan, cancel to the end of the paid month, and renew', async () => {
     await owner((tx) => changeMyPlan(tx, { planCode: 'growth' }));
     expect((await owner((tx) => myPlanPage(tx))).plan?.code).toBe('growth');
-    expect(await owner((tx) => cancelMySubscription(tx, '2026-12-15'))).toBe('2026-12-31');
-    expect(
-      await system((tx) => billSchool(tx, ctx(), '2027-01-01', payments, '2027-01-01')),
-    ).toEqual({ billed: false, reason: 'cancelled' });
-    expect(await system((tx) => subscriptionDailyStep(tx, ctx(), '2027-01-01'))).toMatchObject({
+    // The database refuses a last day that has passed by its own clock. So the owner cancels on 15 December 2026, in
+    // the month the school has just paid for, or today when that day is behind us, and the months after it follow.
+    const clock = await system((tx) =>
+      tx.execute<{ today: string }>(sql`select app.today()::text as today`),
+    );
+    const today = clock.rows[0]!.today;
+    const cancelDay = today > '2026-12-15' ? today : '2026-12-15';
+    const unserved = nextMonth(cancelDay);
+    expect(await owner((tx) => cancelMySubscription(tx, cancelDay))).toBe(addDays(unserved, -1));
+    expect(await system((tx) => billSchool(tx, ctx(), unserved, payments, unserved))).toEqual({
+      billed: false,
+      reason: 'cancelled',
+    });
+    expect(await system((tx) => subscriptionDailyStep(tx, ctx(), unserved))).toMatchObject({
       status: 'cancelled',
       changed: true,
     });
@@ -359,18 +380,16 @@ describe('platform billing', () => {
       cancelsOn: null,
       locked: false,
     });
-    // A renewal mid-month bills the rest of it: February 2027 from the 15th is 14 of 28 days.
+    // A renewal mid-month bills the rest of it: in a February, from the 15th is 14 of 28 days, half the price.
+    renewed = nextMonth(unserved);
+    const from = `${renewed.slice(0, 8)}15`;
     expect(
-      await system((tx) =>
-        billSchool(tx, ctx(), '2027-02-01', payments, '2027-02-15', { from: '2027-02-15' }),
-      ),
+      await system((tx) => billSchool(tx, ctx(), renewed, payments, from, { from })),
     ).toMatchObject({ status: 'paid' });
-    const inv = (await owner((tx) => myPlanPage(tx))).invoices.find(
-      (i) => i.period === '2027-02-01',
-    );
+    const inv = (await owner((tx) => myPlanPage(tx))).invoices.find((i) => i.period === renewed);
     expect(inv).toMatchObject({
-      coversFrom: '2027-02-15',
-      amountAgorot: 19950,
+      coversFrom: from,
+      amountAgorot: GROWTH_FROM_THE_15TH[addDays(nextMonth(renewed), -1).slice(8)],
       planCode: 'growth',
     });
   });
@@ -378,10 +397,10 @@ describe('platform billing', () => {
   it('lets the platform admin see every school, move plans within size, and queue a billing run', async () => {
     const schools = await admin((tx) => listSchools(tx));
     expect(schools.find((s) => s.slug === 'galim-demo')).toMatchObject({
-      // The owner moved to growth and paid a renewed February in the tests above.
+      // The owner moved to growth and paid the month of the renewal in the tests above.
       planCode: 'growth',
       venues: 1,
-      lastPeriod: '2027-02-01',
+      lastPeriod: renewed,
       lastStatus: 'paid',
     });
     expect(schools.find((s) => s.organizationId === DEMO_ORG.id)).toMatchObject({

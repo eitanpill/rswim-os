@@ -4,7 +4,8 @@
  * - Three WhatsApp messages in the inbox: the parent persona saying יואב won't come today (an absence draft when he
  *   has a lesson today, otherwise one for the office), a payment question from the twins' mother, and a lead from an
  *   unknown number.
- * - One message queued for Friday evening, held until Shabbat ends, and one broadcast scheduled for one venue.
+ * - One message queued for Friday evening, held until Shabbat ends, and one broadcast scheduled for one venue (for a
+ *   Sunday morning a few days ahead, whatever day the data is built on).
  */
 import { createDb, type Tx } from '@rswim/db';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@rswim/domain-comms';
 import type { ServiceContext } from '@rswim/domain-core';
 import type pg from 'pg';
+import { addDays, nextWeekday } from './scheduling-data';
 
 export interface CommsDataSummary {
   templates: number;
@@ -106,16 +108,19 @@ export async function seedCommsData(
   }
 
   // ─── A broadcast scheduled for one venue ────────────────────────────────────
+  // Its time follows the day the data is built on (the first Sunday at least three days away, 10:00): a broadcast
+  // whose time has passed is sent on the spot, and the demo shows one that is still waiting.
   const [venue] = await rows<{ id: string }>(
     `select id from venues where status = 'active' order by name limit 1`,
   );
-  if (venue) {
+  const [day] = await rows<{ today: string }>(`select app.today()::text as today`);
+  if (venue && day) {
     await createBroadcast(tx, ctx, {
       title: 'עדכון חניה בבריכה (דמו)',
       body: 'שלום, השבוע החניה הקרובה לבריכה סגורה. מומלץ להגיע 10 דקות מוקדם. תודה!',
       venueIds: [venue.id],
       owing: false,
-      scheduledFor: '2026-12-13T10:00',
+      scheduledFor: `${nextWeekday(addDays(day.today, 3), 0)}T10:00`,
     });
     summary.broadcasts++;
   }

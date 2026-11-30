@@ -3,7 +3,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asUser, type Tx } from '@rswim/db';
+import { asUser, sql, type Tx } from '@rswim/db';
 import { DEMO_ORG, PERSONAS } from '@rswim/db/personas';
 import { withOrg } from '@rswim/db/service';
 import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
@@ -20,6 +20,7 @@ import {
   venueProfitability,
 } from '@rswim/domain-reports';
 import type { ServiceContext } from '@rswim/domain-core';
+import { previousPeriod } from '@rswim/domain-payroll';
 import { seedDemo } from '../src/demo';
 
 let t: TestDatabase;
@@ -57,8 +58,15 @@ describe('reports on the demo tenant', () => {
   });
 
   it('shows the closing Gush Etzion pool losing money on its rent, and Jerusalem earning', async () => {
-    const venues = await owner((tx) => venueProfitability(tx, range));
-    // A full month the seed staffed (the demo's timesheets follow today's date, so the month moves with it).
+    // The demo staffs last month (its timesheets follow the day the data is built on), so the range reaches it.
+    const clock = await owner((tx) =>
+      tx.execute<{ today: string }>(sql`select app.today()::text as today`),
+    );
+    const staffed = previousPeriod(clock.rows[0]!.today.slice(0, 7));
+    const venues = await owner((tx) =>
+      venueProfitability(tx, { from: range.from, to: staffed > range.to ? staffed : range.to }),
+    );
+    // A full month the seed staffed, with the closing pool's rent still on file.
     const gush = venues.find((v) => v.venue.includes('גוש') && v.staffCost > 0)!;
     expect(gush).toMatchObject({ rent: 450_000, rentUnknown: false });
     expect(gush.margin).toBe(
