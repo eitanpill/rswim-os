@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { searchHouseholds } from '@rswim/domain-people';
 import { Avatar, buttonVariants, Card, EmptyState, PageHeader } from '@rswim/ui';
-import { inputClass } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { icons } from '@/components/icons';
 
@@ -29,14 +28,22 @@ export default async function FamiliesPage({
         <label htmlFor="family-q" className="sr-only">
           {t('search')}
         </label>
-        <input
-          id="family-q"
-          name="q"
-          type="search"
-          defaultValue={q}
-          placeholder={t('searchPlaceholder')}
-          className={inputClass}
-        />
+        <div className="relative flex-1">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-muted [&_svg]:size-5"
+          >
+            {icons.search}
+          </span>
+          <input
+            id="family-q"
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder={t('searchPlaceholder')}
+            className="min-h-tap w-full rounded-xl border border-line bg-surface ps-10 pe-3 text-base focus-visible:outline-2 focus-visible:outline-brand-500"
+          />
+        </div>
         <button type="submit" className={buttonVariants({ variant: 'secondary' })}>
           {t('search')}
         </button>
@@ -50,11 +57,17 @@ export default async function FamiliesPage({
           />
         </Card>
       ) : (
-        <ul className="stagger grid gap-2 md:grid-cols-2">
-          {rows.map((h) => (
-            <li key={h.id}>
-              <Link href={`/admin/families/${h.id}`} className="lift block rounded-card">
-                <Card className="flex items-center gap-3 hover:border-brand-500">
+        <Card className="p-0">
+          <p className="border-b border-line/70 px-4 py-2.5 text-sm text-ink-muted">
+            {t('count', { n: rows.length })}
+          </p>
+          <ul className="divide-y divide-line/70 md:grid md:grid-cols-2 md:divide-y-0">
+            {rows.map((h) => (
+              <li key={h.id} className="md:border-b md:border-line/70 md:odd:border-e">
+                <Link
+                  href={`/admin/families/${h.id}`}
+                  className="flex min-h-tap items-center gap-3 px-4 py-3 hover:bg-brand-50/60"
+                >
                   <Avatar
                     name={
                       h.displayName
@@ -73,11 +86,14 @@ export default async function FamiliesPage({
                         : ''}
                     </p>
                   </div>
-                </Card>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                  <span aria-hidden className="text-ink-muted ltr:-scale-x-100 [&_svg]:size-5">
+                    {icons.chevron}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </>
   );
