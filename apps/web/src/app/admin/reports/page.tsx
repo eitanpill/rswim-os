@@ -4,6 +4,7 @@ import { Card, CardTitle, EmptyState, PageHeader } from '@rswim/ui';
 import { money, periodLabel } from '@/lib/billing';
 import { withSession } from '@/lib/db';
 import { RangeBar, rangeFrom, ReportTable, ReportTabs } from './shared';
+import { icons } from '@/components/icons';
 
 /** Revenue (brief §6.14): charged and collected per month, and the charges per venue and program. */
 export default async function RevenueReport({
@@ -23,7 +24,7 @@ export default async function RevenueReport({
 
   return (
     <>
-      <PageHeader icon="📊" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.board} title={t('title')} subtitle={t('subtitle')} />
       <ReportTabs active="revenue" />
       <RangeBar range={range} csv="revenue" />
       <div className="flex flex-col gap-4">

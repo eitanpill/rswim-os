@@ -10,6 +10,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { discardRunAction, draftRunAction, postRunAction } from '../../actions';
 import { MoneyTabs } from '../../tabs';
+import { icons } from '@/components/icons';
 
 /**
  * The pre-run review (brief §6.7): every flag in Hebrew with its reason, each family's lines against last month,
@@ -30,7 +31,7 @@ export default async function RunReviewPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader
-        icon="💰"
+        icon={icons.money}
         title={t('title', { period: periodLabel(run.period) })}
         subtitle={draft ? t('subtitle') : undefined}
       />

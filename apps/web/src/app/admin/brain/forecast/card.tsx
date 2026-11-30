@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import type { Forecast } from '@rswim/domain-copilot';
 import { Card, CardTitle } from '@rswim/ui';
 import { forecastTexts, monthLabel, span, spanShekels } from './view';
+import { icons } from '@/components/icons';
 
 /**
  * The owner's home: what the coming months look like (brain stage 7). Next months as ranges, the warnings with what to
@@ -27,7 +28,9 @@ export async function ForecastCard({ forecast: f }: { forecast: Forecast }) {
         }
       >
         <span className="flex items-center gap-2">
-          <span aria-hidden>🔮</span>
+          <span aria-hidden className="text-brand-ink [&_svg]:size-5">
+            {icons.board}
+          </span>
           {t('homeTitle')}
         </span>
       </CardTitle>
@@ -61,7 +64,15 @@ export async function ForecastCard({ forecast: f }: { forecast: Forecast }) {
                 data-testid="home-forecast-warning"
                 data-kind={w.kind}
               >
-                <p className="font-medium">⚠️ {x.title}</p>
+                <p className="flex items-center gap-1.5 font-medium">
+                  <span
+                    aria-hidden
+                    className="inline-flex align-[-3px] [&_svg]:size-4 text-warn-ink"
+                  >
+                    {icons.alert}
+                  </span>
+                  {x.title}
+                </p>
                 <p>{x.action}</p>
               </li>
             );
@@ -77,7 +88,15 @@ export async function ForecastCard({ forecast: f }: { forecast: Forecast }) {
             const x = texts.ahead(next);
             return (
               <>
-                <p className="font-medium">📅 {x.when}</p>
+                <p className="flex items-center gap-1.5 font-medium">
+                  <span
+                    aria-hidden
+                    className="inline-flex align-[-3px] [&_svg]:size-4 text-brand-ink"
+                  >
+                    {icons.calendar}
+                  </span>
+                  {x.when}
+                </p>
                 <p className="text-ink-muted">{x.lastYear}</p>
                 <p>{x.action}</p>
               </>

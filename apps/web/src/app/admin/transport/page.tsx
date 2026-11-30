@@ -14,6 +14,7 @@ import {
   removeEventAction,
 } from './actions';
 import { TransportTabs } from './tabs';
+import { icons } from '@/components/icons';
 
 /**
  * The day's after-school runs (brief §6.10): where each group is now, who is on board, and how long the children were
@@ -41,7 +42,7 @@ export default async function TransportToday({
 
   return (
     <>
-      <PageHeader icon="🚐" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.bus} title={t('title')} subtitle={t('hint')} />
       <TransportTabs active="today" />
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-sm font-medium">

@@ -13,6 +13,7 @@ import {
 import { money, periodLabel } from '@/lib/billing';
 import { withSession } from '@/lib/db';
 import { dmy } from '@/lib/options';
+import { icons } from '@/components/icons';
 
 /** The accountant's read-only view: open debts with their age, and approved payroll months to export. */
 export default async function Page() {
@@ -26,28 +27,31 @@ export default async function Page() {
   const { rows, totals } = debts;
   return (
     <>
-      <PageHeader icon="📊" title={t('title')} />
+      <PageHeader icon={icons.board} title={t('title')} />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3" data-testid="accountant-stats">
         <StatTile
-          icon="🧾"
+          icon={icons.receipt}
           tone={totals.balance > 0 ? 'warn' : 'ok'}
           label={t('debts')}
           value={fmt(totals.balance)}
         />
-        <StatTile icon="👪" label={t('owing')} value={rows.length} />
+        <StatTile icon={icons.families} label={t('owing')} value={rows.length} />
         <StatTile
-          icon="💼"
+          icon={icons.briefcase}
           label={t('payroll')}
           value={runs.length}
           className="col-span-2 md:col-span-1"
         />
       </div>
       <Card>
-        <CardTitle icon="🧾" aside={<span className="font-semibold">{fmt(totals.balance)}</span>}>
+        <CardTitle
+          icon={icons.receipt}
+          aside={<span className="font-semibold">{fmt(totals.balance)}</span>}
+        >
           {t('debts')}
         </CardTitle>
         {rows.length === 0 ? (
-          <EmptyState icon="🎉" title={t('empty')} />
+          <EmptyState art="/illustrations/rubber-duck.webp" title={t('empty')} />
         ) : (
           <ul className="flex flex-col text-sm">
             {rows.map((r) => (
@@ -76,9 +80,9 @@ export default async function Page() {
         )}
       </Card>
       <Card className="mt-4" data-testid="accountant-payroll">
-        <CardTitle icon="💼">{t('payroll')}</CardTitle>
+        <CardTitle icon={icons.briefcase}>{t('payroll')}</CardTitle>
         {runs.length === 0 ? (
-          <EmptyState icon="📭" title={t('payrollEmpty')} />
+          <EmptyState art="/illustrations/rubber-duck.webp" title={t('payrollEmpty')} />
         ) : (
           <ul className="flex flex-col text-sm">
             {runs.map((r) => {

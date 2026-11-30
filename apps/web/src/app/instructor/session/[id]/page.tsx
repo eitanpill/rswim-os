@@ -13,6 +13,7 @@ import { enumOptions } from '@/lib/options';
 import { ageText } from '@/lib/scheduling';
 import { instructorVerdictAction } from '../actions';
 import { LineupMarker, type MarkerRow } from '../lineup-marker';
+import { icons } from '@/components/icons';
 
 /** The instructor's lesson (brief §6.7): the lineup with flags, one-tap attendance, skill ticks and trial verdicts. */
 export default async function InstructorSessionPage({
@@ -59,7 +60,7 @@ export default async function InstructorSessionPage({
 
   return (
     <>
-      <PageHeader icon="🏊" title={session.groupName} subtitle={sessionWhen(session)} />
+      <PageHeader icon={icons.wave} title={session.groupName} subtitle={sessionWhen(session)} />
       <div className="flex flex-col gap-4" data-testid="instructor-lineup">
         <Link href="/instructor" className="text-brand-ink">
           {t('back')}

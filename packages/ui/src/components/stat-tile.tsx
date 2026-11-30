@@ -29,7 +29,11 @@ export function StatTile({
       )}
     >
       <p className="flex items-center gap-1.5 text-sm text-ink-muted">
-        {icon ? <span aria-hidden>{icon}</span> : null}
+        {icon ? (
+          <span aria-hidden className="text-brand-ink [&_svg]:size-4">
+            {icon}
+          </span>
+        ) : null}
         {label}
       </p>
       <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>

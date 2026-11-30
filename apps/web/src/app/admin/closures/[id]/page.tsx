@@ -12,6 +12,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { issueText } from '@/lib/scheduling';
 import { closeClosureAction, discardClosureAction, openClosureAction } from '../actions';
+import { icons } from '@/components/icons';
 
 const COLUMNS = [
   'issued',
@@ -64,7 +65,7 @@ export default async function ClosurePage({
   return (
     <>
       <PageHeader
-        icon="🚧"
+        icon={icons.alert}
         title={`${venue} · ${event.reason}`}
         subtitle={`${dmy(event.startsOn)}–${dmy(event.endsOn)} · ${label('closureSource', event.source)}`}
       />

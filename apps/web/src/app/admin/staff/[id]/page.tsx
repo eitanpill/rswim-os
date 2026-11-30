@@ -20,6 +20,7 @@ import {
   updateStaffAction,
 } from '../actions';
 import { StaffForm } from '../staff-form';
+import { icons } from '@/components/icons';
 
 export default async function StaffMemberPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -51,7 +52,7 @@ export default async function StaffMemberPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader
-        icon="🪪"
+        icon={icons.user}
         title={`${staff.firstName} ${staff.lastName}`}
         subtitle={label('employmentType', staff.employmentType)}
       />

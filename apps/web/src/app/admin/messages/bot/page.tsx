@@ -10,6 +10,7 @@ import { enumLabel } from '@/lib/options';
 import { ACTION_TONE, agentSummaryText } from '../../brain/summary';
 import { MessagesTabs, when } from '../tabs';
 import { knowledgeStatusAction, reviewBotReplyAction, saveKnowledgeAction } from './actions';
+import { icons } from '@/components/icons';
 
 /** One entry's form: a new one, an edit, or a learned suggestion approved in the same step. */
 async function KnowledgeForm({
@@ -68,7 +69,7 @@ export default async function BotPage() {
 
   return (
     <>
-      <PageHeader icon="📨" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.mail} title={t('title')} subtitle={t('subtitle')} />
       <MessagesTabs active="bot" />
       <div className="flex flex-col gap-4">
         <Card data-testid="bot-status">

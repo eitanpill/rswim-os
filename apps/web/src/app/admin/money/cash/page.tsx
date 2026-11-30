@@ -9,6 +9,7 @@ import { withSession } from '@/lib/db';
 import { dmy } from '@/lib/options';
 import { handOverAction } from '../actions';
 import { MoneyTabs } from '../tabs';
+import { icons } from '@/components/icons';
 
 /** Cash an instructor took at the pool and has not yet handed to the office. */
 export default async function CashPage() {
@@ -21,7 +22,7 @@ export default async function CashPage() {
   const staffName = new Map(staff.map((s) => [s.id, `${s.firstName} ${s.lastName}`]));
   return (
     <>
-      <PageHeader icon="💰" title={t('title')} />
+      <PageHeader icon={icons.money} title={t('title')} />
       <MoneyTabs active="cash" />
       <Card>
         <CardTitle>{t('title')}</CardTitle>

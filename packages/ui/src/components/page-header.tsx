@@ -17,7 +17,10 @@ export function PageHeader({
       <div className="min-w-0">
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
           {icon ? (
-            <span aria-hidden className="text-2xl">
+            <span
+              aria-hidden
+              className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-50 text-xl text-brand-ink [&_svg]:size-[22px]"
+            >
               {icon}
             </span>
           ) : null}

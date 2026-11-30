@@ -14,6 +14,7 @@ import { withSession } from '@/lib/db';
 import { enumLabel, todayIL } from '@/lib/options';
 import { createInviteAction, createStaffAction, revokeInviteAction } from './actions';
 import { StaffForm } from './staff-form';
+import { icons } from '@/components/icons';
 
 export default async function StaffPage() {
   const t = await getTranslations('staff');
@@ -30,7 +31,7 @@ export default async function StaffPage() {
 
   return (
     <>
-      <PageHeader icon="🪪" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.user} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         <Card>
           {staff.length === 0 ? (

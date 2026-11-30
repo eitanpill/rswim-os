@@ -5,6 +5,7 @@ import { withSession } from '@/lib/db';
 import { parentAcceptFormAction } from '../actions';
 import { myHousehold } from '../family';
 import { formsDueFor } from '@rswim/domain-enrollment';
+import { icons } from '@/components/icons';
 
 /** The regulations and forms the family still has to accept, each with its full text. */
 export default async function ParentDocuments() {
@@ -16,7 +17,7 @@ export default async function ParentDocuments() {
 
   return (
     <>
-      <PageHeader icon="✍️" title={t('title')} />
+      <PageHeader icon={icons.pen} title={t('title')} />
       <Card data-testid="parent-forms">
         <CardTitle>{t('due')}</CardTitle>
         {!data || data.forms.due.length === 0 ? (

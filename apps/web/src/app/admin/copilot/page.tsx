@@ -20,6 +20,7 @@ import {
   dismissCopilotActionAction,
   undoCopilotActionAction,
 } from './actions';
+import { icons } from '@/components/icons';
 
 const TONE = {
   proposed: 'warn',
@@ -51,7 +52,7 @@ export default async function CopilotPage() {
   return (
     <>
       <PageHeader
-        icon="🤖"
+        icon={icons.bot}
         title={t('title')}
         subtitle={t('subtitle')}
         actions={

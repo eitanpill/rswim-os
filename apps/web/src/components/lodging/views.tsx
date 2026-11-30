@@ -60,6 +60,7 @@ import {
   saveLodgingSettingsAction,
   updateRoomAction,
 } from './actions';
+import { icons } from '@/components/icons';
 
 /** Where lodging lives: a swim school's office, or a freediving club. */
 export type LodgingBase = '/admin/lodging' | '/dive/lodging';
@@ -137,7 +138,7 @@ export async function TodayView({ base }: { base: LodgingBase }) {
     return (
       <Card>
         <EmptyState
-          icon="🛏️"
+          icon={icons.bed}
           title={t('empty.title')}
           action={
             <Link href={`${base}/rooms`} className={buttonVariants()} data-testid="lodging-setup">
@@ -181,12 +182,16 @@ export async function TodayView({ base }: { base: LodgingBase }) {
     <div className="flex flex-col gap-4">
       {!settings.enabled ? <OffNote t={t} base={base} /> : null}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="lodging-stats">
-        <StatTile label={t('today.arrivals')} value={plan.arrivals.length} icon="🧳" />
-        <StatTile label={t('today.departures')} value={plan.departures.length} icon="👋" />
+        <StatTile label={t('today.arrivals')} value={plan.arrivals.length} icon={icons.bed} />
+        <StatTile
+          label={t('today.departures')}
+          value={plan.departures.length}
+          icon={icons.userPlus}
+        />
         <StatTile
           label={t('today.prepare')}
           value={plan.toPrepare.length}
-          icon="🧹"
+          icon={icons.check}
           tone={plan.toPrepare.some((p) => p.arrivalToday) ? 'warn' : 'brand'}
         />
         <StatTile
@@ -195,12 +200,12 @@ export async function TodayView({ base }: { base: LodgingBase }) {
             occupied: plan.occupiedTonight,
             units: plan.unitsTonight,
           })}
-          icon="🌙"
+          icon={icons.moon}
         />
       </div>
 
       <Card data-testid="lodging-prepare">
-        <CardTitle icon="🧹">{t('today.prepare')}</CardTitle>
+        <CardTitle icon={icons.check}>{t('today.prepare')}</CardTitle>
         {plan.toPrepare.length === 0 ? (
           <p className="text-sm text-ink-muted">{t('today.noPrepare')}</p>
         ) : (
@@ -235,7 +240,7 @@ export async function TodayView({ base }: { base: LodgingBase }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card data-testid="lodging-departures">
           <CardTitle
-            icon="👋"
+            icon={icons.userPlus}
             aside={<Badge>{t('today.checkOutAt', { time: settings.checkOutTime })}</Badge>}
           >
             {t('today.departures')}
@@ -250,7 +255,7 @@ export async function TodayView({ base }: { base: LodgingBase }) {
         </Card>
         <Card data-testid="lodging-arrivals">
           <CardTitle
-            icon="🧳"
+            icon={icons.bed}
             aside={<Badge>{t('today.checkInAt', { time: settings.checkInTime })}</Badge>}
           >
             {t('today.arrivals')}
@@ -267,7 +272,7 @@ export async function TodayView({ base }: { base: LodgingBase }) {
 
       {plan.blocked.length ? (
         <Card data-testid="lodging-blocked">
-          <CardTitle icon="🔧">{t('today.blocked')}</CardTitle>
+          <CardTitle icon={icons.settings}>{t('today.blocked')}</CardTitle>
           <ul className="flex flex-col gap-2">
             {plan.blocked.map((s) => (
               <li key={s.id} className="rounded-xl border border-dashed border-line px-3 py-2">
@@ -356,7 +361,7 @@ export async function BoardView({
     <div className="flex flex-col gap-4">
       {!settings.enabled ? <OffNote t={t} base={base} /> : null}
       <Card data-testid="lodging-find">
-        <CardTitle icon="🔎">{t('board.find')}</CardTitle>
+        <CardTitle icon={icons.search}>{t('board.find')}</CardTitle>
         <form method="get" className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <input type="hidden" name="from" value={from} />
           <label className="flex flex-col gap-1 text-sm font-medium">
@@ -492,7 +497,7 @@ export async function BoardView({
 
       <Card data-testid="lodging-board">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <CardTitle icon="🗓️">{t('tabs.board')}</CardTitle>
+          <CardTitle icon={icons.calendar}>{t('tabs.board')}</CardTitle>
           <div className="flex gap-2">
             <Link
               href={`${base}/board?from=${addDays(from, -7)}`}
@@ -515,7 +520,7 @@ export async function BoardView({
           </div>
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon="🛏️" title={t('empty.title')}>
+          <EmptyState icon={icons.bed} title={t('empty.title')}>
             {t('empty.body')}
           </EmptyState>
         ) : (
@@ -612,7 +617,7 @@ export async function BoardView({
         <Card data-testid="lodging-block">
           <details>
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
-              <CardTitle icon="🔧">{t('block.title')}</CardTitle>
+              <CardTitle icon={icons.settings}>{t('block.title')}</CardTitle>
               <span className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
                 {t('block.open')}
               </span>
@@ -783,7 +788,7 @@ export async function RoomsView() {
   return (
     <div className="flex flex-col gap-4">
       <Card data-testid="lodging-settings">
-        <CardTitle icon="⚙️">{t('rooms.settings')}</CardTitle>
+        <CardTitle icon={icons.settings}>{t('rooms.settings')}</CardTitle>
         <ActionForm
           action={saveLodgingSettingsAction}
           className="grid gap-3 md:grid-cols-2"
@@ -880,7 +885,7 @@ export async function RoomsView() {
       </Card>
 
       <Card data-testid="lodging-rooms">
-        <CardTitle icon="🛏️">{t('rooms.list', { n: rooms.length })}</CardTitle>
+        <CardTitle icon={icons.bed}>{t('rooms.list', { n: rooms.length })}</CardTitle>
         {rooms.length === 0 ? (
           <p className="text-sm text-ink-muted">{t('empty.body')}</p>
         ) : (
@@ -952,7 +957,7 @@ export async function RoomsView() {
       </Card>
 
       <Card data-testid="lodging-add">
-        <CardTitle icon="➕">{t('rooms.add')}</CardTitle>
+        <CardTitle icon={icons.userPlus}>{t('rooms.add')}</CardTitle>
         <p className="mb-3 text-sm text-ink-muted">{t('rooms.addHint')}</p>
         <ActionForm
           action={addRoomsAction}
@@ -996,13 +1001,13 @@ export async function StayView({ base, id }: { base: LodgingBase; id: string }) 
     return s ? { stay: s, booking: await bookingOf(tx, s.bookingId) } : null;
   });
   if (!found) {
-    return <EmptyState icon="🛏️" title={t('stay.title')} />;
+    return <EmptyState icon={icons.bed} title={t('stay.title')} />;
   }
   const { stay, booking } = found;
   if (stay.blocked) {
     return (
       <Card data-testid="lodging-stay-block">
-        <CardTitle icon="🔧" aside={<Badge tone="warn">{t('block.badge')}</Badge>}>
+        <CardTitle icon={icons.settings} aside={<Badge tone="warn">{t('block.badge')}</Badge>}>
           {stay.roomName}
           {stay.bedLabel ? ` · ${t('bed', { label: stay.bedLabel })}` : ''}
         </CardTitle>
@@ -1039,7 +1044,7 @@ export async function StayView({ base, id }: { base: LodgingBase; id: string }) 
   return (
     <div className="flex flex-col gap-4">
       <Card data-testid="lodging-stay">
-        <CardTitle icon="🛏️" aside={<Badge>{t(`status.${stay.status}`)}</Badge>}>
+        <CardTitle icon={icons.bed} aside={<Badge>{t(`status.${stay.status}`)}</Badge>}>
           {stay.guestName}
         </CardTitle>
         <dl className="grid gap-2 text-sm md:grid-cols-2">
@@ -1131,7 +1136,7 @@ async function StayMoney({
   return (
     <Card data-testid="lodging-money">
       <CardTitle
-        icon="💳"
+        icon={icons.card}
         aside={
           m.depositAgorot ? (
             <Badge tone={m.depositPaid ? 'ok' : 'warn'} data-testid="money-deposit">
@@ -1428,7 +1433,7 @@ export async function PricesView({ base }: { base: LodgingBase }) {
     <div className="flex flex-col gap-4">
       {!settings.enabled ? <OffNote t={t} base={base} /> : null}
       <Card data-testid="lodging-rates">
-        <CardTitle icon="🏷️">{t('prices.list', { n: rates.length })}</CardTitle>
+        <CardTitle icon={icons.tag}>{t('prices.list', { n: rates.length })}</CardTitle>
         <p className="mb-3 text-sm text-ink-muted">{t('prices.how')}</p>
         {rates.length === 0 ? (
           <p className="text-sm text-ink-muted">{t('prices.empty')}</p>
@@ -1526,7 +1531,7 @@ export async function PricesView({ base }: { base: LodgingBase }) {
       ))}
 
       <Card data-testid="lodging-holidays">
-        <CardTitle icon="📅">{t('prices.holidaysTitle')}</CardTitle>
+        <CardTitle icon={icons.calendar}>{t('prices.holidaysTitle')}</CardTitle>
         <p className="mb-3 text-sm text-ink-muted">{t('prices.holidaysHint')}</p>
         <ul className="grid gap-1 text-sm md:grid-cols-2">
           {runs.map((r) => (

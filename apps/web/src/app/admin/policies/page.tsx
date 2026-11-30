@@ -23,6 +23,7 @@ import { dmy, todayIL } from '@/lib/options';
 import { createPolicyVersionAction } from './actions';
 import { PolicyFieldInput } from './policy-field';
 import { SECTION_ORDER } from './sections';
+import { icons } from '@/components/icons';
 
 /** The bot's switches live on the bot settings screen (`/admin/bot`), not here. */
 const BOT_FIELDS = new Set(['comms.bot_enabled', 'comms.lead_bot_enabled']);
@@ -79,7 +80,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader icon="📜" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.file} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         <Card>
           <CardTitle>{t('scopeTitle')}</CardTitle>

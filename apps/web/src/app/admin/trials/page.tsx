@@ -19,6 +19,7 @@ import {
   convertTrialAction,
   trialVerdictAction,
 } from './actions';
+import { icons } from '@/components/icons';
 
 /** Lead → trial → seat (brief §6.2): book a trial lesson, record the verdict, convert within the offer window. */
 export default async function TrialsPage() {
@@ -44,7 +45,7 @@ export default async function TrialsPage() {
 
   return (
     <>
-      <PageHeader icon="🐣" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.star} title={t('title')} subtitle={t('subtitle')} />
       <AttendanceTabs active="trials" />
       <div className="flex flex-col gap-4">
         <Card data-testid="trials">

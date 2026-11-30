@@ -7,6 +7,7 @@ import { dmy, enumLabel } from '@/lib/options';
 import { clockIL } from '@/lib/scheduling';
 import { parentBookSlotAction, parentCancelSlotAction } from '../actions';
 import { myHousehold } from '../family';
+import { icons } from '@/components/icons';
 
 /**
  * Private lessons the family books themselves: the slots the office opened to families over the next four weeks,
@@ -31,7 +32,7 @@ export default async function ParentBook({
   if (!data) {
     return (
       <>
-        <PageHeader icon="🧑‍🏫" title={t('title')} />
+        <PageHeader icon={icons.user} title={t('title')} />
         <Card>
           <EmptyState title={t('empty')} />
         </Card>
@@ -50,7 +51,7 @@ export default async function ParentBook({
 
   return (
     <>
-      <PageHeader icon="🧑‍🏫" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.user} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4" data-testid="parent-book">
         {booked ? (
           <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok-ink">

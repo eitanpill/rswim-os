@@ -10,6 +10,7 @@ import { withSession } from '@/lib/db';
 import { dmy } from '@/lib/options';
 import { clockIL, issueText } from '@/lib/scheduling';
 import { bookMakeupAction } from '../actions';
+import { icons } from '@/components/icons';
 
 /**
  * Where one credit can be spent. Clean fits book in one tap; a lesson that breaks a soft rule (age band, level) shows
@@ -35,7 +36,7 @@ export default async function MakeupOffersPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader
-        icon="🔄"
+        icon={icons.swap}
         title={t('title', { name: student ? `${student.firstName} ${student.lastName}` : '' })}
         subtitle={t('subtitle', { until: dmy(credit.expiresOn) })}
       />

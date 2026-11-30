@@ -8,6 +8,7 @@ import { withSession } from '@/lib/db';
 import { enumLabel, todayIL } from '@/lib/options';
 import { draftRunAction } from '../actions';
 import { MoneyTabs } from '../tabs';
+import { icons } from '@/components/icons';
 
 /** Monthly runs: draft a month, open a draft to review it, see what was approved. */
 export default async function RunsPage() {
@@ -19,7 +20,7 @@ export default async function RunsPage() {
 
   return (
     <>
-      <PageHeader icon="💰" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.money} title={t('title')} subtitle={t('subtitle')} />
       <MoneyTabs active="runs" />
       <div className="flex flex-col gap-4">
         <Card>

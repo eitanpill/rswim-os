@@ -7,6 +7,7 @@ import { ActionForm, Field, SelectField, SubmitButton, TextareaField } from '@/c
 import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { createMigrationAction } from './actions';
+import { icons } from '@/components/icons';
 
 const TONE = { draft: 'neutral', executed: 'ok', reverted: 'warn' } as const;
 
@@ -20,7 +21,7 @@ export default async function MigrationsPage() {
   }));
   return (
     <>
-      <PageHeader icon="🏊" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.wave} title={t('title')} subtitle={t('hint')} />
       <div className="flex flex-col gap-4">
         {migrations.length === 0 ? (
           <Card>

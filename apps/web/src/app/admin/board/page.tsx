@@ -6,6 +6,7 @@ import { Card, EmptyState, PageHeader, cn } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { todayIL } from '@/lib/options';
 import { Board } from './board';
+import { icons } from '@/components/icons';
 
 type Search = { venue?: string; date?: string };
 
@@ -31,7 +32,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
-        icon="🗂️"
+        icon={icons.file}
         title={t('title')}
         subtitle={t('subtitle')}
         actions={

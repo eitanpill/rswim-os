@@ -4,6 +4,7 @@ import { Badge, Card, EmptyState, PageHeader } from '@rswim/ui';
 import { money, periodLabel } from '@/lib/billing';
 import { withSession } from '@/lib/db';
 import { pct, RangeBar, rangeFrom, ReportTable, ReportTabs } from '../shared';
+import { icons } from '@/components/icons';
 
 /** Venue profitability (brief §6.2): revenue against rent and instructor pay, per venue and month. */
 export default async function VenuesReport({
@@ -19,7 +20,7 @@ export default async function VenuesReport({
 
   return (
     <>
-      <PageHeader icon="📊" title={t('title')} subtitle={t('venues.subtitle')} />
+      <PageHeader icon={icons.board} title={t('title')} subtitle={t('venues.subtitle')} />
       <ReportTabs active="venues" />
       <RangeBar range={range} csv="venues" />
       <div className="flex flex-col gap-4">

@@ -7,6 +7,7 @@ import { ActionForm, Field, SubmitButton } from '@/components/form';
 import { getSession } from '@/lib/auth/session';
 import { fromEveryDatabase, withSignedIn } from '@/lib/db';
 import { deleteAccountAction } from './actions';
+import { icons } from '@/components/icons';
 
 /**
  * The person's own account: who is signed in, and deleting the account (store launch, stage 8; Apple and Google
@@ -22,7 +23,7 @@ export default async function MyAccountPage() {
   const blockers = [...new Map(soleOwner.map((s) => [s.orgId, s.name])).values()];
   return (
     <AppShell session={session} surface="account" nav={[]} backHome>
-      <PageHeader icon="👤" title={t('title')} />
+      <PageHeader icon={icons.user} title={t('title')} />
       <Card className="bg-water-soft mb-4 flex items-center gap-4" data-testid="me-profile">
         <Avatar name={session.displayName ?? '?'} size="lg" />
         <div className="min-w-0">
@@ -31,7 +32,7 @@ export default async function MyAccountPage() {
         </div>
       </Card>
       <Card className="border-danger/30" data-testid="delete-account">
-        <CardTitle icon="🗑️">{t('delete.title')}</CardTitle>
+        <CardTitle icon={icons.trash}>{t('delete.title')}</CardTitle>
         <div className="flex flex-col gap-2 text-sm">
           <p>{t('delete.goes')}</p>
           <p className="text-ink-muted">{t('delete.stays')}</p>

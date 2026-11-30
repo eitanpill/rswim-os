@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { Card, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { receiptView } from '@/lib/receipt';
+import { icons } from '@/components/icons';
 
 /** A receipt as the family reads it, with the download (the provider's PDF, or a printable copy under the fake). */
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
@@ -14,7 +15,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHeader
-        icon="🧾"
+        icon={icons.receipt}
         title={r.title}
         subtitle={`${r.date}${r.period ? ` · ${r.period}` : ''}`}
       />

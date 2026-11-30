@@ -5,6 +5,7 @@ import { isAgentOwner, listAgentActions } from '@rswim/domain-copilot';
 import { Card, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { AgentActionList } from '../action-list';
+import { icons } from '@/components/icons';
 
 const FILTERS = ['all', 'proposed', 'confirmed', 'failed', 'undone', 'dismissed'] as const;
 
@@ -31,7 +32,7 @@ export default async function BrainJournalPage({
   return (
     <>
       <PageHeader
-        icon="🧠"
+        icon={icons.bot}
         title={t('journal.title')}
         subtitle={t('journal.subtitle')}
         actions={

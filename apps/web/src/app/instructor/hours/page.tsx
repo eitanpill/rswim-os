@@ -8,6 +8,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel, todayIL } from '@/lib/options';
 import { daysOf, hoursOf } from '@/lib/staffops';
 import { answerTimesheetAction } from '../actions';
+import { icons } from '@/components/icons';
 
 /**
  * Hours and pay (brief §6.8): the instructor sees the lessons the system counted for last month and this month,
@@ -34,7 +35,7 @@ export default async function HoursPage() {
   if (!data) {
     return (
       <>
-        <PageHeader icon="⏱️" title={t('title')} />
+        <PageHeader icon={icons.clock} title={t('title')} />
         <Card>
           <EmptyState title={t('empty')} />
         </Card>
@@ -45,7 +46,7 @@ export default async function HoursPage() {
 
   return (
     <>
-      <PageHeader icon="⏱️" title={t('title')} />
+      <PageHeader icon={icons.clock} title={t('title')} />
       <div className="flex flex-col gap-4" data-testid="instructor-content">
         {data.months.map((m) => {
           const status = m.timesheet?.status ?? 'open';

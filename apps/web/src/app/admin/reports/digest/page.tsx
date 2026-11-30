@@ -8,6 +8,7 @@ import { insightText } from '@/lib/insights';
 import { dmy } from '@/lib/options';
 import { ReportTabs } from '../shared';
 import { buildDigestAction } from './actions';
+import { icons } from '@/components/icons';
 
 /** The owner's weekly digest (brief §6.15): built every Sunday at 07:00, kept here week by week. */
 export default async function DigestPage() {
@@ -18,7 +19,7 @@ export default async function DigestPage() {
 
   return (
     <>
-      <PageHeader icon="📊" title={t('title')} subtitle={t('digest.subtitle')} />
+      <PageHeader icon={icons.board} title={t('title')} subtitle={t('digest.subtitle')} />
       <ReportTabs active="digest" />
       <div className="mb-4">
         <ActionButton action={buildDigestAction} variant="secondary" data-testid="build-digest">

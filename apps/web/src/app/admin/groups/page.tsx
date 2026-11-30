@@ -7,6 +7,7 @@ import { withSession } from '@/lib/db';
 import { enumLabel } from '@/lib/options';
 import { hhmm, staffNames } from '@/lib/scheduling';
 import { venuePools } from './choices';
+import { icons } from '@/components/icons';
 
 /** All active groups, per venue and weekday, and the way into a new one. */
 export default async function GroupsPage() {
@@ -27,7 +28,7 @@ export default async function GroupsPage() {
   return (
     <>
       <PageHeader
-        icon="👥"
+        icon={icons.families}
         title={t('title')}
         subtitle={t('subtitle')}
         actions={

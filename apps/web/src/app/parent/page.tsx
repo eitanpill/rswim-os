@@ -6,6 +6,7 @@ import { requireSurface } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
 import { greeting, whenFriendly } from '@/lib/greeting';
 import { dmy } from '@/lib/options';
+import { icons } from '@/components/icons';
 import { familyOverview } from './family';
 
 /**
@@ -29,8 +30,16 @@ export default async function ParentHome() {
       <h1 className="sr-only">{t('title')}</h1>
       <div className="flex flex-col gap-4">
         <Hero
-          eyebrow={`${hello} 👋`}
-          emoji={next ? '🏊' : '🫧'}
+          eyebrow={hello}
+          emoji={
+            <img
+              src={next ? '/illustrations/towel-kid.webp' : '/illustrations/rubber-duck.webp'}
+              alt=""
+              width={next ? 64 : 110}
+              height={100}
+              className="-mb-4 h-[76px] w-auto drop-shadow-none"
+            />
+          }
           title={next ? t('heroNext', { name: next.name }) : t('nextLessonEmpty')}
           data-testid="next-lesson"
           actions={
@@ -78,9 +87,9 @@ export default async function ParentHome() {
           >
             <span
               aria-hidden
-              className="pop-in grid size-10 place-items-center rounded-full bg-warn/25 text-xl"
+              className="pop-in grid size-10 place-items-center rounded-full bg-warn/25 text-warn-ink [&_svg]:size-5"
             >
-              ✍️
+              {icons.pen}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{t('formsDue', { n: due })}</span>
@@ -92,7 +101,7 @@ export default async function ParentHome() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <Card data-testid="parent-children">
-            <CardTitle icon="👧">{t('children')}</CardTitle>
+            <CardTitle icon={icons.families}>{t('children')}</CardTitle>
             <ul className="stagger flex flex-col gap-2">
               {data?.family.students.map((s) => (
                 <li key={s.id}>
@@ -123,15 +132,17 @@ export default async function ParentHome() {
               href="/parent/pass"
               className={`${buttonVariants({ variant: 'soft', size: 'sm' })} mt-3`}
             >
-              <span aria-hidden>🎫</span>
+              <span aria-hidden className="[&_svg]:size-5">
+                {icons.ticket}
+              </span>
               {t('pass')}
             </Link>
           </Card>
 
           <Card data-testid="parent-credits">
-            <CardTitle icon="🔄">{t('makeups')}</CardTitle>
+            <CardTitle icon={icons.swap}>{t('makeups')}</CardTitle>
             {open.length === 0 ? (
-              <EmptyState icon="✨" title={t('noCredits')}>
+              <EmptyState art="/illustrations/rubber-duck.webp" title={t('noCredits')}>
                 {t('noCreditsHint')}
               </EmptyState>
             ) : (

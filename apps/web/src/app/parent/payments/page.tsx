@@ -9,6 +9,7 @@ import { paymentsOffer } from '@/lib/payments';
 import { dmy, enumLabel } from '@/lib/options';
 import { myHousehold } from '../family';
 import { familyPayAction } from '../pay-actions';
+import { icons } from '@/components/icons';
 
 /** The family's money: what they owe, open payment links, the standing order, entries and receipts. */
 export default async function ParentPaymentsPage() {
@@ -24,7 +25,7 @@ export default async function ParentPaymentsPage() {
   if (!data) {
     return (
       <>
-        <PageHeader icon="💳" title={t('title')} />
+        <PageHeader icon={icons.card} title={t('title')} />
         <Card>
           <EmptyState title={t('empty')} />
         </Card>
@@ -44,7 +45,7 @@ export default async function ParentPaymentsPage() {
 
   return (
     <>
-      <PageHeader icon="💳" title={t('title')} />
+      <PageHeader icon={icons.card} title={t('title')} />
       <div className="flex flex-col gap-4">
         <Card
           data-testid="parent-balance"
@@ -52,8 +53,11 @@ export default async function ParentPaymentsPage() {
         >
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm text-ink-muted">{t('balance')}</p>
-            <span aria-hidden className="pop-in text-3xl leading-none">
-              {m.balance > 0 ? '🧾' : '🎉'}
+            <span
+              aria-hidden
+              className={`pop-in grid size-10 place-items-center rounded-2xl [&_svg]:size-5 ${m.balance > 0 ? 'bg-brand-50 text-brand-ink' : 'bg-ok/15 text-ok-ink'}`}
+            >
+              {m.balance > 0 ? icons.receipt : icons.party}
             </span>
           </div>
           <p className={m.balance > 0 ? 'text-2xl font-bold' : 'text-2xl font-bold text-ok-ink'}>
@@ -92,7 +96,12 @@ export default async function ParentPaymentsPage() {
             </div>
           ) : null}
           <p className="mt-3 flex items-center gap-2 text-sm">
-            <span aria-hidden>{mandate?.status === 'failing' ? '⚠️' : mandate ? '🔁' : '💡'}</span>
+            <span
+              aria-hidden
+              className={`[&_svg]:size-4 ${mandate?.status === 'failing' ? 'text-danger-ink' : 'text-brand-ink'}`}
+            >
+              {mandate?.status === 'failing' ? icons.alert : mandate ? icons.repeat : icons.bulb}
+            </span>
             {mandate
               ? mandate.status === 'failing'
                 ? t('mandateFailing')
@@ -112,9 +121,9 @@ export default async function ParentPaymentsPage() {
         </Card>
 
         <Card>
-          <CardTitle icon="📒">{t('history')}</CardTitle>
+          <CardTitle icon={icons.book}>{t('history')}</CardTitle>
           {m.entries.length === 0 ? (
-            <EmptyState icon="📭" title={t('empty')} />
+            <EmptyState art="/illustrations/rubber-duck.webp" title={t('empty')} />
           ) : (
             <ul className="flex flex-col text-sm">
               {m.entries.map((e) => (
@@ -148,7 +157,7 @@ export default async function ParentPaymentsPage() {
         </Card>
 
         <Card>
-          <CardTitle icon="🧾">{t('documents')}</CardTitle>
+          <CardTitle icon={icons.receipt}>{t('documents')}</CardTitle>
           {m.documents.filter((d) => d.status === 'issued').length === 0 ? (
             <EmptyState title={t('empty')} />
           ) : (

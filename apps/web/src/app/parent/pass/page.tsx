@@ -11,6 +11,7 @@ import { passMasterKey, passQr } from '@/lib/pass-server';
 import { clockIL } from '@/lib/scheduling';
 import { myHousehold } from '../family';
 import { LiveClock } from './live-clock';
+import { icons } from '@/components/icons';
 
 /**
  * The digital companion pass (brief §6.13): for each child with a lesson today, the group, venue, time and how many
@@ -74,7 +75,7 @@ export default async function PassPage() {
 
   return (
     <>
-      <PageHeader icon="🎫" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.ticket} title={t('title')} subtitle={t('hint')} />
       <div className="flex flex-col gap-4">
         {cards.map(({ student, today: lesson, next, qr }) => {
           if (!lesson) {

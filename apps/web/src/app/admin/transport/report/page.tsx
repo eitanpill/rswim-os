@@ -7,6 +7,7 @@ import { withSession } from '@/lib/db';
 import { dmy, todayIL } from '@/lib/options';
 import { PeriodPicker } from '../../staff/ops-tabs';
 import { TransportTabs } from '../tabs';
+import { icons } from '@/components/icons';
 
 /**
  * How long the children were really in the water, run by run for a month (brief §6.10): answers "the driver was late,
@@ -35,7 +36,7 @@ export default async function WaterReport({
 
   return (
     <>
-      <PageHeader icon="🚐" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.bus} title={t('title')} subtitle={t('hint')} />
       <TransportTabs active="report" />
       <PeriodPicker period={period} />
       <Card data-testid="water-report">

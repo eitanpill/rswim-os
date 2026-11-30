@@ -35,6 +35,7 @@ import {
   setAgentPausedAction,
   setApprovalPhoneAction,
 } from './actions';
+import { icons } from '@/components/icons';
 
 /**
  * The business brain (docs/AI-BRAIN.md): what waits for the owner, the stop switch, and how much the brain may do on
@@ -57,7 +58,7 @@ export default async function BrainPage() {
   if (!data) {
     return (
       <>
-        <PageHeader icon="🧠" title={t('title')} />
+        <PageHeader icon={icons.bot} title={t('title')} />
         <Card data-testid="brain-owner-only">
           <p className="text-sm">{t('ownerOnly')}</p>
         </Card>
@@ -74,7 +75,7 @@ export default async function BrainPage() {
   return (
     <>
       <PageHeader
-        icon="🧠"
+        icon={icons.bot}
         title={t('title')}
         subtitle={t('subtitle')}
         actions={

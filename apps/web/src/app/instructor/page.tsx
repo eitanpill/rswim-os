@@ -13,6 +13,7 @@ import { greeting, whenFriendly } from '@/lib/greeting';
 import { dmy, todayIL } from '@/lib/options';
 import { clockIL, staffNames } from '@/lib/scheduling';
 import { answerShiftChangeAction } from './actions';
+import { icons } from '@/components/icons';
 
 /** Instructor PWA "My day" (brief §6.8): changes waiting for my answer, and my lessons this week. */
 export default async function InstructorDay({
@@ -47,8 +48,18 @@ export default async function InstructorDay({
       </div>
       <div className="flex flex-col gap-4" data-testid="instructor-content">
         <Hero
-          eyebrow={`${hello} 👋`}
-          emoji={todays.length ? '🏊‍♀️' : '☀️'}
+          eyebrow={hello}
+          emoji={
+            <img
+              src={
+                todays.length ? '/illustrations/swim-kid.webp' : '/illustrations/rubber-duck.webp'
+              }
+              alt=""
+              width={todays.length ? 105 : 104}
+              height={76}
+              className="-mb-4 h-[76px] w-auto drop-shadow-none"
+            />
+          }
           title={todays.length ? t('heroToday', { n: todays.length }) : t('heroFree')}
           actions={
             next ? (
@@ -77,7 +88,7 @@ export default async function InstructorDay({
         ) : null}
         {changes.length ? (
           <Card data-testid="my-shift-changes">
-            <CardTitle icon="⏳">{t('waiting')}</CardTitle>
+            <CardTitle icon={icons.clock}>{t('waiting')}</CardTitle>
             <ul className="flex flex-col gap-3">
               {changes.map((c) => (
                 <li
@@ -136,9 +147,9 @@ export default async function InstructorDay({
           </Card>
         ) : null}
         <Card>
-          <CardTitle icon="📅">{t('week')}</CardTitle>
+          <CardTitle icon={icons.calendar}>{t('week')}</CardTitle>
           {sessions.length === 0 ? (
-            <EmptyState icon="🏖️" title={t('empty')}>
+            <EmptyState art="/illustrations/rubber-duck.webp" title={t('empty')}>
               {t('emptyHint')}
             </EmptyState>
           ) : (

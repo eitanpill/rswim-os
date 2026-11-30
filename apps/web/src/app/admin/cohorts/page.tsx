@@ -9,6 +9,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { createCohortAction } from './actions';
 import { CohortFields } from './cohort-fields';
+import { icons } from '@/components/icons';
 
 const COHORT_PROGRAMS = new Set(['intensive_course', 'camp']);
 const TONE = { open: 'ok', closed: 'neutral', cancelled: 'danger' } as const;
@@ -31,7 +32,7 @@ export default async function CohortsPage() {
 
   return (
     <>
-      <PageHeader icon="🏕️" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.tent} title={t('title')} subtitle={t('hint')} />
       <div className="flex flex-col gap-4">
         {cohorts.length === 0 ? (
           <Card>

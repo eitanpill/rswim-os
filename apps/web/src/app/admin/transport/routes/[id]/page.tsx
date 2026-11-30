@@ -17,6 +17,7 @@ import {
 } from '../../actions';
 import { RouteFields } from '../../route-form';
 import { TransportTabs } from '../../tabs';
+import { icons } from '@/components/icons';
 
 /** One route: its details, the children on it with their drop-off points, and adding a child. */
 export default async function RoutePage({ params }: { params: Promise<{ id: string }> }) {
@@ -41,7 +42,7 @@ export default async function RoutePage({ params }: { params: Promise<{ id: stri
   return (
     <>
       <PageHeader
-        icon="🚐"
+        icon={icons.bus}
         title={route.name}
         subtitle={`${route.schoolName} → ${route.groupName}`}
       />

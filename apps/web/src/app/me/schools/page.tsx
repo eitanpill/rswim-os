@@ -7,6 +7,7 @@ import { AppShell } from '@/components/app-shell';
 import { getSession } from '@/lib/auth/session';
 import { withSignedIn } from '@/lib/db';
 import { switchSchoolAction } from './actions';
+import { icons } from '@/components/icons';
 
 /**
  * One app for everyone: a person who belongs to more than one school (or holds two roles) picks where to work.
@@ -21,7 +22,7 @@ export default async function MySchoolsPage() {
   if (schools.length === 0) redirect('/start');
   return (
     <AppShell session={session} surface="schools" nav={[]} backHome>
-      <PageHeader icon="🏫" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.school} title={t('title')} subtitle={t('subtitle')} />
       <ul className="stagger flex flex-col gap-3" data-testid="my-schools">
         {schools.map((s) => {
           const here = s.orgId === session.orgId;
@@ -62,7 +63,10 @@ export default async function MySchoolsPage() {
       </ul>
       <p className="mt-6 text-sm">
         <Link href="/start" className={buttonVariants({ variant: 'soft' })}>
-          ➕ {t('joinAnother')}
+          <span aria-hidden className="[&_svg]:size-5">
+            {icons.school}
+          </span>
+          {t('joinAnother')}
         </Link>
       </p>
     </AppShell>

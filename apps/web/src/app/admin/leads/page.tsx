@@ -21,6 +21,7 @@ import {
 import { withSession } from '@/lib/db';
 import { createLeadAction, moveLeadAction } from './actions';
 import { LeadAge } from './lead-age';
+import { icons } from '@/components/icons';
 
 /** The stage a lead moves to with one tap from the list. */
 const NEXT: Partial<Record<LeadStage, LeadStage>> = {
@@ -55,7 +56,7 @@ export default async function LeadsPage({
 
   return (
     <>
-      <PageHeader icon="🙋" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.userPlus} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         {waiting > 0 ? (
           <p
@@ -113,7 +114,12 @@ export default async function LeadsPage({
         <Card>
           <details>
             <summary className="cursor-pointer font-semibold" data-testid="lead-new-toggle">
-              ➕ {t('new')}
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden className="text-brand-ink [&_svg]:size-5">
+                  {icons.userPlus}
+                </span>
+                {t('new')}
+              </span>
             </summary>
             <p className="mt-1 mb-3 text-sm text-ink-muted">{t('newHint')}</p>
             <ActionForm
@@ -181,7 +187,7 @@ export default async function LeadsPage({
           </Card>
         ) : list.length === 0 && !q ? (
           <Card>
-            <EmptyState icon="🙋" title={t('empty')}>
+            <EmptyState icon={icons.userPlus} title={t('empty')}>
               {t('emptyHint')}
             </EmptyState>
           </Card>

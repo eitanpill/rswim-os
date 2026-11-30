@@ -3,6 +3,7 @@ import { PageHeader } from '@rswim/ui';
 import { BotSetup } from '@/components/bot/setup';
 import { requireSurface } from '@/lib/auth/session';
 import { MessagesTabs } from '../messages/tabs';
+import { icons } from '@/components/icons';
 
 /** The bot and WhatsApp in one place: what the bot does now, one switch, whom it answers, the steps to go live. */
 export default async function BotSetupPage() {
@@ -14,7 +15,7 @@ export default async function BotSetupPage() {
       owner={session.role === 'owner'}
       header={
         <>
-          <PageHeader icon="🤖" title={t('title')} subtitle={t('subtitle')} />
+          <PageHeader icon={icons.bot} title={t('title')} subtitle={t('subtitle')} />
           <MessagesTabs active="setup" />
         </>
       }
