@@ -17,6 +17,13 @@ const Icon = ({ children }: { children: ReactNode }) => (
 );
 
 export const icons = {
+  wave: (
+    <Icon>
+      <path d="M2 8c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" />
+      <path d="M2 13c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" />
+      <path d="M2 18c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" />
+    </Icon>
+  ),
   receipt: (
     <Icon>
       <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />

@@ -15,6 +15,7 @@ import {
   deleteMyAvailabilityAction,
   deleteMyExceptionAction,
 } from '../actions';
+import { icons } from '@/components/icons';
 
 /**
  * The instructor's own profile (brief §6.8): their details as the office keeps them, their certifications with
@@ -42,7 +43,7 @@ export default async function InstructorProfile() {
   if (!data) {
     return (
       <>
-        <PageHeader icon="🪪" title={t('title')} />
+        <PageHeader icon={icons.user} title={t('title')} />
         <Card>
           <EmptyState title={t('noStaff')} />
         </Card>
@@ -80,7 +81,7 @@ export default async function InstructorProfile() {
   return (
     <>
       <PageHeader
-        icon="🪪"
+        icon={icons.user}
         title={`${staff.firstName} ${staff.lastName}`}
         subtitle={label('employmentType', staff.employmentType)}
       />

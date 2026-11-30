@@ -6,6 +6,7 @@ import { ActionButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import { answerOfferAction } from '../actions';
+import { icons } from '@/components/icons';
 
 /** Lessons offered to me as a substitute (brief §6.8): the first instructor to take one gets it. */
 export default async function SwapsPage({
@@ -23,7 +24,7 @@ export default async function SwapsPage({
 
   return (
     <>
-      <PageHeader icon="🔁" title={t('title')} subtitle={t('hint')} />
+      <PageHeader icon={icons.repeat} title={t('title')} subtitle={t('hint')} />
       <div className="flex flex-col gap-4" data-testid="instructor-content">
         {answered === 'accepted' || answered === 'declined' ? (
           <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok-ink">
