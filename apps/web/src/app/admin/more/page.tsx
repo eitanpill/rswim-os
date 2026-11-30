@@ -7,6 +7,8 @@ import { withSession } from '@/lib/db';
 import { inNativeApp } from '@/lib/native-app-server';
 
 const LINKS = [
+  'chats',
+  'bot',
   'leads',
   'lodging',
   'connections',
@@ -48,6 +50,8 @@ const LINKS = [
   'ghl',
 ] as const;
 const HREF: Record<(typeof LINKS)[number], string> = {
+  chats: '/admin/messages/chats',
+  bot: '/admin/bot',
   leads: '/admin/leads',
   lodging: '/admin/lodging',
   connections: '/admin/connections',
@@ -99,6 +103,8 @@ const FEATURE: Partial<Record<(typeof LINKS)[number], PlanFeature>> = {
 };
 
 const ICON: Record<(typeof LINKS)[number], string> = {
+  chats: '💬',
+  bot: '🤖',
   leads: '🙋',
   lodging: '🛏️',
   connections: '🔌',
@@ -145,6 +151,8 @@ const SECTIONS: { key: string; links: (typeof LINKS)[number][] }[] = [
   {
     key: 'daily',
     links: [
+      'chats',
+      'bot',
       'leads',
       'lodging',
       'messages',

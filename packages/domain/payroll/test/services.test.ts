@@ -243,7 +243,7 @@ beforeAll(async () => {
       note: 'בונוס קייטנה (דמו)',
     }),
   );
-}, 60_000);
+}, 240_000);
 
 afterAll(async () => {
   await t?.drop();

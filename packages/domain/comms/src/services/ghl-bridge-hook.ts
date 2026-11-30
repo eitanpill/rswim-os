@@ -5,15 +5,17 @@
  */
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { eq, schema, sql, type Db } from '@rswim/db';
+import { eq, schema, type Db } from '@rswim/db';
 import { asPlatform, withOrg } from '@rswim/db/service';
 import { emit } from '@rswim/domain-core';
 import { GHL_BRIDGE_PULL_REQUESTED } from './ghl-bridge';
 
 const { ghlConnections } = schema;
 
-/** Where GHL's workflow puts the contact: its standard webhook (contact_id) or a custom body (contactId). */
+/** Where GHL's workflow puts the contact: its standard webhook (contact_id) or a custom body (contactId, or id). */
 const HookBody = z.looseObject({
+  /** A "Custom webhook" body written by hand: `{"id": "{{contact.id}}"}`. */
+  id: z.string().optional(),
   contact_id: z.string().optional(),
   contactId: z.string().optional(),
   contact: z.looseObject({ id: z.string().optional() }).optional(),
@@ -32,7 +34,8 @@ export function hookContactId(body: unknown): string | null {
     d.contactId ??
     d.contact?.id ??
     d.customData?.contact_id ??
-    d.customData?.contactId;
+    d.customData?.contactId ??
+    d.id;
   return id && /^[A-Za-z0-9_-]{6,64}$/.test(id) ? id : null;
 }
 
@@ -62,14 +65,14 @@ export async function ingestGhlBridgeHook(
         orgId: ghlConnections.organizationId,
         hookToken: ghlConnections.hookToken,
         status: ghlConnections.status,
-        allowed: sql<boolean>`app.has_extra(${ghlConnections.organizationId}, 'ghl_bridge')`,
+        whatsapp: ghlConnections.whatsapp,
       })
       .from(ghlConnections)
       .where(eq(ghlConnections.id, connectionId)),
   );
   if (!conn) return 'unknown_connection';
   if (!sameToken(conn.hookToken, token)) return 'forbidden';
-  if (conn.status !== 'connected' || !conn.allowed) return 'not_connected';
+  if (conn.status !== 'connected' || !conn.whatsapp) return 'not_connected';
   let body: unknown;
   try {
     body = JSON.parse(rawBody);

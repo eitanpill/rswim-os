@@ -18,6 +18,7 @@ import {
   BLOCK_REASONS,
   BOT_HANDOFF_REASONS,
   BOT_KNOWLEDGE_SOURCES,
+  BOT_MODES,
   BOT_KNOWLEDGE_STATUSES,
   BOT_REPLY_OUTCOMES,
   BOT_REVIEWS,
@@ -420,6 +421,11 @@ export const whatsappConnections = pgTable(
  * sub-account's Private Integration token, sealed with the org's data key. `mode` shadow keeps every bot answer as a
  * suggestion for a person; live lets them answer. `foreign_replies` counts answers in GHL that we did not send (a
  * person in GHL, or the old GHL bot still on): each one gives that conversation to a person.
+ *
+ * Since 2026-11-28 any business connects its sub-account itself (the GHL connection): `summary` keeps what the check
+ * found there (contacts, pipelines, tags, WhatsApp conversations, missing permissions), and `whatsapp` says whether the
+ * business also chose to run its WhatsApp through it. Without that, nothing is read from or sent through GHL's
+ * conversations, and the connection serves only contacts and pipelines.
  */
 export const ghlConnections = pgTable(
   'ghl_connections',
@@ -438,6 +444,13 @@ export const ghlConnections = pgTable(
     lastError: text('last_error'),
     foreignReplies: integer('foreign_replies').notNull().default(0),
     lastForeignAt: timestamp('last_foreign_at', { withTimezone: true }),
+    whatsapp: boolean('whatsapp').notNull().default(false),
+    summary: jsonb('summary'),
+    /**
+     * Whether changes made here (a family's name, phone, email) are written back to the business's GHL contacts. Off
+     * until the owner turns it on, so connecting and importing never touch the sub-account (feature A2).
+     */
+    writeBack: boolean('write_back').notNull().default(false),
     connectedBy: uuid('connected_by'),
     connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
@@ -475,4 +488,26 @@ export const pushDevices = pgTable(
     index('push_devices_user').on(t.organizationId, t.userId),
     check('push_devices_platform_check', sql.raw(`platform in (${inList(PUSH_PLATFORMS)})`)),
   ],
+);
+
+/**
+ * The bot in one place (bot settings screen), one row per business: its mode (off, suggest, live) and whom it answers.
+ * Without a row the policy's `comms.bot_enabled` / `comms.lead_bot_enabled` decide, as before. New customers are
+ * answered only after the owner went over her personal contacts (`personal_reviewed_at`).
+ */
+export const botSettings = pgTable(
+  'bot_settings',
+  {
+    organizationId: uuid('organization_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    mode: text('mode').notNull().default('suggest'),
+    families: boolean('families').notNull().default(true),
+    leads: boolean('leads').notNull().default(false),
+    personalReviewedAt: timestamp('personal_reviewed_at', { withTimezone: true }),
+    updatedBy: uuid('updated_by'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  () => [check('bot_settings_mode_check', sql.raw(`mode in (${inList(BOT_MODES)})`))],
 );

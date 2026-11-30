@@ -3,22 +3,42 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { displayPhoneIL } from '@rswim/contracts';
 import { isDomainError } from '@rswim/domain-core';
+import { listPersonalContacts } from '@rswim/domain-crm';
 import {
   botPerformance,
   CHAT_FILTERS,
+  commsRules,
   getChat,
   listChats,
   type ChatFilter,
   type ChatRow,
 } from '@rswim/domain-comms';
 import { Badge, buttonVariants, Card, cn, EmptyState, StatTile } from '@rswim/ui';
-import { ActionButton, ActionForm, SubmitButton, TextareaField } from '@/components/form';
+import { ActionButton, ActionForm, Field, SubmitButton, TextareaField } from '@/components/form';
 import { withSession } from '@/lib/db';
-import { releaseChatAction, replyToChatAction, takeOverChatAction } from './actions';
+import {
+  addPersonalContactAction,
+  releaseChatAction,
+  removePersonalContactAction,
+  replyToChatAction,
+  takeOverChatAction,
+} from './actions';
 import { dismissSuggestionAction, sendSuggestionAction } from '@/components/whatsapp/ghl-actions';
 
 /** Where the conversations live: a swim school's messages, or a freediving club. */
 export type ChatsBase = '/admin/messages/chats' | '/dive/chats';
+/** Each surface's bot settings screen. */
+const SETUP: Record<ChatsBase, string> = {
+  '/admin/messages/chats': '/admin/bot',
+  '/dive/chats': '/dive/bot',
+};
+const STATE_TONE = {
+  mine: 'neutral',
+  suggested: 'warn',
+  waiting: 'warn',
+  bot: 'ok',
+  done: 'neutral',
+} as const;
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
 const TIME = new Intl.DateTimeFormat('he-IL', {
@@ -41,15 +61,83 @@ function who(t: T, c: Pick<ChatRow, 'name' | 'kind' | 'phone'>): string {
   return c.name ?? (c.kind === 'staff' ? t('staff') : displayPhoneIL(c.phone));
 }
 
-/** The bot's month in four numbers, then every conversation with who holds it. */
+/** What the bot does now, every conversation with where it stands, then the bot's month in four numbers. */
 export async function ChatsList({ base, filter }: { base: ChatsBase; filter: ChatFilter }) {
   const t = await getTranslations('chats');
-  const { perf, chats } = await withSession(async (tx) => ({
+  const { perf, chats, mode } = await withSession(async (tx) => ({
     perf: await botPerformance(tx),
     chats: await listChats(tx, { filter }),
+    mode: (await commsRules(tx)).botMode,
   }));
   return (
     <div className="flex flex-col gap-4">
+      <Card
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 !py-3',
+          mode === 'suggest' && 'border-warn',
+        )}
+        data-testid="chats-bot-line"
+        data-mode={mode}
+      >
+        <p className="text-sm font-medium">{t(`botLine.${mode}`)}</p>
+        <Link href={SETUP[base]} className="min-h-tap py-2 text-sm text-brand-ink underline">
+          {t('botSettings')}
+        </Link>
+      </Card>
+      <nav aria-label={t('filters')} className="flex flex-wrap gap-2 text-sm">
+        {CHAT_FILTERS.map((f) => (
+          <Link
+            key={f}
+            href={f === 'all' ? base : `${base}?show=${f}`}
+            aria-current={f === filter ? 'page' : undefined}
+            className={cn(
+              'min-h-tap rounded-xl px-3 py-2',
+              f === filter && 'bg-brand-50 font-semibold',
+            )}
+          >
+            {t(`filter.${f}`)}
+          </Link>
+        ))}
+        <Link
+          href={`${base}/personal`}
+          className="ms-auto min-h-tap rounded-xl px-3 py-2 text-ink-muted"
+          data-testid="chats-personal-link"
+        >
+          {t('personal.link')}
+        </Link>
+      </nav>
+
+      {chats.length === 0 ? (
+        <Card>
+          <EmptyState title={t(filter === 'all' ? 'empty' : 'emptyFilter')} />
+        </Card>
+      ) : (
+        <ul className="flex flex-col gap-2" data-testid="chats">
+          {chats.map((c) => (
+            <li key={c.phone}>
+              <Link
+                href={`${base}/${slug(c.phone)}`}
+                data-testid="chat"
+                className="block rounded-2xl border border-line bg-surface-raised p-3 hover:border-brand-500"
+              >
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{who(t, c)}</span>
+                  <Badge>{t(`kind.${c.kind}`)}</Badge>
+                  <Badge tone={STATE_TONE[c.state]} data-testid="chat-state" data-state={c.state}>
+                    {t(`state.${c.state}`)}
+                  </Badge>
+                  <span className="ms-auto text-xs text-ink-muted">{TIME.format(c.lastAt)}</span>
+                </span>
+                <span className="mt-1 line-clamp-2 block text-sm text-ink-muted" dir="auto">
+                  {c.lastDirection === 'out' ? `${t('us')}: ` : ''}
+                  {c.lastBody}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <section aria-label={t('perf.title')} data-testid="bot-performance">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           <StatTile
@@ -80,57 +168,6 @@ export async function ChatsList({ base, filter }: { base: ChatsBase; filter: Cha
           {perf.bad > 0 ? ` · ${t('perf.bad', { n: perf.bad })}` : ''}
         </p>
       </section>
-
-      <nav aria-label={t('filters')} className="flex flex-wrap gap-2 text-sm">
-        {CHAT_FILTERS.map((f) => (
-          <Link
-            key={f}
-            href={f === 'all' ? base : `${base}?show=${f}`}
-            aria-current={f === filter ? 'page' : undefined}
-            className={cn(
-              'min-h-tap rounded-xl px-3 py-2',
-              f === filter && 'bg-brand-50 font-semibold',
-            )}
-          >
-            {t(`filter.${f}`)}
-          </Link>
-        ))}
-      </nav>
-
-      {chats.length === 0 ? (
-        <Card>
-          <EmptyState title={t(filter === 'all' ? 'empty' : 'emptyFilter')} />
-        </Card>
-      ) : (
-        <ul className="flex flex-col gap-2" data-testid="chats">
-          {chats.map((c) => (
-            <li key={c.phone}>
-              <Link
-                href={`${base}/${slug(c.phone)}`}
-                data-testid="chat"
-                className="block rounded-2xl border border-line bg-surface-raised p-3 hover:border-brand-500"
-              >
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{who(t, c)}</span>
-                  <Badge>{t(`kind.${c.kind}`)}</Badge>
-                  {c.held ? <Badge tone="warn">{t('heldBadge')}</Badge> : null}
-                  {c.open > 0 ? (
-                    <Badge tone="warn">{t('waitingBadge', { n: c.open })}</Badge>
-                  ) : null}
-                  {!c.held && c.bot === 'answered' ? (
-                    <Badge tone="ok">{t('botAnswered')}</Badge>
-                  ) : null}
-                  <span className="ms-auto text-xs text-ink-muted">{TIME.format(c.lastAt)}</span>
-                </span>
-                <span className="mt-1 line-clamp-2 block text-sm text-ink-muted" dir="auto">
-                  {c.lastDirection === 'out' ? `${t('us')}: ` : ''}
-                  {c.lastBody}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -140,7 +177,10 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
   if (!/^\d{8,15}$/.test(digits)) notFound();
   const phone = `+${digits}`;
   const t = await getTranslations('chats');
-  const chat = await withSession((tx) => getChat(tx, phone)).catch((e: unknown) => {
+  const { chat, mode } = await withSession(async (tx) => ({
+    chat: await getChat(tx, phone),
+    mode: (await commsRules(tx)).botMode,
+  })).catch((e: unknown) => {
     if (isDomainError(e)) notFound();
     throw e;
   });
@@ -168,24 +208,47 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
         ) : null}
       </div>
 
-      <Card className={cn(held && 'border-warn')} data-testid="chat-hold">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold">{held ? t('hold.on') : t('hold.off')}</p>
-            <p className="text-sm text-ink-muted">
-              {held
-                ? t('hold.onHint', { when: TIME.format(chat.heldSince as Date) })
-                : t('hold.offHint')}
-            </p>
-          </div>
-          {held ? (
+      <Card
+        className={cn('border-2', held ? 'border-brand-500' : 'border-line')}
+        data-testid="chat-who"
+      >
+        <p className="text-sm font-semibold text-ink-muted">{t('who.title')}</p>
+        <p className="mt-1 font-semibold" data-testid="chat-who-line">
+          {chat.personal
+            ? t('who.personal')
+            : held
+              ? t('who.mine')
+              : mode === 'off'
+                ? t('who.off')
+                : mode === 'suggest'
+                  ? t('who.botSuggest')
+                  : t('who.bot')}
+        </p>
+        {!chat.personal && mode !== 'off' ? (
+          <p className="text-sm text-ink-muted">
+            {held
+              ? t('who.mineHint', { when: TIME.format(chat.heldSince as Date) })
+              : t('who.botHint')}
+          </p>
+        ) : null}
+        {mode === 'off' ? (
+          <Link href={SETUP[base]} className="text-sm text-brand-ink underline">
+            {t('botSettings')}
+          </Link>
+        ) : null}
+        <div
+          className="mt-3 flex flex-wrap gap-2"
+          data-testid="chat-hold"
+          data-held={held ? 'yes' : 'no'}
+        >
+          {chat.personal || mode === 'off' ? null : held ? (
             <ActionButton
               action={releaseChatAction}
               fields={{ phone: chat.phone }}
               variant="secondary"
               data-testid="chat-release"
             >
-              {t('hold.release')}
+              🤖 {t('who.release')}
             </ActionButton>
           ) : (
             <ActionButton
@@ -193,9 +256,31 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
               fields={{ phone: chat.phone }}
               data-testid="chat-take"
             >
-              {t('hold.take')}
+              🙋 {t('who.take')}
             </ActionButton>
           )}
+          {chat.kind === 'lead' || chat.kind === 'unknown' ? (
+            chat.personal ? (
+              <ActionButton
+                action={removePersonalContactAction}
+                fields={{ phone: chat.phone }}
+                variant="secondary"
+                data-testid="chat-personal-remove"
+              >
+                {t('who.personalRemove')}
+              </ActionButton>
+            ) : (
+              <ActionButton
+                action={addPersonalContactAction}
+                fields={{ phone: chat.phone, name: chat.name ?? '' }}
+                variant="ghost"
+                confirm={t('personal.confirm')}
+                data-testid="chat-personal-add"
+              >
+                🚫 {t('who.personalAdd')}
+              </ActionButton>
+            )
+          ) : null}
         </div>
       </Card>
 
@@ -255,6 +340,68 @@ export async function ChatView({ base, digits }: { base: ChatsBase; digits: stri
           />
           <SubmitButton>{t('send')}</SubmitButton>
         </ActionForm>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * The owner's personal contacts: numbers that are not the business's (friends, family). Their messages are not kept,
+ * open no lead and get no bot answer. Added here, from a conversation, or by the smart import from GHL.
+ */
+export async function PersonalContacts({ base }: { base: ChatsBase }) {
+  const t = await getTranslations('chats');
+  const list = await withSession((tx) => listPersonalContacts(tx));
+  return (
+    <div className="flex flex-col gap-4" data-testid="personal-contacts">
+      <div>
+        <Link href={base} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+          {t('back')}
+        </Link>
+      </div>
+      <Card>
+        <h2 className="mb-1 text-lg font-bold">{t('personal.title')}</h2>
+        <p className="mb-3 text-sm text-ink-muted">{t('personal.intro')}</p>
+        <ActionForm action={addPersonalContactAction} testId="personal-add-form">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Field name="phone" label={t('personal.phone')} inputMode="tel" dir="ltr" required />
+            <Field name="name" label={t('personal.name')} />
+          </div>
+          <div>
+            <SubmitButton data-testid="personal-add">{t('personal.addTyped')}</SubmitButton>
+          </div>
+        </ActionForm>
+      </Card>
+      <Card>
+        {list.length === 0 ? (
+          <EmptyState title={t('personal.none')} />
+        ) : (
+          <ul className="flex flex-col divide-y divide-line/60" data-testid="personal-list">
+            {list.map((p) => (
+              <li key={p.phone} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div>
+                  <p className="font-medium" dir="auto">
+                    {p.name ?? displayPhoneIL(p.phone)}
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    <span dir="ltr" className="tabular-nums">
+                      {displayPhoneIL(p.phone)}
+                    </span>
+                    {p.fromImport ? ` · ${t('personal.fromImport')}` : null}
+                  </p>
+                </div>
+                <ActionButton
+                  action={removePersonalContactAction}
+                  fields={{ phone: p.phone }}
+                  variant="ghost"
+                  data-testid="personal-remove"
+                >
+                  {t('personal.remove')}
+                </ActionButton>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </div>
   );

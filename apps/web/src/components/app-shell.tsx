@@ -13,6 +13,7 @@ import { withSession } from '@/lib/db';
 import { icons } from './icons';
 import { DesktopNav, MobileNav, type NavSpec } from './nav-bar';
 import { OfflineBanner } from './offline-banner';
+import { SupportBanner } from './support-banner';
 
 /**
  * Shared frame for every signed-in surface: top bar, side nav (desktop), bottom nav (mobile). Inside a school it
@@ -55,6 +56,7 @@ export async function AppShell({
           {t('demoBanner')}
         </p>
       ) : null}
+      {surface === 'platform' ? null : <SupportBanner session={session} name={name} />}
       <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line/70 bg-surface-raised/85 px-4 py-2 backdrop-blur-md print:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link

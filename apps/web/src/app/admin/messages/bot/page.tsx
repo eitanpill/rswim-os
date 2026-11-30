@@ -77,10 +77,7 @@ export default async function BotPage() {
             <Badge tone={leadsOn ? 'ok' : 'neutral'} data-testid="bot-leads">
               {leadsOn ? t('leadsOn') : t('leadsOff')}
             </Badge>
-            <Link
-              href="/admin/policies"
-              className="min-h-tap py-2 text-sm text-brand-ink underline"
-            >
+            <Link href="/admin/bot" className="min-h-tap py-2 text-sm text-brand-ink underline">
               {t('turnOn')}
             </Link>
           </div>

@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { GhlBridgeConnectInput, GhlBridgeModeInput } from '@rswim/contracts';
+import { GhlBridgeConnectInput, GhlBridgeModeInput, GhlWhatsAppInput } from '@rswim/contracts';
 import {
   connectGhlBridge,
   disconnectGhlBridge,
@@ -9,15 +9,21 @@ import {
   requestGhlBridgeCheck,
   sendSuggestion,
   setGhlBridgeMode,
+  setGhlWhatsApp,
+  setGhlWriteBack,
 } from '@rswim/domain-comms';
 import type { FormState } from '@/lib/form-state';
 import { runForm } from '@/lib/forms';
 
-/** The WhatsApp page of a swim school and of a freediving club, and the screens that show what is connected. */
+/**
+ * The GHL connection page and the WhatsApp page of a swim school and of a freediving club, and the screens that show
+ * what is connected.
+ */
 const ALL = [
   '/admin/integrations/whatsapp',
   '/dive/whatsapp',
   '/admin/integrations/ghl',
+  '/dive/ghl',
   '/admin/connections',
   '/dive/connections',
 ];
@@ -46,6 +52,14 @@ export async function ghlBridgeModeAction(_: FormState, fd: FormData) {
   });
 }
 
+/** The owner runs WhatsApp through the GHL connection (always starting in shadow mode), or stops. */
+export async function ghlWhatsAppAction(_: FormState, fd: FormData) {
+  return runForm(fd, GhlWhatsAppInput, (tx, _ctx, input) => setGhlWhatsApp(tx, input), {
+    revalidate: ALL,
+    success: 'ghlBridge.modeSaved',
+  });
+}
+
 export async function disconnectGhlBridgeAction(_: FormState, fd: FormData) {
   return runForm(fd, z.object({}), (tx) => disconnectGhlBridge(tx), {
     revalidate: ALL,
@@ -68,5 +82,12 @@ export async function dismissSuggestionAction(_: FormState, fd: FormData) {
   return runForm(fd, Suggestion, (tx, _ctx, { messageId }) => dismissSuggestion(tx, messageId), {
     revalidate: CHATS,
     success: 'ghlBridge.suggestionDismissed',
+  });
+}
+
+/** Whether changes made here go back to the business's GHL contacts (off by default). */
+export async function ghlWriteBackAction(_: FormState, fd: FormData) {
+  return runForm(fd, GhlWhatsAppInput, (tx, _ctx, input) => setGhlWriteBack(tx, input), {
+    revalidate: ALL,
   });
 }

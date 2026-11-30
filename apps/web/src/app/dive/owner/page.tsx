@@ -268,6 +268,13 @@ export default async function OwnerBridge() {
               >
                 {t('owner.toConnections')}
               </a>
+              <a
+                href="/dive/bot"
+                className="text-sm text-[var(--dive-sea-ink)] hover:underline"
+                data-testid="to-bot"
+              >
+                {t('owner.toBot')}
+              </a>
             </span>
           }
         >

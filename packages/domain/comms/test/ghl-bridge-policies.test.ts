@@ -1,6 +1,7 @@
 /** The GHL bridge's pure rules: what one read of a GHL conversation brings in, and what shadow mode holds back. */
 import { describe, expect, it } from 'vitest';
 import { GHL_SETTLE_MS, ghlPullPlan, shadowHolds, type GhlPullMessage } from '../src/policies';
+import { hookContactId } from '../src/services/ghl-bridge-hook';
 
 const connectedAt = new Date('2026-11-27T08:00:00Z');
 const now = new Date('2026-11-27T10:00:00Z');
@@ -87,5 +88,23 @@ describe('shadowHolds', () => {
     expect(shadowHolds('shadow', 'agent.reply:1')).toBe(false);
     expect(shadowHolds('live', 'bot:123')).toBe(false);
     expect(shadowHolds(null, 'bot:123')).toBe(false);
+  });
+});
+
+describe('hookContactId', () => {
+  it('finds the contact wherever a GHL workflow puts it', () => {
+    expect(hookContactId({ contact_id: 'abcdef123' })).toBe('abcdef123');
+    expect(hookContactId({ contactId: 'abcdef123' })).toBe('abcdef123');
+    expect(hookContactId({ contact: { id: 'abcdef123' } })).toBe('abcdef123');
+    expect(hookContactId({ customData: { contact_id: 'abcdef123' } })).toBe('abcdef123');
+    // A hand-written "Custom webhook" body: {"id": "{{contact.id}}", "name": ...}.
+    expect(hookContactId({ id: 'eswbejEYUM2P', name: 'x' })).toBe('eswbejEYUM2P');
+    expect(hookContactId({ contact_id: 'abcdef123', id: 'zzzzzz999' })).toBe('abcdef123');
+  });
+
+  it('refuses what is not a contact id', () => {
+    expect(hookContactId({ id: '{{contact.id}}' })).toBeNull();
+    expect(hookContactId({})).toBeNull();
+    expect(hookContactId('text')).toBeNull();
   });
 });

@@ -14,6 +14,25 @@
 | 9 Reports, venue migration, copilot | **Done**, merged (PR #10) | The acceptance criterion passes (see below) |
 | 10 SaaS hardening | **Done** (PR #11) | The acceptance criterion passes (see below) |
 
+## Connecting GHL and other systems (feature A1, 2026-11-28)
+
+A1 any business connects its own GHL sub-account by itself (`/admin/integrations/ghl`, `/dive/ghl`, owner only): a
+location id and a Private Integration token, sealed with the org's data key. The check also surveys the sub-account
+(contacts, pipelines, tags, WhatsApp conversations, and any permission the token lacks) into `ghl_connections.summary`.
+WhatsApp through GHL is a separate switch on the WhatsApp page (`ghl_connections.whatsapp`, mig 0090), open only after
+a passed check, for a number already connected to WhatsApp inside GHL; until then the connection never sends or pulls.
+The platform's per-school extra is retired. Proof: `packages/integrations/test/ghl-bridge.test.ts` (ghl.ts 100%),
+`packages/seed/test/ghl-bridge.test.ts`, `packages/db/test/rls/isolation.test.ts`, `apps/web/e2e/ghl-connection.spec.ts`.
+Not verified against a real GHL sub-account yet.
+
+A2 the smart import (2026-11-29): the owner asks for a reading of the sub-account; the worker reads contacts,
+opportunities and the newest WhatsApp conversations and sorts every contact (customer, lead, past customer, not relevant)
+by rules and, if she allows, Claude; she corrects the draft and brings it in (families or divers, leads with their stage,
+links for families on file), undoable for 24 hours, and nothing is written to GHL (`ghl_connections.write_back` is off by
+default, mig 0091). Proof: `packages/domain/crm/test/smart-policies.test.ts` (100%),
+`packages/integrations/test/contacts-ai.test.ts`, `packages/seed/test/ghl-smart-import.test.ts`,
+`apps/web/e2e/ghl-connection.spec.ts`. Not verified against a real GHL sub-account yet.
+
 ## WhatsApp track (docs/whatsapp/PLAN.md)
 
 W1 leads in one place: a new number on WhatsApp opens a lead by itself, one lead list for swim schools and
@@ -603,3 +622,12 @@ verified yet: any real processor; every processor runs as the sandboxed demo pro
 - Verified: pure rules at 100% branch coverage, the demo tenant in `packages/seed/test/brain-monthly.test.ts` (sent
   once, off, no number), the coach screen in `apps/web/e2e/brain.spec.ts`.
 - Not built: a coach for freediving clubs. Not verified: real WhatsApp delivery (messaging runs on the fake).
+
+## Personal contacts the bot never answers (2026-11-29)
+
+- "Personal, don't answer" on a lead's or unknown number's conversation, and a list on
+  `/admin/messages/chats/personal` (`/dive/chats/personal`) to add by phone or give a number back to the business.
+- A personal number's messages are not stored, open no lead and wake no bot; marking it removes its open lead (not one
+  that booked a trial or joined) and dismisses its waiting messages. A family, staff member or diver is never hidden.
+- The GHL smart import adds its "not relevant" contacts (undo removes them); an earlier import adds them with one button.
+- Verified: `packages/seed/test/personal-contacts.test.ts`, `ghl-smart-import.test.ts`, RLS sweep.

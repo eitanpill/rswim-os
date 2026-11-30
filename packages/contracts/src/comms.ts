@@ -218,3 +218,21 @@ export type GhlBridgeConnectInput = z.input<typeof GhlBridgeConnectInput>;
 
 export const GhlBridgeModeInput = z.object({ mode: z.enum(GHL_BRIDGE_MODES) });
 export type GhlBridgeModeInput = z.input<typeof GhlBridgeModeInput>;
+/** WhatsApp through the GHL connection on ('1') or off ('0'). */
+export const GhlWhatsAppInput = z.object({ on: z.enum(['0', '1']) });
+export type GhlWhatsAppInput = z.input<typeof GhlWhatsAppInput>;
+
+/**
+ * The bot in one switch (bot settings screen): off (every message reaches a person), suggest (the bot writes each answer
+ * as a suggestion a person sends or drops, on every WhatsApp route) or live (it answers alone).
+ */
+export const BOT_MODES = ['off', 'suggest', 'live'] as const;
+export type BotMode = (typeof BOT_MODES)[number];
+export const BotModeInput = z.object({ mode: z.enum(BOT_MODES) });
+export type BotModeInput = z.input<typeof BotModeInput>;
+/** Whom the bot answers: registered families (and divers), new customers (leads). Checkbox values. */
+export const BotAudienceInput = z.object({
+  families: z.preprocess((v) => v === 'on' || v === true, z.boolean()),
+  leads: z.preprocess((v) => v === 'on' || v === true, z.boolean()),
+});
+export type BotAudienceInput = z.input<typeof BotAudienceInput>;

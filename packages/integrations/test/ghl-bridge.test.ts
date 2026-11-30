@@ -216,3 +216,265 @@ describe('reading a GHL conversation', () => {
     expect(await fake.recentMessages('c2')).toEqual([]);
   });
 });
+
+describe('surveying a sub-account (the GHL connection, A1)', () => {
+  const reply = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+  it('reads counts, pipelines and WhatsApp conversations with the token', async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      seen.push(`${url} ${(init.headers as Record<string, string>).Version}`);
+      if (url.includes('/contacts/?')) return reply({ contacts: [{}], meta: { total: 240 } });
+      if (url.includes('/opportunities/pipelines'))
+        return reply({
+          pipelines: [
+            { id: 'p1', name: 'לידים', stages: [{ name: 'חדש' }, {}, { name: 'נרשם' }] },
+            { name: 'no id' },
+            { id: 'p2' },
+          ],
+        });
+      if (url.includes('/tags')) return reply({ tags: [{}, {}, {}] });
+      return reply({ total: 17, conversations: [{}] });
+    }) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'tok', locationId: 'loc 1', fetch: fetchImpl });
+    expect(await client.survey()).toEqual({
+      contacts: 240,
+      pipelines: [
+        { id: 'p1', name: 'לידים', stages: ['חדש', 'נרשם'] },
+        { id: 'p2', name: '', stages: [] },
+      ],
+      tags: 3,
+      whatsappConversations: 17,
+      missing: [],
+    });
+    expect(seen.sort()).toEqual([
+      'https://services.leadconnectorhq.com/contacts/?locationId=loc%201&limit=1 2021-07-28',
+      'https://services.leadconnectorhq.com/conversations/search?locationId=loc%201&lastMessageType=TYPE_WHATSAPP&limit=1 2021-04-15',
+      'https://services.leadconnectorhq.com/locations/loc%201/tags 2021-07-28',
+      'https://services.leadconnectorhq.com/opportunities/pipelines?locationId=loc%201 2021-07-28',
+    ]);
+  });
+
+  it('copes with answers that leave out totals', async () => {
+    let contacts = 0;
+    const fetchImpl = (async (url: string) => {
+      if (url.includes('/contacts/?'))
+        return reply(contacts++ === 0 ? { total: 5 } : { contacts: [{}, {}] });
+      if (url.includes('/opportunities/pipelines')) return reply({});
+      if (url.includes('/tags')) return reply({});
+      return reply({ conversations: [{}, {}] });
+    }) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    expect(await client.survey()).toEqual({
+      contacts: 5,
+      pipelines: [],
+      tags: 0,
+      whatsappConversations: 2,
+      missing: [],
+    });
+    const second = await client.survey();
+    expect(second.contacts).toBe(2);
+    const empty = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async (url: string) =>
+        reply(url.includes('/contacts/?') ? {} : {})) as unknown as typeof fetch,
+    });
+    expect(await empty.survey()).toMatchObject({ contacts: null, whatsappConversations: 0 });
+  });
+
+  it('marks refused parts missing, and leaves other failures unknown', async () => {
+    const fetchImpl = (async (url: string) => {
+      if (url.includes('/contacts/?')) return reply({ message: 'no' }, 403);
+      if (url.includes('/opportunities/pipelines')) return reply({ message: 'no' }, 401);
+      if (url.includes('/tags')) return reply({ message: 'down' }, 500);
+      throw new Error('network');
+    }) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    expect(await client.survey()).toEqual({
+      contacts: null,
+      pipelines: null,
+      tags: null,
+      whatsappConversations: null,
+      missing: ['contacts', 'pipelines'],
+    });
+  });
+
+  it('surveys the in-memory sub-account too', async () => {
+    const fake = new FakeGhlBridgeClient('loc-fake');
+    fake.add('c1', '+972500000002', {
+      id: 'x1',
+      direction: 'inbound',
+      body: 'hi',
+      at: new Date(1000),
+      userId: null,
+    });
+    fake.add('c2', '+972500000003', {
+      id: 'x2',
+      direction: 'inbound',
+      body: 'sms',
+      at: new Date(1000),
+      userId: null,
+      whatsapp: false,
+    });
+    expect(await fake.survey()).toMatchObject({
+      contacts: 2,
+      tags: 1,
+      whatsappConversations: 1,
+      missing: [],
+    });
+    expect(await new FakeGhlBridgeClient('loc-nopipes').survey()).toMatchObject({
+      pipelines: null,
+      missing: ['pipelines'],
+    });
+  });
+});
+
+describe('reading a sub-account for the smart import (A2)', () => {
+  const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
+
+  it('reads every opportunity with its pipeline and stage by name, page by page', async () => {
+    const urls: string[] = [];
+    const full = Array.from({ length: 100 }, (_, i) => ({
+      contactId: `c${i}`,
+      pipelineStageId: 's1',
+      status: 'won',
+    }));
+    const fetchImpl = (async (url: string) => {
+      urls.push(url);
+      if (url.includes('/opportunities/pipelines'))
+        return json({
+          pipelines: [
+            { id: 'p1', name: 'הרשמה', stages: [{ id: 's1', name: 'נרשם' }, { name: 'x' }] },
+            { id: 'p2', stages: [{ id: 's2' }] },
+            {},
+          ],
+        });
+      if (url.includes('page=1')) return json({ opportunities: full });
+      return json({
+        opportunities: [
+          { contact: { id: 'z' }, pipelineStageId: 's2' },
+          { pipelineStageId: 'nope' },
+          { contactId: 'y' },
+        ],
+      });
+    }) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    const all = await client.opportunities();
+    expect(all).toHaveLength(102);
+    expect(all[0]).toEqual({ contactId: 'c0', pipeline: 'הרשמה', stage: 'נרשם', status: 'won' });
+    expect(all.slice(-2)).toEqual([
+      { contactId: 'z', pipeline: '', stage: '', status: 'open' },
+      { contactId: 'y', pipeline: '', stage: '', status: 'open' },
+    ]);
+    expect(urls.some((u) => u.includes('location_id=loc&limit=100&page=2'))).toBe(true);
+    expect(await client.opportunities(3)).toHaveLength(3);
+    const bare = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async () => json({})) as unknown as typeof fetch,
+    });
+    expect(await bare.opportunities()).toEqual([]);
+  });
+
+  it('lists WhatsApp conversations newest first, following the cursor', async () => {
+    const urls: string[] = [];
+    const page = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `v${from + i}`,
+        contactId: `c${from + i}`,
+        sort: [9000 - from - i],
+      }));
+    const fetchImpl = (async (url: string) => {
+      urls.push(url);
+      return json({
+        conversations: url.includes('startAfterDate')
+          ? [...page(1, 100), { id: 'no-contact' }]
+          : page(100, 0),
+      });
+    }) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    const all = await client.whatsappConversations();
+    expect(all).toHaveLength(101);
+    expect(all[0]).toEqual({ id: 'v0', contactId: 'c0' });
+    expect(urls[0]).toContain('lastMessageType=TYPE_WHATSAPP');
+    expect(urls[1]).toContain('startAfterDate=8901');
+    expect(await client.whatsappConversations(50)).toHaveLength(50);
+    // A full page without a sort value or a date is the last one we can follow.
+    const stuck = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async () =>
+        json({
+          conversations: Array.from({ length: 100 }, (_, i) => ({
+            id: `v${i}`,
+            contactId: `c${i}`,
+          })),
+        })) as unknown as typeof fetch,
+    });
+    expect(await stuck.whatsappConversations()).toHaveLength(100);
+    const dated = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async (url: string) =>
+        json({
+          conversations: url.includes('startAfterDate=77')
+            ? []
+            : Array.from({ length: 100 }, (_, i) => ({
+                id: `v${i}`,
+                contactId: `c${i}`,
+                lastMessageDate: 77,
+              })),
+        })) as unknown as typeof fetch,
+    });
+    expect(await dated.whatsappConversations()).toHaveLength(100);
+    const bare = new HttpGhlBridgeClient({
+      token: 'x',
+      locationId: 'loc',
+      fetch: (async () => json({})) as unknown as typeof fetch,
+    });
+    expect(await bare.whatsappConversations()).toEqual([]);
+  });
+
+  it('reads one conversation, newest first', async () => {
+    const fetchImpl = (async () =>
+      json({
+        messages: {
+          messages: [
+            { id: 'a', direction: 'inbound', type: 'WhatsApp', dateAdded: '2026-11-27T08:00:00Z' },
+            { id: 'b', direction: 'outbound', type: 'WhatsApp', dateAdded: '2026-11-27T09:00:00Z' },
+            { id: 'bad' },
+          ],
+        },
+      })) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    expect((await client.conversationMessages('v1')).map((m) => m.id)).toEqual(['b', 'a']);
+    expect((await client.conversationMessages('v1', 1)).map((m) => m.id)).toEqual(['b']);
+  });
+
+  it('keeps opportunities and conversations in the in-memory sub-account', async () => {
+    const fake = new FakeGhlBridgeClient('loc-fake');
+    fake.opps = [{ contactId: 'c1', pipeline: 'p', stage: 's', status: 'won' }];
+    expect(await fake.opportunities()).toHaveLength(1);
+    expect(await fake.opportunities(0)).toHaveLength(0);
+    const msg = (id: string, at: number, whatsapp = true) => ({
+      id,
+      direction: 'inbound' as const,
+      body: id,
+      at: new Date(at),
+      userId: null,
+      whatsapp,
+    });
+    fake.add('c1', '+972500000002', msg('old', 1000));
+    fake.add('c2', '+972500000003', msg('new', 5000));
+    fake.add('c3', '+972500000004', msg('sms', 9000, false));
+    expect(await fake.whatsappConversations()).toEqual([
+      { id: 'conv-c2', contactId: 'c2' },
+      { id: 'conv-c1', contactId: 'c1' },
+    ]);
+    expect(await fake.whatsappConversations(1)).toHaveLength(1);
+    expect((await fake.conversationMessages('conv-c1')).map((m) => m.id)).toEqual(['old']);
+    expect(fake.crm.contacts.size).toBe(0);
+  });
+});

@@ -158,6 +158,8 @@ const TENANT_TABLES = [
   'dive_conditions',
   'leads',
   'chat_holds',
+  'personal_contacts',
+  'bot_settings',
   'lodging_settings',
   'lodging_rooms',
   'lodging_beds',
@@ -214,6 +216,7 @@ describe('schema guardrails', () => {
       'dead_letters',
       'tenant_databases',
       'directory_memberships',
+      'platform_support_sessions',
     ];
     const missing = rows.filter(
       (r) => !(TENANT_TABLES as readonly string[]).includes(r) && !infrastructure.includes(r),
@@ -671,17 +674,19 @@ describe('the business WhatsApp number (WhatsApp track W5)', () => {
   });
 });
 
-describe('WhatsApp through the business GHL sub-account (the GHL bridge)', () => {
+describe('the business GHL sub-account (the GHL connection and bridge)', () => {
   it('lets only the owner connect it, and nobody signed in read its sealed token', async () => {
     await t.pool.query(
       `insert into ghl_connections (organization_id, location_id, hook_token, enc_token)
        values ($1, 'loc-rls-0001', 'hook', decode('00', 'hex'))`,
       [A.orgId],
     );
-    // Not given to the business by the platform: the connection is invisible and untouchable, even to its owner.
+    // Open to every business since 2026-11-28 (migration 0090): no option from the platform decides it any more.
     await as(A.users.owner, A.orgId, async (run) => {
-      expect(await run(`select id from ghl_connections`)).toEqual([]);
-      expect(await run(`update ghl_connections set mode = 'live' returning id`)).toEqual([]);
+      expect(await run(`select id from ghl_connections`)).toHaveLength(1);
+      expect(await run(`select whatsapp, summary from ghl_connections`)).toEqual([
+        { whatsapp: false, summary: null },
+      ]);
       expect(await run(`select app.has_extra(app.current_org(), 'ghl_bridge') ok`)).toEqual([
         { ok: false },
       ]);

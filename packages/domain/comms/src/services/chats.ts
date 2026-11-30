@@ -8,9 +8,17 @@ import { z } from 'zod';
 import { requiredText } from '@rswim/contracts';
 import { and, eq, inArray, schema, sql, type Tx } from '@rswim/db';
 import { DomainError, type ServiceContext } from '@rswim/domain-core';
-import { leadNames } from '@rswim/domain-crm';
+import { isPersonalContact, leadNames } from '@rswim/domain-crm';
 import { guardiansOfHouseholds } from '@rswim/domain-people';
-import { botScore, chatKind, windowOpen, type BotScore, type ChatKind } from '../policies';
+import {
+  botScore,
+  chatKind,
+  chatState,
+  windowOpen,
+  type BotScore,
+  type ChatKind,
+  type ChatState,
+} from '../policies';
 import { replyToInbound, replyToLead } from './inbox';
 import { enqueueMessage } from './outbound';
 
@@ -41,6 +49,10 @@ export interface ChatRow {
   held: boolean;
   /** What the bot did with the person's last message. */
   bot: 'answered' | 'handed_off' | null;
+  /** Bot answers to this person waiting for a person to send or drop (the bot only suggests). */
+  suggested: number;
+  /** Where the conversation stands, in one word (`chatState`). */
+  state: ChatState;
 }
 
 interface RawChat {
@@ -56,6 +68,7 @@ interface RawChat {
   open: number;
   held: boolean;
   bot: 'answered' | 'handed_off' | null;
+  suggested: number;
 }
 
 async function namesFor(
@@ -82,7 +95,7 @@ export async function listChats(
 ): Promise<ChatRow[]> {
   const filter =
     q.filter === 'waiting'
-      ? sql`where coalesce(o.n, 0) > 0`
+      ? sql`where coalesce(o.n, 0) > 0 or coalesce(s.n, 0) > 0`
       : q.filter === 'held'
         ? sql`where h.id is not null`
         : sql``;
@@ -96,6 +109,9 @@ export async function listChats(
         ), waiting as (
           select from_phone_e164 phone, count(*)::int n from inbound_messages
           where from_phone_e164 is not null and status in ('new', 'needs_human') group by 1
+        ), suggested as (
+          select to_phone_e164 phone, count(*)::int n from messages
+          where to_phone_e164 is not null and status = 'suggested' group by 1
         ), last_out as (
           select distinct on (to_phone_e164) to_phone_e164 phone, body, created_at
           from messages where to_phone_e164 is not null and body is not null
@@ -104,9 +120,11 @@ export async function listChats(
         )
         select i.phone, i.household_id "householdId", i.guardian_id "guardianId", i.lead_id "leadId",
                i.staff_member_id "staffMemberId", i.body "inBody", i.received_at "inAt", m.body "outBody",
-               m.created_at "outAt", coalesce(o.n, 0) open, h.id is not null held, b.outcome bot
+               m.created_at "outAt", coalesce(o.n, 0) open, h.id is not null held, b.outcome bot,
+               coalesce(s.n, 0) suggested
         from last_in i
         left join waiting o on o.phone = i.phone
+        left join suggested s on s.phone = i.phone
         left join last_out m on m.phone = i.phone
         left join chat_holds h on h.phone_e164 = i.phone
         left join bot_replies b on b.inbound_message_id = i.id
@@ -131,6 +149,14 @@ export async function listChats(
       open: r.open,
       held: r.held,
       bot: r.bot,
+      suggested: r.suggested,
+      state: chatState({
+        held: r.held,
+        suggested: r.suggested,
+        open: r.open,
+        bot: r.bot,
+        lastDirection: outLast ? 'out' : 'in',
+      }),
     };
   });
 }
@@ -218,6 +244,8 @@ export async function getChat(tx: Tx, rawPhone: string, now = new Date()) {
     householdId: last.householdId,
     leadId: last.leadId,
     heldSince: hold?.takenAt ?? null,
+    /** One of the owner's personal contacts: nothing new from this number is kept, and no bot answers it. */
+    personal: await isPersonalContact(tx, phone),
     /** Free text may go only while WhatsApp's 24-hour window is open. */
     windowOpen: windowOpen(new Date(last.at), now),
     lines: lines.slice(-150),

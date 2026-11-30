@@ -160,11 +160,27 @@ transport, and a family with a lesson tomorrow who owes forms gets `forms_remind
 registered diver gets the divers' bot (`diver-bot.ts`): coming dives, passes, missing forms, and booking a session
 (a pass covers it, or the place is held with the link `/dive/me/pay/<bookingId>`). Every conversation sits on one screen
 (`/admin/messages/chats`, `/dive/chats`; `chats.ts` in `@rswim/domain-comms`): the thread by phone, a reply, the bot's
-last 30 days, and "I'm taking over" (`chat_holds`), which keeps every bot quiet for that number until it is given back.
+last 30 days, and "I'm taking over" (`chat_holds`), which keeps every bot quiet for that number until it is given back. The bot in one place (`/admin/bot`, `/dive/bot`; `bot-setup.ts` in
+`@rswim/domain-comms`, table `bot_settings`): one switch, off / suggests only / answers alone, and whom it answers
+(families or divers, new customers). Once the owner saves there it wins over the policy's `comms.bot_enabled` /
+`comms.lead_bot_enabled` (hidden on `/admin/policies`); "suggests only" holds every bot's words as `suggested` messages on
+any route (Meta or GHL) and its WhatsApp actions wait (`commsRules().suggestOnly`, `botRulesFrom`); new customers open only
+after the owner marked her personal contacts checked. The conversations list shows each chat's state (`chatState`) and
+the chat has "I'll answer" / "You answer" / "Personal" buttons. Numbers that are
+the owner's own friends and family go on the personal contacts list (`personal_contacts`, `personal.ts` in
+`@rswim/domain-crm`, `/admin/messages/chats/personal`): their messages are never stored, open no lead and get no bot.
 
-WhatsApp through GHL (`docs/whatsapp/GHL-BRIDGE.md`, the GHL bridge): not a product option. The platform turns it on for one
-business at a time on `/platform` (`org_subscriptions.extras`, `app.has_extra`; RLS hides `ghl_connections` without it). That
-business, whose number lives in its own GHL sub-account, connects it on the WhatsApp page (`ghl_connections`, location id + Private Integration token sealed with
+The smart import from GHL (feature A2, `smart-import.ts` and `smart-policies.ts` in `@rswim/domain-crm`, worker
+`crm-smart-import`): the owner asks on the GHL page, the worker reads contacts, opportunities and the newest WhatsApp
+conversations and sorts each contact (rules, then Claude with `ANTHROPIC_API_KEY` or `RSWIM_IMPORT_AI_FAKE=1`, AI feature
+`import_contacts`), the owner corrects the draft on `/admin/integrations/ghl/import/<id>` (`/dive/ghl/import/<id>`) and
+brings it in (families or divers, leads with source `ghl`, links without writing to GHL), undoable for 24 hours. A
+business's own connection writes back to GHL only with `ghl_connections.write_back` on.
+WhatsApp through GHL (`docs/whatsapp/GHL-BRIDGE.md`, the GHL bridge): any business connects its own GHL sub-account on
+`/admin/integrations/ghl` or `/dive/ghl` (feature A1; the check also surveys contacts, pipelines, tags and WhatsApp
+conversations into `ghl_connections.summary`), and runs WhatsApp through it only after the owner turns it on on the
+WhatsApp page (`ghl_connections.whatsapp`, for a number already connected to WhatsApp inside GHL). That
+business's connection (`ghl_connections`, location id + Private Integration token sealed with
 the org's data key; `ghl-bridge.ts` in `@rswim/domain-comms`). A GHL workflow ("Customer Replied" on WhatsApp → Webhook) calls
 `/api/webhooks/ghl/bridge/<connectionId>/<secret>` naming only the contact; the worker (`comms-ghl-bridge-pull`) reads the
 conversation from GHL's API with the school's token, brings new WhatsApp messages into the inbox once, and keeps answers
@@ -184,6 +200,10 @@ on WhatsApp, and at 17:00 (`lodging-guest-reminders`) each guest arriving tomorr
 a link for what is owed; the lead bot answers availability with `lodging_availability` and books with `lodging_book`
 (brain kind `book_lodging`, run by the module's handler from `registerActionHandler`: the room held and the deposit link
 sent to the lead).
+
+Support access (`docs/PLATFORM-SUPPORT.md`): on `/platform` each school has "enter the school"; the platform admin works
+in it as owner (a visit-long owner membership, `@rswim/domain-platform/support`, table `platform_support_sessions`)
+under a red banner with the way out, and the school's audit log gets the entry, the exit and each saved form.
 
 A database per school (`docs/TENANT-DATABASES.md`): with the `/platform` switch on, a new school gets its own Supabase
 project (worker `platform-provision-database`, Management API with `SUPABASE_ACCESS_TOKEN` + `SUPABASE_ORG_SLUG`, or a

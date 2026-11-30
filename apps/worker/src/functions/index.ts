@@ -30,7 +30,7 @@ import {
   brainWeeklyCoach,
 } from './brain';
 import { corePing } from './core-ping';
-import { crmApplyWebhook, crmImportContacts, crmPushGuardian } from './crm';
+import { crmApplyWebhook, crmImportContacts, crmPushGuardian, crmSmartImport } from './crm';
 import { outboxRelay } from './outbox-relay';
 import {
   schedulingApplyShiftChange,
@@ -87,6 +87,7 @@ export const functions = [
   corePing,
   crmPushGuardian,
   crmImportContacts,
+  crmSmartImport,
   crmApplyWebhook,
   schedulingApplyShiftChange,
   schedulingEscalateShiftChanges,

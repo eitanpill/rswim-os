@@ -11,6 +11,7 @@ export const AI_FEATURES = [
   'triage',
   'insights',
   'import_columns',
+  'import_contacts',
 ] as const;
 export const AiFeature = z.enum(AI_FEATURES);
 export type AiFeature = z.infer<typeof AiFeature>;
@@ -25,6 +26,8 @@ export const AI_MODEL_FOR: Record<AiFeature, string> = {
   // Sorting an inbound message and naming a spreadsheet column: the small model.
   triage: 'claude-haiku-5-5',
   import_columns: 'claude-haiku-5-5',
+  // Reading a GHL contact's last WhatsApp messages to sort it (customer, lead, past) and note its children.
+  import_contacts: 'claude-haiku-5-5',
 };
 
 /**

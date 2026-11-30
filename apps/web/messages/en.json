@@ -381,6 +381,14 @@
       "lodging": {
         "title": "Lodging",
         "hint": "Rooms, beds, bookings and housekeeping"
+      },
+      "chats": {
+        "title": "WhatsApp conversations",
+        "hint": "Every conversation: what the bot answered and what waits for you"
+      },
+      "bot": {
+        "title": "The bot and WhatsApp",
+        "hint": "What the bot does now and how to set it up"
       }
     }
   },
@@ -1168,7 +1176,8 @@
         "parent_bot": "Parents' bot",
         "triage": "Sorting inbound messages",
         "insights": "Morning insight notes",
-        "import_columns": "Import column matching"
+        "import_columns": "Import column matching",
+        "import_contacts": "Sorting GHL contacts on import"
       },
       "nothingYet": "No AI use yet this month.",
       "hint": "An AI action is any piece of AI work: a copilot or parents' bot answer, sorting a message, a morning insight note or matching an import's columns. The allowance is part of the plan's price and resets on the 1st of each month."
@@ -1188,6 +1197,16 @@
       "reminderCharge": "On {date} we charge your card ",
       "reminderNoCard": "From {date} a card is needed to keep going.",
       "changeOrCancel": "Change plan or cancel"
+    },
+    "support": {
+      "enter": "Enter the school",
+      "enterHint": "You enter as its owner, with every screen. The entry and every change are recorded in the school's audit log.",
+      "banner": "You are inside {name} as a platform admin · every change is recorded",
+      "exit": "Back to the platform",
+      "notReady": "The school's database is not ready yet",
+      "visits": "Recent school visits",
+      "visitOpen": "Still inside",
+      "noVisits": "No visits yet"
     }
   },
   "calendar": {
@@ -2118,7 +2137,9 @@
     "none": "None",
     "notSet": "Not set",
     "nowhere": "default",
-    "inherited": "Inherited: {value} ({source})"
+    "inherited": "Inherited: {value} ({source})",
+    "botMoved": "The bot (off / suggests only / answers alone) and whom it answers are now set on one screen:",
+    "botMovedLink": "The bot and WhatsApp"
   },
   "staff": {
     "title": "Staff",
@@ -2288,8 +2309,8 @@
     }
   },
   "crm": {
-    "title": "LeadYourWay connection",
-    "subtitle": "Leads and marketing stay in LeadYourWay; families sync here",
+    "title": "GHL connection",
+    "subtitle": "The business's GoHighLevel sub-account: contacts, pipelines and WhatsApp",
     "location": "Account",
     "connected": "Connected",
     "notConnected": "Not connected",
@@ -3433,10 +3454,11 @@
       "label": "Messaging screens",
       "inbox": "Inbox",
       "chats": "Conversations",
-      "bot": "Bot",
+      "bot": "What the bot knows",
       "log": "Log",
       "templates": "Templates & automations",
-      "broadcast": "Broadcast"
+      "broadcast": "Broadcast",
+      "setup": "The bot and WhatsApp"
     },
     "inbox": {
       "title": "Messages",
@@ -3462,11 +3484,11 @@
       "bot": "Bot: {summary}"
     },
     "bot": {
-      "title": "Parents’ bot",
+      "title": "What the bot knows",
       "subtitle": "Answers parents on WhatsApp from the family’s data, the regulations and the knowledge base. What it does not know comes to you.",
       "on": "The bot is on",
       "off": "The bot is off. When it is on, it answers parents by itself and passes you only what it does not know.",
-      "turnOn": "Turn it on or off in Policies (messages)",
+      "turnOn": "Bot settings (off / suggests only / answers alone)",
       "stats": "Last 30 days: {answered} answers, {handedOff} passed to the team, {unreviewed} answers not reviewed yet",
       "howItWorks": "The bot records absences, books makeups and asks for freezes only at the level you set in the brain's settings: what it may do happens at once, the rest waits for your approval, and what is off goes to the inbox. Cancellations, charges, complaints, and medical or money topics always reach the inbox with a summary.",
       "suggestions": "Learning from your answers ({n})",
@@ -4575,7 +4597,8 @@
       },
       "toPayments": "Payment processor",
       "toPlan": "Our Aqua Swim subscription",
-      "toConnections": "Connections"
+      "toConnections": "Connections",
+      "toBot": "The bot and WhatsApp"
     },
     "stream": {
       "courses": "Courses",
@@ -4771,6 +4794,7 @@
       "hotel": "Hotel",
       "walk_in": "Walked in",
       "phone": "Phone call",
+      "ghl": "GHL",
       "other": "Other"
     },
     "instructor": {
@@ -5744,7 +5768,7 @@
       "paused": "Waiting because the brain is stopped",
       "daily_cap": "Waiting because today's actions on its own are used up",
       "amount_cap": "Waiting because the amount is above your cap",
-      "shadow": "Waiting because the GHL connection is in shadow mode: the bot only suggests"
+      "shadow": "Waiting because the bot only suggests: it does not act alone"
     },
     "ranAlone": "Done on its own",
     "approve": "Approve and run",
@@ -6649,6 +6673,13 @@
       "on": "Claude gives a second opinion on each inbound message and sorts it.",
       "off": "Off. The rules sort messages alone.",
       "link": "Policies"
+    },
+    "ghl": {
+      "title": "GHL",
+      "connected": "The business's GoHighLevel sub-account is connected.",
+      "missing": "Not connected. Connect the GHL sub-account to bring contacts, pipelines and WhatsApp from it.",
+      "failing": "The last check with GHL failed. The reason is on the connection page.",
+      "link": "To the GHL connection"
     }
   },
   "leads": {
@@ -6687,6 +6718,7 @@
       "hotel": "Hotel",
       "walk_in": "Walked in",
       "phone": "Phone call",
+      "ghl": "GHL",
       "other": "Other"
     },
     "lostReason": {
@@ -6835,16 +6867,16 @@
       "check": "1. Check the connection",
       "checkHint": "We check the details with Meta and connect incoming messages to the system. Nothing to paste into Meta.",
       "checkRun": "Check the connection",
-      "checkAsked": "The check is on its way. Refresh the page in a moment.",
+      "checkAsked": "The check is on its way. The result shows here by itself within a minute or two.",
       "checkOk": "Connected: {name}. Number quality: {quality}. Incoming messages reach the system.",
-      "checkPending": "No result yet. After pressing the check, refresh the page in a few minutes.",
+      "checkPending": "No result yet. After pressing the check, the result shows here by itself within a minute or two.",
       "checkFailed": "The check failed. Meta answered:",
       "register": "WhatsApp Manager shows the number \"not connected\"? Register the number",
       "registerHint": "A number not registered on the Cloud API receives no messages. Registering moves the number to receive messages here. If it is active in the WhatsApp Business app on a phone, it stops working there.",
       "registerPin": "6-digit PIN",
       "registerPinHint": "If the number has no two-step verification yet, choose a new PIN here and keep it. If it has one, enter the same PIN. Forgot it? Change it in WhatsApp Manager, in the number's settings.",
       "registerRun": "Register the number",
-      "registerAsked": "Registration is on its way. Refresh the page in a moment: the result shows under the connection check.",
+      "registerAsked": "The registration is on its way. The result shows by itself in the connection check.",
       "quality": {
         "GREEN": "good",
         "YELLOW": "medium",
@@ -7333,31 +7365,77 @@
       "bad": "{n} answers marked as not good"
     },
     "suggestion": {
-      "send": "Send",
-      "dismiss": "Drop"
+      "send": "Send as is",
+      "dismiss": "Don't send"
     },
     "errors": {
       "noSuggestion": "This suggestion was already sent or dropped"
+    },
+    "personal": {
+      "on": "Personal number: the bot does not answer and messages are not kept",
+      "off": "A business number",
+      "onHint": "Messages from this number do not enter the system, open no lead and get no bot answer.",
+      "offHint": "A friend or relative writing to the business number? Mark it personal and the bot will not answer. The lead it opened is removed (unless it booked a trial or joined).",
+      "add": "Personal, do not answer",
+      "remove": "Back to the business",
+      "confirm": "Mark this number as personal? The bot will not answer it, its messages will not be kept and its lead will be removed.",
+      "added": "Marked as personal. The bot will not answer it.",
+      "removed": "The number is the business's again",
+      "title": "Personal contacts",
+      "intro": "Friends and family who write to the business number. Their messages are not kept, open no lead and get no bot answer. A registered family, staff member or diver is always recognised first.",
+      "phone": "Phone",
+      "name": "Name (optional)",
+      "addTyped": "Add to the list",
+      "none": "The list is empty",
+      "fromImport": "from the GHL import",
+      "link": "Personal contacts"
+    },
+    "state": {
+      "mine": "You answer",
+      "suggested": "Bot suggested, waiting for you",
+      "waiting": "Waiting for you",
+      "bot": "Bot answered",
+      "done": "Handled"
+    },
+    "botLine": {
+      "off": "The bot is off: you answer every conversation.",
+      "suggest": "The bot only suggests: its answers wait here for your approval.",
+      "live": "The bot answers alone. In any conversation press \"I'll answer\" and it stays quiet."
+    },
+    "botSettings": "Bot settings",
+    "who": {
+      "title": "Who answers this conversation?",
+      "mine": "You answer. The bot stays quiet here.",
+      "mineHint": "Since {when}. When you are done, press \"You answer\" and the bot answers again.",
+      "bot": "The bot answers this conversation.",
+      "botSuggest": "The bot suggests answers here and you approve them.",
+      "botHint": "Want to answer yourself? Press \"I'll answer\" and the bot stays quiet until you give it back.",
+      "off": "The bot is off for the business, so you answer every conversation.",
+      "personal": "Personal number: the bot does not answer and messages are not kept.",
+      "take": "I'll answer",
+      "release": "You answer",
+      "personalAdd": "Personal, don't answer",
+      "personalRemove": "Back to the business"
     }
   },
   "ghlBridge": {
     "title": "WhatsApp through GHL",
-    "intro": "The number stays in GHL as it is today, and GHL is the bridge: messages to the business's WhatsApp come to us, and our bots answer through GHL. No direct connection to Meta is needed.",
+    "intro": "The number stays in GHL and GHL is the bridge: messages to the business's WhatsApp come to us and our bots answer through GHL. Only for a number already connected to WhatsApp inside GHL, officially.",
     "notConnected": "Not connected",
     "mode": {
-      "shadow": "Shadow mode",
-      "live": "Bot answers"
+      "shadow": "Suggests only",
+      "live": "Answers alone"
     },
     "officeConnected": "WhatsApp is connected through GHL ({mode}).",
     "checkPending": "Checking the connection with GHL...",
     "checkFailed": "GHL did not accept the token:",
     "checkOk": "Connected to the GHL account: {name}",
     "lastError": "GHL refused the last send:",
-    "foreignShadow": "Since shadow mode started, {n} answers went to customers from GHL and not from us (last {at}). If that is the old bot, turn it off before switching to ours.",
+    "foreignShadow": "Since the bot moved to \"suggests only\", {n} replies went to customers from GHL and not from us (the last {at}). If that is the old bot, turn it off before our bot answers alone.",
     "foreignLive": "{n} answers were sent from GHL and not from us (last {at}). In each of those conversations our bot stopped so the customer does not get two answers. If the old bot is still on, turn it off.",
     "hookUrl": "Webhook URL for GHL",
     "hookHint": "Copy this URL into a Webhook action of a GHL workflow (see below). It is secret; do not share it.",
-    "locationId": "Sub-account (Location) ID",
+    "locationId": "Account ID (Location ID)",
     "locationIdHint": "In GHL: Settings > Business Profile, or in the browser address after /location/",
     "token": "Private Integration token",
     "tokenHint": "Stored encrypted and never shown again. Paste it once.",
@@ -7365,13 +7443,10 @@
     "noInboundYet": "No message yet",
     "check": "Check connection",
     "checkAsked": "Checking with GHL; the result appears here in a moment",
-    "goLive": "Switch to our bot",
-    "goLiveConfirm": "Before you continue: did you turn off the old bot in GHL? Otherwise customers get two answers.",
-    "backToShadow": "Back to shadow mode",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Disconnect GHL? New messages will not reach us.",
-    "shadowHint": "In shadow mode the bot reads every message and writes its answer as a suggestion on the conversations screen. You decide to send or drop it; nothing goes out alone. Actions the bot wants to take (a trial, a payment link) also wait for you.",
-    "liveHint": "The bot answers on its own through GHL. When someone answers a customer directly in GHL, our bot stops in that conversation until it is given back on the conversations screen.",
+    "shadowHint": "The bot is on \"suggests only\": it reads every message and writes a reply as a suggestion on the conversations screen. You decide whether to send or delete it, and nothing goes out by itself. Actions the bot wants to take (a trial lesson, a payment link) wait for approval too. Switch to \"answers alone\" on the bot screen, after turning off the old bot in GHL.",
+    "liveHint": "The bot answers alone through GHL. When someone answers a customer directly in GHL, our bot stops in that conversation until it is handed back on the conversations screen.",
     "connect": "Connect",
     "replace": "Replace token or account",
     "save": "Save and check",
@@ -7382,21 +7457,270 @@
     "suggestionDismissed": "Suggestion dropped",
     "howTitle": "How to connect (about 10 minutes)",
     "how": {
-      "step1": "In GHL, in the business's sub-account: Settings > Private Integrations > Create new integration.",
-      "step2": "Tick the scopes: View Locations, View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages. Save and copy the token.",
-      "step3": "Paste the sub-account ID and the token here and press \"Save and check\".",
-      "step4": "In GHL: Automation > Workflows > Create workflow. Trigger \"Customer Replied\" filtered on Reply channel = WhatsApp. Action \"Webhook\" (POST) with the URL shown above. Publish.",
+      "step4": "In GHL: Automation > Workflows > Create workflow. Trigger \"Customer Replied\" filtered to Reply channel = WhatsApp. Action \"Webhook\" (POST) to the address shown above. With a \"Custom webhook\" action the body is '{\"contact_id\": \"{{contact.id}}\"}'. Publish it.",
       "step5": "Send a WhatsApp message to the business's number and check it shows on the conversations screen with the bot's suggested answer.",
-      "step6": "After a few days in shadow mode, and only after you turned off the old bot in GHL, press \"Switch to our bot\"."
+      "step6": "After a few days of \"suggests only\", and only after turning off the old bot in GHL, switch to \"answers alone\" on the bot screen."
     },
     "errors": {
-      "locationId": "Invalid sub-account ID",
+      "locationId": "Invalid account ID",
       "token": "The token does not look right. Copy it again from Private Integrations",
       "noMasterKey": "The server has no encryption key; contact support",
       "ownerOnly": "Only the business owner can connect",
       "notConnected": "No active GHL connection",
       "checkFirst": "A successful connection check comes first",
-      "notAllowed": "The GHL connection is not open to this business"
-    }
+      "notAllowed": "The GHL connection is not open to this business",
+      "whatsappOff": "WhatsApp does not run through GHL for this business"
+    },
+    "needsConnection": "First connect the business's GHL sub-account.",
+    "toConnection": "To the GHL connection",
+    "requirement": "Before turning it on: the business number is already connected to WhatsApp inside GHL through the official connection (WhatsApp in GHL, not the WhatsApp Business app on the phone). It starts on \"suggests only\": the old bot in GHL keeps answering, and our bot only suggests.",
+    "checkFirstHint": "First the connection check must pass, on the GHL connection page.",
+    "turnOn": "Run WhatsApp through GHL",
+    "turnOnConfirm": "Is the business's number already connected to WhatsApp inside GHL, officially?",
+    "turnOff": "Stop WhatsApp through GHL",
+    "turnOffConfirm": "Stop? New messages will not reach us through GHL. Contacts and pipelines keep working.",
+    "toBot": "To the bot screen: suggests only or answers alone"
+  },
+  "ghlConnection": {
+    "kickerDive": "Settings",
+    "title": "GHL connection",
+    "subtitle": "Connect the business's GoHighLevel sub-account and see what it holds",
+    "intro": "Paste the sub-account id (Location ID) and a Private Integration token. We check the connection and show what the sub-account holds: contacts, pipelines, tags and WhatsApp conversations. Nothing is sent to customers and nothing changes in GHL.",
+    "notConnected": "Not connected",
+    "checking": "Checking",
+    "failed": "Failed",
+    "connected": "Connected",
+    "checkPending": "Checking the connection with GHL...",
+    "checkFailed": "GHL refused the token:",
+    "contacts": "Contacts",
+    "pipelines": "Pipelines",
+    "tags": "Tags",
+    "whatsapp": "WhatsApp",
+    "unknown": "Unknown",
+    "none": "None",
+    "whatsappSeen": "{n, plural, one {One WhatsApp conversation} other {# WhatsApp conversations}}",
+    "whatsappNone": "No WhatsApp conversations",
+    "missing": "The token lacks permissions, so we could not see: {parts}. Add them under Private Integrations in GHL and check again.",
+    "scope": {
+      "contacts": "contacts (View Contacts)",
+      "pipelines": "pipelines (View Opportunities)",
+      "tags": "tags (View Tags)",
+      "whatsapp": "conversations (View Conversations)"
+    },
+    "check": "Check again",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect GHL? If WhatsApp runs through GHL it stops too. You can connect again any time.",
+    "connect": "Connect",
+    "replace": "Replace token or sub-account",
+    "how": {
+      "step1": "In GHL, in the business's sub-account: Settings > Private Integrations > Create new integration.",
+      "step2": "Tick: View Locations, View Contacts, Edit Contacts, View Opportunities, View Tags, View Conversations, View Conversation Messages, Edit Conversation Messages. Save and copy the token.",
+      "step3": "Paste the sub-account id and the token here and tap \"Save and check\"."
+    },
+    "locationId": "Sub-account id (Location ID)",
+    "locationIdHint": "In GHL: Settings > Business Profile, or in the address bar after /location/",
+    "token": "Private Integration token",
+    "tokenHint": "Kept encrypted and never shown again.",
+    "save": "Save and check",
+    "nextTitle": "Next",
+    "nextWhatsapp": "Run WhatsApp through GHL",
+    "nextWhatsappOn": "WhatsApp runs through GHL: mode and conversations",
+    "nextWhatsappHint": "Only when the business's number is already connected to WhatsApp inside GHL, officially.",
+    "officeConnected": "The business is connected to GHL ({name}).",
+    "ownerOnly": "Only the owner connects GHL.",
+    "writeBack": "Updating GHL from here:",
+    "writeBackOff": "Off. Changes here are not written to the GHL contacts.",
+    "writeBackOn": "On. Name, phone and email changed here are written to GHL too.",
+    "writeBackStart": "Turn on",
+    "writeBackStop": "Turn off",
+    "writeBackConfirm": "From now on, changes to families' details are written to their GHL contacts too. Turn on?",
+    "advanced": "Advanced settings",
+    "advancedHint": "Most businesses do not need to change anything here."
+  },
+  "ghlImport": {
+    "title": "Smart import from GHL",
+    "intro": "The system reads the contacts, the pipelines and the latest WhatsApp conversations, and sorts every contact: customer, lead, past customer or not relevant. Nothing is saved or written to GHL until you have gone over the sort and approved it.",
+    "useAi": "Let Claude read the latest WhatsApp conversations to sort better",
+    "useAiHint": "Digits are masked before anything leaves the system. Without it, the sort uses tags and stages only.",
+    "start": "Read the sub-account",
+    "checkFirst": "Connect first, with a check that passed.",
+    "none": "No imports yet",
+    "counts": "{customer} customers · {lead} leads",
+    "queued": "Reading the sub-account. It takes a few minutes; the result appears here.",
+    "status": {
+      "running": "Reading",
+      "draft": "Waiting for you",
+      "succeeded": "Imported",
+      "failed": "Failed",
+      "undone": "Undone"
+    },
+    "reviewTitle": "What is in GHL",
+    "reviewSubtitle": "Go over the sort, correct what needs it, and approve",
+    "kickerDive": "Connections",
+    "back": "Back to the GHL connection",
+    "notFound": "Import not found",
+    "running": "Reading the sub-account. It takes a few minutes, and the page updates by itself.",
+    "failed": "Reading failed: {error}",
+    "discarded": "This import was deleted.",
+    "found": "{contacts} contacts, {duplicates} duplicates dropped, {read} conversations read.",
+    "readBy": "Claude helped sort.",
+    "rulesOnly": "Sorted by tags and stages only.",
+    "filter": "Filter by kind",
+    "all": "All ({n})",
+    "class": {
+      "customer": "Customer",
+      "lead": "Lead",
+      "past": "Past customer",
+      "skip": "Not relevant"
+    },
+    "classOf": "Kind of {name}",
+    "reason": {
+      "existing": "Already here",
+      "won": "Won in GHL",
+      "stage": "From the stage",
+      "tag": "From a tag",
+      "ai": "From the conversation",
+      "default": "Nothing else to go on",
+      "no_contact": "No phone or name",
+      "owner": "You changed it"
+    },
+    "col": {
+      "contact": "Contact",
+      "ghl": "In GHL",
+      "learned": "From the conversation",
+      "class": "Kind"
+    },
+    "listTitle": "Contacts",
+    "more": "And {n} more. Filter by kind to see them.",
+    "save": "Save changes",
+    "saved": "{n, plural, =0 {Nothing changed} one {One change saved} other {# changes saved}}",
+    "applyTitle": "Import",
+    "applyHint": "{customer} customers come in as families (those already here are linked to their contact), {lead} leads and past customers join the leads list, and {skip} not relevant join the personal contacts: the bot will not answer them. You can undo within 24 hours.",
+    "applyHintDive": "{customer} customers come in as divers (those already here stay as they are), {lead} leads and past customers join the leads list, and {skip} not relevant join the personal contacts: the bot will not answer them. You can undo within 24 hours.",
+    "apply": "Import now",
+    "applyConfirm": "Import the contacts as sorted? Nothing is written to GHL.",
+    "applied": "Imported {families} new customers and {leads} leads; {linked} families linked.",
+    "discard": "Delete this reading",
+    "discardConfirm": "Delete this reading? Nothing will be imported.",
+    "doneTitle": "Imported",
+    "done": "{families} new customers, {leads} leads, {linked} families linked to their GHL contact.",
+    "toLeads": "To the leads list",
+    "undo": "Undo the import",
+    "undoConfirm": "Undo the import? What was used since stays.",
+    "undone": "Undone: {removed} removed, {kept} kept because they were used.",
+    "fromGhl": "Imported from GHL",
+    "pastNote": "Past customer according to GHL",
+    "errors": {
+      "running": "The sub-account is already being read. Wait for it to finish."
+    },
+    "donePersonal": "{n, plural, =0 {No contact joined the personal list} one {One contact joined the personal list: the bot will not answer it} other {# contacts joined the personal list: the bot will not answer them}}",
+    "addPersonal": "Add the not relevant ones to the personal contacts",
+    "addPersonalHint": "This import ran before the personal list existed. The {skip} contacts sorted as not relevant can still get a bot answer.",
+    "personalAdded": "{n, plural, =0 {All are already on the list} one {One contact added} other {# contacts added}} to the personal contacts",
+    "toPersonal": "To the personal contacts"
+  },
+  "botSetup": {
+    "title": "The bot and WhatsApp",
+    "kickerDive": "Settings",
+    "subtitle": "What the bot does now, whom it answers and what is left to set up. All in one place.",
+    "state": {
+      "off": "The bot is off",
+      "suggest": "The bot only suggests",
+      "live": "The bot answers customers by itself"
+    },
+    "stateHint": {
+      "off": "Every message reaches you on the conversations screen. Nobody gets an automatic answer.",
+      "suggest": "The bot writes an answer to each message, and you decide on the conversations screen whether to send it. Nothing goes out by itself.",
+      "live": "The bot sends answers without you seeing them first. What it does not know, or anything sensitive, comes to you."
+    },
+    "answers": "Answers:",
+    "families": "Registered families",
+    "divers": "Registered divers",
+    "leads": "New customers",
+    "yes": "yes",
+    "no": "no",
+    "channel": {
+      "label": "WhatsApp is connected through:",
+      "ghl": "GHL",
+      "meta": "The business's own number on Meta",
+      "none": "Not connected yet"
+    },
+    "noChannel": "WhatsApp is not connected yet, so the bot gets no messages. Start with step 1 below.",
+    "bridgeShadow": "The GHL connection is still on \"suggests only\", so the bot only suggests even if you chose \"answers alone\". You can change it below.",
+    "suggestionsWaiting": "{n, plural, one {One bot answer is waiting for you} other {# bot answers are waiting for you}}",
+    "messagesWaiting": "{n, plural, one {One message is waiting for your answer} other {# messages are waiting for your answer}}",
+    "toChats": "To the conversations",
+    "modeTitle": "What the bot does",
+    "modeHint": "You can change this any time. Start with \"suggests only\" and switch to \"answers alone\" after a few days.",
+    "mode": {
+      "off": "Off",
+      "suggest": "Suggests only",
+      "live": "Answers alone"
+    },
+    "modeDesc": {
+      "off": "No automatic answers. You answer everyone.",
+      "suggest": "The bot writes, you approve. Safe to start.",
+      "live": "The bot answers alone and hands you only what it does not know."
+    },
+    "current": "On now",
+    "choose": "Choose",
+    "liveConfirm": "From now on the bot will send answers to real customers without you seeing them first.\n\nIf there was an old bot in GHL, is it off? Otherwise customers get two answers.\n\nContinue?",
+    "modeSaved": "Saved. {state}.",
+    "ownerOnly": "Only the business owner changes the bot's settings.",
+    "audienceTitle": "Whom the bot answers",
+    "audienceHint": "Numbers on the personal contacts list never get an answer, nor does a conversation you took over.",
+    "familiesHint": "Questions about lessons, payments, absences and makeups.",
+    "leadsHint": "Prices, programs and a trial lesson, collecting details.",
+    "leadsLocked": "New customers: opens once you went over the personal contacts list (step 3), so the bot never answers friends and family.",
+    "saveAudience": "Save",
+    "audienceSaved": "Saved",
+    "stepsTitle": "Steps to go live",
+    "stepsDone": "{done} of {total} steps done",
+    "step": {
+      "connect": "Connect WhatsApp",
+      "connectHint": "Through GHL if the number is already there, or the business's own number on Meta.",
+      "connectLink": "Connect WhatsApp",
+      "test": "Send a test message from your phone",
+      "testHint": "Send a message to the business's number and check that it shows on the conversations screen.",
+      "testDone": "The last message arrived {when}.",
+      "personal": "Go over the personal contacts list",
+      "personalHint": "Friends and family who write to the business's number. The bot never answers them. On the list now: {n}.",
+      "personalLink": "To the list",
+      "personalDone": "I went over the list, it is ready",
+      "personalReviewed": "Checked {when}. On the list: {n}.",
+      "knowledge": "Teach the bot fixed answers",
+      "knowledgeHint": "Parking, what to bring, prices, days off. In the knowledge base now: {n}.",
+      "knowledgeLink": "To the knowledge base",
+      "trial": "A few days in \"suggests only\"",
+      "trialHint": "The bot writes suggestions, and nobody gets them until you approve on the conversations screen. No risk.",
+      "done": "Done",
+      "todo": "Not yet",
+      "next": "Next step",
+      "connected": {
+        "ghl": "Connected through GHL.",
+        "meta": "The business's own number is connected on Meta."
+      },
+      "testWaiting": "Waiting for the first message. Send a message from your phone to the business's number, and this step ticks itself here.",
+      "trialStart": "Start in \"suggests only\"",
+      "live": "Let the bot answer alone",
+      "liveHint": "After a few days, when most suggestions go out unchanged. You can go back to \"suggests only\" at any moment.",
+      "liveWaiting": "{n} suggestions wait for you on the conversations screen. Go over them before the bot answers alone.",
+      "liveGo": "The bot answers alone"
+    },
+    "moreTitle": "More settings",
+    "more": {
+      "brain": "What the bot may do alone (trial lesson, payment link, makeups)",
+      "aiLevel": "AI level and the monthly allowance",
+      "whatsapp": "WhatsApp connection details",
+      "ghl": "The GHL connection",
+      "knowledge": "What the bot knows and what it answered lately"
+    },
+    "errors": {
+      "ownerOnly": "Only the business owner changes the bot's settings",
+      "personalFirst": "First go over the personal contacts list and mark it ready"
+    },
+    "diversHint": "Coming dives, passes, missing forms and booking a dive.",
+    "stepsTitleDone": "All steps done",
+    "stepsHint": "One step at a time. The marked step is next, and you can come back here whenever you like."
   }
 }

@@ -59,6 +59,8 @@ export const isDivePersona = (k: DevKey): k is DivePersonaKey => k in DIVE_PERSO
 /** Personas whose cookie may name a school: the one they opened, joined or picked. */
 const ORG_SUFFIX_KEYS = new Set<DevKey>([
   'newcomer',
+  // The platform admin inside a school it entered from the console (support access, owner there).
+  'platform',
   'diveNewcomer',
   'twoHats',
   'familyNewcomer',
@@ -77,7 +79,7 @@ export function devSessionFor(
 ): Session {
   if (key === 'newcomer' || key === 'platform') {
     const p = ACCOUNT_PERSONAS[key];
-    const owner = key === 'newcomer' && orgId !== undefined;
+    const owner = orgId !== undefined;
     return {
       userId: p.userId,
       orgId: owner ? orgId : null,
@@ -222,7 +224,8 @@ export function readDevCookie(value: string | undefined): Session | null {
   if (rest.length) return null;
   if (
     vertical !== undefined &&
-    (key !== 'newcomer' || (vertical !== 'swim' && vertical !== 'freediving'))
+    ((key !== 'newcomer' && key !== 'platform') ||
+      (vertical !== 'swim' && vertical !== 'freediving'))
   )
     return null;
   if (!isPersonaKey(key)) return null;

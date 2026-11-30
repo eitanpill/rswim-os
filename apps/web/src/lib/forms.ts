@@ -1,13 +1,16 @@
 import 'server-only';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { z } from 'zod';
 import type { Db, Tx } from '@rswim/db';
 import { parseShekels } from '@rswim/money';
 import { toDomainError, type ServiceContext } from '@rswim/domain-core';
+import { recordSupportWrite } from '@rswim/domain-platform/support';
 import { withControlPlane, withSession, withSignedIn } from './db';
 import type { FormState } from './form-state';
+import { supportVisitFor } from './support';
 
 /**
  * FormData → plain object. Repeated fields named `x[]` become arrays; Next's internal `$ACTION_*` fields are dropped.
@@ -80,7 +83,20 @@ export async function runForm<S extends z.ZodType, R>(
         ? await withSignedIn(run, { platform: opts.scope === 'platform', database: opts.database })
         : opts.scope === 'control'
           ? await withControlPlane(run)
-          : await withSession(run);
+          : await withSession(async (tx, ctx, session) => {
+              const r = await run(tx, ctx);
+              // A platform admin inside a school (support access): each saved change goes into its audit log.
+              if (await supportVisitFor(session)) {
+                await recordSupportWrite(
+                  tx,
+                  ctx.orgId,
+                  session.userId,
+                  await currentPage(),
+                  fieldNames(parsed.data),
+                );
+              }
+              return r;
+            });
   } catch (e) {
     const de = toDomainError(e);
     if (!de) throw e;
@@ -99,6 +115,20 @@ export async function runForm<S extends z.ZodType, R>(
     savedAt: Date.now(),
     ...(opts.data ? { data: opts.data(result) } : {}),
   };
+}
+
+const fieldNames = (data: unknown): string[] =>
+  typeof data === 'object' && data !== null ? Object.keys(data) : [];
+
+/** The screen a form was sent from (its path only), for the support audit. */
+async function currentPage(): Promise<string> {
+  const ref = (await headers()).get('referer');
+  if (!ref) return '';
+  try {
+    return new URL(ref).pathname;
+  } catch {
+    return '';
+  }
 }
 
 /**

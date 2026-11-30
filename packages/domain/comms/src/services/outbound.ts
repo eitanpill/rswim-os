@@ -4,12 +4,13 @@
  * row in `messages`. The worker's dispatcher sends due rows, deciding the send window again at send time, so a message
  * that waited into Shabbat is held rather than sent. The provider is never called for a message without a row.
  */
-import type { TemplateKey } from '@rswim/contracts';
+import type { BotMode, TemplateKey } from '@rswim/contracts';
 import { and, asc, desc, eq, inArray, lte, schema, sql, type Tx } from '@rswim/db';
 import { DomainError, type ServiceContext } from '@rswim/domain-core';
 import { resolvePolicyFor } from '@rswim/domain-settings';
 import { PushTokenGone, type MessagingProvider, type PushProvider } from '@rswim/integrations';
 import {
+  botRulesFrom,
   commsRulesFrom,
   enqueueDecision,
   outboundShape,
@@ -17,11 +18,12 @@ import {
   sendDecision,
   shadowHolds,
   windowOpen,
+  type BotSettingsRow,
   type CommsRules,
 } from '../policies';
 import { ensureCommsDefaults, templateFor } from './templates';
 
-const { messages, organizations } = schema;
+const { botSettings, messages, organizations } = schema;
 
 /** Who a message goes to: a guardian, or (with null ids) a staff member or the owner, by phone. */
 export interface Addressee {
@@ -56,7 +58,17 @@ export async function israelToday(tx: Tx): Promise<string> {
 /** The org-level comms rules in force today. */
 export async function commsRules(tx: Tx): Promise<CommsRules> {
   const resolved = await resolvePolicyFor(tx, { date: await israelToday(tx) });
-  return commsRulesFrom(resolved.rules);
+  const policy = commsRulesFrom(resolved.rules);
+  const bot = botRulesFrom(policy, await savedBotSettings(tx), await bridgeMode(tx));
+  return { ...policy, ...bot, botMode: bot.mode };
+}
+
+/** The owner's saved bot settings (bot settings screen), or null when she never saved them. */
+export async function savedBotSettings(tx: Tx): Promise<BotSettingsRow | null> {
+  const [row] = await tx
+    .select({ mode: botSettings.mode, families: botSettings.families, leads: botSettings.leads })
+    .from(botSettings);
+  return row ? { ...row, mode: row.mode as BotMode } : null;
 }
 
 export async function schoolName(tx: Tx, orgId: string): Promise<string> {
@@ -67,10 +79,10 @@ export async function schoolName(tx: Tx, orgId: string): Promise<string> {
   return o?.name ?? '';
 }
 
-/** The GHL bridge's mode while connected (the same question as ghl-bridge.ts's ghlBridgeMode). */
+/** The GHL bridge's mode while WhatsApp runs through it (the same question as ghl-bridge.ts's ghlBridgeMode). */
 async function bridgeMode(tx: Tx): Promise<'shadow' | 'live' | null> {
   const r = await tx.execute<{ mode: 'shadow' | 'live' }>(
-    sql`select mode from ghl_connections where status = 'connected' limit 1`,
+    sql`select mode from ghl_connections where status = 'connected' and whatsapp limit 1`,
   );
   return r.rows[0]?.mode ?? null;
 }
@@ -106,11 +118,10 @@ export async function enqueueMessage(
     render,
   });
   const notBefore = input.notBefore ?? new Date();
-  // The GHL bridge in shadow mode: a bot's words wait as a suggestion for a person (ghl-bridge.ts).
+  // The bot only suggests (bot settings, or the GHL bridge in shadow mode): its words wait for a person.
   const suggested =
     decision.status === 'queued' &&
-    input.idempotencyKey.startsWith('bot:') &&
-    shadowHolds(await bridgeMode(tx), input.idempotencyKey);
+    shadowHolds(cache.rules.suggestOnly ? 'shadow' : 'live', input.idempotencyKey);
   const timing =
     decision.status === 'queued' && !suggested ? sendDecision(notBefore, cache.rules) : null;
   const held = timing?.action === 'hold' ? timing : null;
