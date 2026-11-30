@@ -9,6 +9,7 @@ import { withSession } from '@/lib/db';
 import { friendlyWhen } from '@/lib/greeting';
 import { parentAbsenceAction, parentCancelMakeupAction, parentWithdrawAction } from '../actions';
 import { familyOverview } from '../family';
+import { icons } from '@/components/icons';
 
 /** Each child's lessons in the next two weeks: report an absence in one tap, see the decision, see booked makeups. */
 export default async function ParentSchedule({
@@ -29,7 +30,7 @@ export default async function ParentSchedule({
 
   return (
     <>
-      <PageHeader icon="📅" title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader icon={icons.calendar} title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4">
         {booked ? (
           <p role="status" className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok-ink">
@@ -41,8 +42,11 @@ export default async function ParentSchedule({
           className="bg-water lift flex min-h-tap items-center justify-between gap-3 rounded-card px-4 py-3 shadow-[var(--shadow-soft)]"
           data-testid="book-private-cta"
         >
-          <span aria-hidden className="bob text-3xl">
-            🧑‍🏫
+          <span
+            aria-hidden
+            className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-ink [&_svg]:size-6"
+          >
+            {icons.user}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">{tb('cta')}</span>
@@ -57,7 +61,7 @@ export default async function ParentSchedule({
         </Link>
         {live.length ? (
           <Card data-testid="parent-makeups">
-            <CardTitle icon="🔄">{t('makeups')}</CardTitle>
+            <CardTitle icon={icons.swap}>{t('makeups')}</CardTitle>
             <ul className="flex flex-col gap-2">
               {live.map((b) => (
                 <li
@@ -94,7 +98,7 @@ export default async function ParentSchedule({
               {student.firstName}
             </CardTitle>
             {sessions.length === 0 ? (
-              <EmptyState icon="🏖️" title={t('none')} />
+              <EmptyState art="/illustrations/rubber-duck.webp" title={t('none')} />
             ) : (
               <ul className="stagger flex flex-col gap-2">
                 {sessions.map((s) => {

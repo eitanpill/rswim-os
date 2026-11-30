@@ -29,7 +29,7 @@ export function CardTitle({
         {icon ? (
           <span
             aria-hidden
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-base"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-base text-brand-ink [&_svg]:size-[18px]"
           >
             {icon}
           </span>

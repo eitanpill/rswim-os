@@ -9,6 +9,7 @@ import { withSession } from '@/lib/db';
 import { dmy } from '@/lib/options';
 import { clockIL } from '@/lib/scheduling';
 import { parentBookMakeupAction } from '../../actions';
+import { icons } from '@/components/icons';
 
 /** Lessons the child fits and that have a free seat; the family books one in a tap. */
 export default async function ParentMakeup({ params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +29,7 @@ export default async function ParentMakeup({ params }: { params: Promise<{ id: s
   return (
     <>
       <PageHeader
-        icon="🔄"
+        icon={icons.swap}
         title={t('title')}
         subtitle={t('subtitle', { until: dmy(data.credit.expiresOn) })}
       />
