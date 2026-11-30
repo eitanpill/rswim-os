@@ -19,7 +19,7 @@ function errorReportsOrigin(env: Env): string[] {
   }
 }
 
-/** The hosting's review toolbar, which it adds to preview deployments only (staging is one). */
+/** The hosting's review toolbar: on a pull request's preview only (staging and the live site are not previews). */
 const PREVIEW_TOOLBAR: Record<string, string[]> = {
   'script-src': ['https://vercel.live'],
   'style-src': ['https://vercel.live'],
