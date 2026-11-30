@@ -1,0 +1,138 @@
+name: Other days and hours
+
+# The test suites, run as if it were another day or hour (`scripts/on-another-day.sh`): a Saturday morning, a Friday
+# night, the minutes before midnight in Israel and in UTC, and the last day of the month. A test that passes or fails
+# by the calendar shows here on a weekday morning, with time to fix it, and not on the day itself. Runs every Tuesday,
+# on demand (optionally at one moment of your choice), and on a pull request that changes this workflow or the script.
+# The weekly run opens an issue when a suite fails. It is not part of CI.
+on:
+  schedule:
+    - cron: '41 4 * * 2'
+  workflow_dispatch:
+    inputs:
+      when:
+        description: >-
+          One moment instead of the usual five, as `date -d` reads it in Asia/Jerusalem (for example
+          "2027-01-31 09:00")
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/other-days.yml
+      - scripts/on-another-day.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: other-days-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MOMENTS: '["saturday 10:30", "friday 21:00", "23:57", "23:57 UTC", "month-end 12:00"]'
+
+jobs:
+  moments:
+    name: Choose the moments
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      list: ${{ steps.choose.outputs.list }}
+    steps:
+      - id: choose
+        env:
+          ONE: ${{ inputs.when }}
+        run: |
+          if [ -n "$ONE" ]; then
+            echo "list=$(jq -cn --arg when "$ONE" '[$when]')" >> "$GITHUB_OUTPUT"
+          else
+            echo "list=$MOMENTS" >> "$GITHUB_OUTPUT"
+          fi
+
+  unit:
+    name: Unit and domain tests (${{ matrix.when }})
+    needs: moments
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        when: ${{ fromJSON(needs.moments.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install the clock library and Postgres's own programs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y faketime
+          test -x /usr/lib/postgresql/16/bin/initdb || sudo apt-get install -y postgresql-16
+          sudo locale-gen en_US.UTF-8
+      - name: Run the tests at that moment
+        env:
+          WHEN: ${{ matrix.when }}
+        run: scripts/on-another-day.sh "$WHEN" pnpm test
+
+  e2e:
+    name: End-to-end tests (${{ matrix.when }})
+    needs: moments
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        when: ${{ fromJSON(needs.moments.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rswim/web exec playwright install --with-deps chromium
+      - name: Install the clock library and Postgres's own programs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y faketime
+          test -x /usr/lib/postgresql/16/bin/initdb || sudo apt-get install -y postgresql-16
+          sudo locale-gen en_US.UTF-8
+      - name: Run the tests at that moment
+        env:
+          WHEN: ${{ matrix.when }}
+        run: scripts/on-another-day.sh "$WHEN" pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ strategy.job-index }}
+          path: apps/web/playwright-report
+
+  report:
+    name: Open an issue when the weekly run fails
+    needs: [unit, e2e]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Tests fail on another day or hour
+        run: |
+          if gh api --method GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f 'creator=github-actions[bot]' \
+            -f per_page=100 --jq '.[].title' | grep -Fxq "$TITLE"; then
+            echo "An issue is already open."
+            exit 0
+          fi
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="The weekly run of the test suites on a shifted clock failed: $run
+
+          Each failed job names its moment (a Saturday morning, a Friday night, just before midnight, the last day of the month). To see it locally: \`scripts/on-another-day.sh '<the moment>' pnpm test\` (or \`pnpm test:e2e\`). Fix the test or the code so the result does not depend on the calendar, and close this issue once the run is green again.
+
+          בעברית: ההרצה השבועית של הבדיקות עם שעון מוזז נכשלה. כלומר יש בדיקה שהתוצאה שלה תלויה ביום או בשעה (למשל שבת, שישי בערב, חצות או סוף החודש). צריך לתקן אותה לפני שהיום הזה מגיע, ולסגור את הפנייה אחרי שההרצה חוזרת לירוק."
