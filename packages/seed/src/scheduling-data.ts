@@ -34,13 +34,13 @@ const SEASON_START = '2026-09-01';
 const SEASON_END = '2027-06-30';
 
 /** ISO date `days` after `iso`. */
-const addDays = (iso: string, days: number) => {
+export const addDays = (iso: string, days: number) => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
 /** The first date on or after `iso` that falls on `weekday` (0 = Sunday). */
-const nextWeekday = (iso: string, weekday: number) =>
+export const nextWeekday = (iso: string, weekday: number) =>
   addDays(iso, (weekday - new Date(`${iso}T00:00:00Z`).getUTCDay() + 7) % 7);
 
 interface GroupSpec {

@@ -33,8 +33,9 @@ October drafted.
 
 ## 2. Courses and camps
 1. **עוד › קורסים וקייטנות**: the course and the camp week with seats taken; the camp shows its staff ratio.
-2. Open **קורס חנוכה מרוכז**: it has its own regulations (no makeups), two weekly groups and four children. Register
-   another child; register past the capacity and it refuses with the reason.
+2. Open **קורס מרוכז – המחזור הקרוב** (it always starts within two weeks of the day the demo data was built): it has
+   its own regulations (no makeups), two weekly groups and four children. Register another child; register past the
+   capacity and it refuses with the reason.
 3. **רשימת משתתפים להדפסה**: children, birth dates, parents' phones, water fear, the lesson dates. Print or save as
    PDF.
 4. In the camp week, remove Noa from the staff and try to register more children: it refuses once the ratio (8 per

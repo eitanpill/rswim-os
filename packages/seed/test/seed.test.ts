@@ -356,9 +356,19 @@ describe('demo seed', () => {
         [DEMO_ORG.id],
       ),
     ).toEqual([
-      { name: 'קורס חנוכה מרוכז', n: 4 },
+      { name: 'קורס מרוכז – המחזור הקרוב', n: 4 },
       { name: 'קייטנת קיץ – שבוע 1', n: 12 },
     ]);
+    // The course follows the day the data is built on: it starts on a Sunday that is still ahead, and registration
+    // is open.
+    expect(
+      await rows(
+        `select extract(dow from starts_on)::int weekday, starts_on > app.today() ahead,
+                registration_closes_on > app.today() open
+         from cohorts where organization_id = $1 and registration_closes_on is not null`,
+        [DEMO_ORG.id],
+      ),
+    ).toEqual([{ weekday: 0, ahead: true, open: true }]);
     expect(
       await rows(
         `select i.period, i.status, i.amount_agorot, coalesce(sum(p.amount_agorot), 0)::int paid
