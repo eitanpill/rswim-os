@@ -59,24 +59,35 @@ test('the main screens stay inside the content policy', async ({ page }) => {
   test.setTimeout(120_000);
   const seen = await watchPolicy(page);
   const objections: string[] = [];
+  const signIn = async (persona: string) => {
+    const landed = await page.goto(`/dev/login?as=${persona}`);
+    expect(landed?.ok(), persona).toBe(true);
+  };
   const visit = async (path: string) => {
-    await page.goto(path, { waitUntil: 'load' });
+    const response = await page.goto(path, { waitUntil: 'load' });
+    // The screen itself, not a redirect to some other one.
+    expect(response?.ok(), path).toBe(true);
+    expect(new URL(page.url()).pathname, path).toBe(path);
     // The page's own scripts have run by now; a moment for what they start.
     await page.waitForTimeout(500);
     objections.push(...(await seen()).map((o) => `${path}: ${o}`));
   };
 
-  // Signed out: the landing page, sign-in, sign-up, a school's public page.
+  // Signed out: the landing page, sign-in, sign-up, the school search.
   for (const path of ['/', '/login', '/login/phone', '/signup', '/schools']) await visit(path);
   // The owner's screens with the most on them.
-  await page.goto('/dev/login?as=owner');
+  await signIn('owner');
   for (const path of ['/admin', '/admin/families', '/admin/money', '/admin/bot', '/admin/more'])
     await visit(path);
-  // A parent and a freediving club.
-  await page.goto('/dev/login?as=parent');
+  // A parent, an instructor, and a freediving club's owner and diver.
+  await signIn('parent');
   await visit('/parent');
-  await page.goto('/dev/login?as=dive');
-  await visit('/dive');
+  await signIn('instructor');
+  await visit('/instructor');
+  await signIn('diveOwner');
+  await visit('/dive/owner');
+  await signIn('diveCustomer');
+  await visit('/dive/me');
 
   expect(objections).toEqual([]);
 });
