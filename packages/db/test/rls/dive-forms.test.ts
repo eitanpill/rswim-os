@@ -165,13 +165,14 @@ describe('signing a form', () => {
       await expect(
         run(`update dive_form_signatures set review = 'refused' where id = $1`, [row?.id]),
       ).rejects.toThrow(/reviewNotPending/);
-      const [diver] = await run<{ months: number }>(
-        `select (extract(year from age(medical_expires_on, app.today())) * 12
-                 + extract(month from age(medical_expires_on, app.today())))::int as months
+      // Six calendar months from today, the way the database adds them (on Dec 31 that is June 30). Counting the months
+      // back with age() would say 5 on a month's last day.
+      const [diver] = await run<{ six_months: boolean }>(
+        `select medical_expires_on = (app.today() + make_interval(months => 6))::date as six_months
          from dive_divers where id = $1`,
         [d.other],
       );
-      expect(diver?.months).toBe(6);
+      expect(diver?.six_months).toBe(true);
     });
   });
 
