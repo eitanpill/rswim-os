@@ -84,6 +84,9 @@ shifted=(
   "NO_FAKE_STAT=1"
 )
 
+# On this clock Postgres's own timers do not fire while it waits (the library hands it the real clock there): no
+# statement_timeout, no lock_timeout, no deadlock detection. A deadlock that the main CI reports after a second hangs
+# here until CLOCK_LIMIT.
 # Postgres refuses to run as root, so there its programs run as the `postgres` user.
 postgres() {
   if [ "$(id -u)" -eq 0 ]; then
