@@ -19,7 +19,8 @@
         "LD_PRELOAD",
         "FAKETIME",
         "FAKETIME_DONT_FAKE_MONOTONIC",
-        "FAKETIME_FORCE_MONOTONIC_FIX"
+        "FAKETIME_FORCE_MONOTONIC_FIX",
+        "NO_FAKE_STAT"
       ]
     }
   },

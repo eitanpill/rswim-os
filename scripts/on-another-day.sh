@@ -72,12 +72,16 @@ offset=$((target - $(date +%s)))
 # Timers and timeouts keep the real pace: only the calendar moves. The last setting belongs with that choice. Left to
 # decide for itself, the library rewrites the deadline of every timed wait as if the timers' clock had moved too, and
 # the wait ends at once: the browser's threads spin instead of sleeping, and a page takes thirty times longer to load.
+# Files keep their real dates (NO_FAKE_STAT). To shift a file's date the library takes a lock shared by every process of
+# the command; a process stopped while it held it (Node reads stderr's file details again on its way out, inside the
+# signal) waits for itself for ever, and every process that reads a file's details after it waits too.
 shift_by="FAKETIME=$(printf '%+d' "$offset")"
 shifted=(
   "LD_PRELOAD=$lib${LD_PRELOAD:+:$LD_PRELOAD}"
   "$shift_by"
   "FAKETIME_DONT_FAKE_MONOTONIC=1"
   "FAKETIME_FORCE_MONOTONIC_FIX=0"
+  "NO_FAKE_STAT=1"
 )
 
 # Postgres refuses to run as root, so there its programs run as the `postgres` user.
