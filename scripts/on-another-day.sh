@@ -13,7 +13,9 @@
 # keeps running from that moment.
 #
 # Linux only. It needs libfaketime (`apt-get install faketime`) and Postgres's own programs (`initdb`, `pg_ctl`).
-# Settings: CLOCK_TZ (the zone the moment is read in), CLOCK_PG_PORT (5433), CLOCK_PG_BIN, FAKETIME_LIB.
+# Settings: CLOCK_TZ (the zone the moment is read in), CLOCK_PG_PORT (5433), CLOCK_PG_BIN, FAKETIME_LIB, and
+# CLOCK_LIMIT, the most minutes the command may take: past it the script prints what every process on the shifted
+# clock is waiting on (`scripts/waiting-on.sh`), stops them and fails. Without it the command runs as long as it likes.
 # For `pnpm test:e2e` nothing may be listening on port 3100 already: Playwright would reuse that server, and it runs
 # on the real clock. The weekly run of all the suites is `.github/workflows/other-days.yml`.
 set -euo pipefail
@@ -24,7 +26,7 @@ fail() {
 }
 
 if [ $# -lt 2 ]; then
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 when="$1"
@@ -70,13 +72,21 @@ offset=$((target - $(date +%s)))
 # Timers and timeouts keep the real pace: only the calendar moves. The last setting belongs with that choice. Left to
 # decide for itself, the library rewrites the deadline of every timed wait as if the timers' clock had moved too, and
 # the wait ends at once: the browser's threads spin instead of sleeping, and a page takes thirty times longer to load.
+# Files keep their real dates (NO_FAKE_STAT). To shift a file's date the library takes a lock shared by every process of
+# the command; a process stopped while it held it (Node reads stderr's file details again on its way out, inside the
+# signal) waits for itself for ever, and every process that reads a file's details after it waits too.
+shift_by="FAKETIME=$(printf '%+d' "$offset")"
 shifted=(
   "LD_PRELOAD=$lib${LD_PRELOAD:+:$LD_PRELOAD}"
-  "FAKETIME=$(printf '%+d' "$offset")"
+  "$shift_by"
   "FAKETIME_DONT_FAKE_MONOTONIC=1"
   "FAKETIME_FORCE_MONOTONIC_FIX=0"
+  "NO_FAKE_STAT=1"
 )
 
+# On this clock Postgres's own timers do not fire while it waits (the library hands it the real clock there): no
+# statement_timeout, no lock_timeout, no deadlock detection. A deadlock that the main CI reports after a second hangs
+# here until CLOCK_LIMIT.
 # Postgres refuses to run as root, so there its programs run as the `postgres` user.
 postgres() {
   if [ "$(id -u)" -eq 0 ]; then
@@ -127,4 +137,42 @@ on_clock "$("$pg_bin/psql" -h localhost -p "$port" -U rswim -d postgres -Atc \
 
 echo "on-another-day: it is now $(TZ="$zone" date -d "@$expected" '+%A %F %H:%M') in $zone for: $*"
 export TEST_DATABASE_ADMIN_URL="postgresql://rswim:rswim@localhost:$port/postgres"
-env "${shifted[@]}" "$@"
+if [ -z "${CLOCK_LIMIT:-}" ]; then
+  env "${shifted[@]}" "$@"
+  exit
+fi
+
+# Every process on the shifted clock, the database's own aside: each carries the shift in its environment.
+on_the_clock() {
+  local file pid
+  for file in $(grep -lszxF -- "$shift_by" /proc/[0-9]*/environ); do
+    pid="${file#/proc/}"
+    pid="${pid%/environ}"
+    [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = postgres ] || echo "$pid"
+  done
+}
+stop_them() {
+  # shellcheck disable=SC2046
+  kill "$@" $(on_the_clock) 2>/dev/null || true
+}
+trap 'stop_them; exit 130' INT TERM
+
+# With a limit the command runs beside this script, which looks at it once a second. A command that is still running
+# when the limit passes got stuck somewhere: what each of its processes is waiting on is the only trace of where.
+env "${shifted[@]}" "$@" &
+command=$!
+SECONDS=0
+while kill -0 "$command" 2>/dev/null; do
+  if [ "$SECONDS" -ge $((CLOCK_LIMIT * 60)) ]; then
+    echo "on-another-day: still running after $CLOCK_LIMIT minutes (CLOCK_LIMIT). It is stopped, after this:" >&2
+    # shellcheck disable=SC2046
+    "$(dirname "$0")/waiting-on.sh" $(on_the_clock) >&2 || true
+    stop_them
+    sleep 3
+    stop_them -9
+    echo "on-another-day: stopped: the command did not end in $CLOCK_LIMIT minutes (CLOCK_LIMIT)" >&2
+    exit 124
+  fi
+  sleep 1
+done
+wait "$command"

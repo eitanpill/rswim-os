@@ -56,7 +56,8 @@ A test must not pass or fail by the calendar. `scripts/on-another-day.sh '<momen
 if it were another day or hour (the tests, a throwaway Postgres and the browser share one shifted clock; Linux, needs
 `faketime`), for example `scripts/on-another-day.sh 'saturday 10:30' pnpm test`. `.github/workflows/other-days.yml`
 runs every suite that way each Tuesday (a Saturday morning, a Friday night, both midnights, the month's last day, a
-day five weeks ahead) and opens an issue when one fails.
+day five weeks ahead) and opens an issue when one fails. With `CLOCK_LIMIT=<minutes>` a command that is still running
+by then is stopped, after `scripts/waiting-on.sh` has printed what each of its processes was waiting on.
 
 Local demo login without Supabase: `RSWIM_DEV_AUTH=1 pnpm --filter @rswim/web dev`, then pick a persona on `/login`.
 It is refused on Vercel production deployments. The web app also needs `DATABASE_URL` (it queries as the signed-in user).

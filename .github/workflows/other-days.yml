@@ -4,8 +4,8 @@ name: Other days and hours
 # night, the minutes before midnight in Israel and in UTC, the last day of the month, and a day five weeks ahead. A
 # test that passes or fails by the calendar shows here on a weekday morning, with time to fix it, and not on the day
 # itself; a date fixed in a test or in the demo data shows five weeks before it arrives. Runs every Tuesday, on demand
-# (optionally at one moment of your choice), and on a pull request that changes this workflow or the script. The
-# weekly run opens an issue when a suite fails. It is not part of CI.
+# (optionally at one moment of your choice), and on a pull request that changes this workflow or the scripts. The
+# weekly run opens an issue when a suite fails or gets stuck. It is not part of CI.
 on:
   schedule:
     - cron: '41 4 * * 2'
@@ -21,6 +21,7 @@ on:
     paths:
       - .github/workflows/other-days.yml
       - scripts/on-another-day.sh
+      - scripts/waiting-on.sh
 
 permissions:
   contents: read
@@ -68,17 +69,22 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install the clock library and Postgres's own programs
+      - name: Install the clock library, Postgres's own programs and a debugger
         run: |
           sudo apt-get update
-          sudo apt-get install -y faketime
+          sudo apt-get install -y faketime gdb
           test -x /usr/lib/postgresql/16/bin/initdb || sudo apt-get install -y postgresql-16
           sudo locale-gen en_US.UTF-8
       - name: Run the tests at that moment
         env:
           WHEN: ${{ matrix.when }}
+          # Minutes, about three times what the step takes. A run still going by then got stuck: the script prints
+          # what each process is waiting on and fails the job, where the job's own time limit would cut it off
+          # without a word and without an issue.
+          CLOCK_LIMIT: 10
         # Every package runs, also after one of them fails: the list of what depends on the calendar comes out whole.
-        run: scripts/on-another-day.sh "$WHEN" pnpm exec turbo run test --continue
+        # Each line is printed as it comes, under its package's name: a package that gets stuck has shown how far it got.
+        run: scripts/on-another-day.sh "$WHEN" pnpm exec turbo run test --continue --log-order=stream
 
   e2e:
     name: End-to-end tests (${{ matrix.when }})
@@ -98,15 +104,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rswim/web exec playwright install --with-deps chromium
-      - name: Install the clock library and Postgres's own programs
+      - name: Install the clock library, Postgres's own programs and a debugger
         run: |
           sudo apt-get update
-          sudo apt-get install -y faketime
+          sudo apt-get install -y faketime gdb
           test -x /usr/lib/postgresql/16/bin/initdb || sudo apt-get install -y postgresql-16
           sudo locale-gen en_US.UTF-8
       - name: Run the tests at that moment
         env:
           WHEN: ${{ matrix.when }}
+          CLOCK_LIMIT: 18
         run: scripts/on-another-day.sh "$WHEN" pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -136,6 +143,6 @@ jobs:
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh api --method POST "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="The weekly run of the test suites on a shifted clock failed: $run
 
-          Each failed job names its moment (a Saturday morning, a Friday night, just before midnight, the last day of the month, a day five weeks ahead). To see it locally: \`scripts/on-another-day.sh '<the moment>' pnpm test\` (or \`pnpm test:e2e\`). Fix the test or the code so the result does not depend on the calendar, and close this issue once the run is green again.
+          Each failed job names its moment (a Saturday morning, a Friday night, just before midnight, the last day of the month, a day five weeks ahead). To see it locally: \`scripts/on-another-day.sh '<the moment>' pnpm test\` (or \`pnpm test:e2e\`). Fix the test or the code so the result does not depend on the calendar, and close this issue once the run is green again. A job whose log ends with 'the command did not end in N minutes' got stuck and did not fail a test: the lines before it say what each process was waiting on.
 
-          בעברית: ההרצה השבועית של הבדיקות עם שעון מוזז נכשלה. כלומר יש בדיקה שהתוצאה שלה תלויה ביום או בשעה (למשל שבת, שישי בערב, חצות, סוף החודש או תאריך בעוד חמישה שבועות). צריך לתקן אותה לפני שהיום הזה מגיע, ולסגור את הפנייה אחרי שההרצה חוזרת לירוק."
+          בעברית: ההרצה השבועית של הבדיקות עם שעון מוזז נכשלה. כלומר יש בדיקה שהתוצאה שלה תלויה ביום או בשעה (למשל שבת, שישי בערב, חצות, סוף החודש או תאריך בעוד חמישה שבועות). צריך לתקן אותה לפני שהיום הזה מגיע, ולסגור את הפנייה אחרי שההרצה חוזרת לירוק. אם כתוב בהרצה שהיא לא הסתיימה בזמן, היא נתקעה ולא נכשלה בבדיקה, והיומן שלה מפרט במה כל תהליך חיכה."
