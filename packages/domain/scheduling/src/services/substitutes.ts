@@ -302,6 +302,18 @@ export async function advanceSubstituteWaves(tx: Tx, ctx: ServiceContext, now: D
   return { advanced, unfilled };
 }
 
+/**
+ * Answers to one request take their turn. An accept locks its offer, then the request, then withdraws the other offers;
+ * two instructors accepting at the same moment would each hold their own offer and wait for the other's, and the
+ * database would end one of them with a deadlock instead of "someone got there first". Taking this lock before any row
+ * makes the second wait for the first, and then find its offer withdrawn. Released when the transaction ends.
+ */
+async function waitForRequestTurn(tx: Tx, requestId: string) {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`substitute:${requestId}`}, 0))`,
+  );
+}
+
 export const OfferAnswer = z.object({
   offerId: z.uuid(),
   accept: z.preprocess((v) => v === 'true' || v === true, z.boolean()),
@@ -319,6 +331,11 @@ export async function answerSubstituteOffer(
   raw: OfferAnswer,
 ) {
   const input = OfferAnswer.parse(raw);
+  const [offer] = await tx
+    .select({ requestId: substituteOffers.requestId })
+    .from(substituteOffers)
+    .where(eq(substituteOffers.id, input.offerId));
+  if (offer) await waitForRequestTurn(tx, offer.requestId);
   let row: { id: string; requestId: string } | undefined;
   try {
     [row] = await tx
@@ -392,6 +409,7 @@ export async function applySubstitute(
 
 /** The office withdraws an open request (the instructor can teach after all). */
 export async function cancelSubstituteRequest(tx: Tx, id: string) {
+  await waitForRequestTurn(tx, id);
   const updated = await tx
     .update(substituteRequests)
     .set({ status: 'cancelled', nextWaveAt: null })
