@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { SchoolDatabaseNotReady } from '@rswim/db/tenants';
 import { enterSchool, leaveSchool } from '@rswim/domain-platform/support';
 import { DEV_COOKIE, devCookieValue } from '@/lib/auth/dev';
+import { platformAccess, SECOND_FACTOR_PATH } from '@/lib/auth/platform';
 import { getSession } from '@/lib/auth/session';
 import { db, dbFor } from '@/lib/db';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -19,7 +20,9 @@ const setDevCookie = async (value: string) =>
  */
 export async function enterSchoolAction(fd: FormData): Promise<void> {
   const session = await getSession();
-  if (!session?.isPlatformAdmin) redirect('/');
+  const access = platformAccess(session);
+  if (access === 'secondFactor') redirect(SECOND_FACTOR_PATH);
+  if (access !== 'ok' || !session) redirect('/');
   let entered;
   try {
     entered = await enterSchool(

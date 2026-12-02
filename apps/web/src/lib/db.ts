@@ -10,6 +10,7 @@ import {
 import { mirrorUsers, syncUp } from '@rswim/domain-platform/sync';
 import type { ServiceContext } from '@rswim/domain-core';
 import { getSession } from './auth/session';
+import { platformAccess, SECOND_FACTOR_PATH } from './auth/platform';
 import type { Session } from './auth/types';
 
 /**
@@ -67,7 +68,11 @@ export async function withSignedIn<T>(
 ): Promise<T> {
   const session = await getSession();
   if (!session) redirect('/login');
-  if (opts.platform && !session.isPlatformAdmin) redirect('/');
+  if (opts.platform) {
+    const access = platformAccess(session);
+    if (access === 'secondFactor') redirect(SECOND_FACTOR_PATH);
+    if (access !== 'ok') redirect('/');
+  }
   return asUser(opts.database ?? db(), { sub: session.userId, org_id: null }, (tx) =>
     fn(tx, { orgId: '', userId: session.userId }, session),
   );

@@ -13,5 +13,6 @@ export function sessionFromClaims(claims: unknown): Session | null {
     permissions: c.permissions,
     isPlatformAdmin: c.is_platform_admin,
     mode: 'supabase',
+    secondFactor: (claims as { aal?: unknown }).aal === 'aal2',
   };
 }

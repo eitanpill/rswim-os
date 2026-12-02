@@ -3,11 +3,14 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { icons } from '@/components/icons';
+import { platformAccess, SECOND_FACTOR_PATH } from '@/lib/auth/platform';
 import { getSession } from '@/lib/auth/session';
 
 export default async function PlatformLayout({ children }: { children: ReactNode }) {
   const session = await getSession();
-  if (!session?.isPlatformAdmin) redirect('/');
+  const access = platformAccess(session);
+  if (access === 'secondFactor') redirect(SECOND_FACTOR_PATH);
+  if (access !== 'ok' || !session) redirect('/');
   const t = await getTranslations('platform.nav');
   return (
     <AppShell

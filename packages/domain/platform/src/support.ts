@@ -208,6 +208,34 @@ export async function leaveSchool(
   return true;
 }
 
+/** How long a support visit stays open. A visit someone forgot ends by itself after this. */
+export const SUPPORT_VISIT_MINUTES = 60;
+
+/**
+ * Ends every visit that has been open longer than `SUPPORT_VISIT_MINUTES` (the worker runs it every few minutes):
+ * the owner membership it added goes away and the school's audit log gets the exit, as when the admin leaves.
+ * Returns how many visits it ended.
+ */
+export async function expireSupportVisits(
+  control: Db,
+  schoolDb: SchoolDb,
+  now: Date = new Date(),
+): Promise<number> {
+  const due = await control.transaction((tx) =>
+    rows<{ userId: string; organizationId: string }>(
+      tx,
+      sql`select user_id "userId", organization_id "organizationId" from platform_support_sessions
+          where ended_at is null
+            and started_at <= ${now.toISOString()}::timestamptz - make_interval(mins => ${SUPPORT_VISIT_MINUTES})`,
+    ),
+  );
+  let ended = 0;
+  for (const v of due) {
+    if (await leaveSchool(control, schoolDb, v.userId, v.organizationId)) ended++;
+  }
+  return ended;
+}
+
 /**
  * Records one change the admin saved inside a school during a visit (the screen and the names of the fields, never
  * their values). Runs in the same transaction as the change, as the admin, so it lands in the school's audit log.
@@ -249,4 +277,28 @@ export async function recentSupportVisits(
           order by s.started_at desc limit ${limit}`,
     ),
   );
+}
+
+/** How long the owner's home keeps showing that the platform's support team was inside. */
+export const SUPPORT_NOTICE_DAYS = 7;
+
+/**
+ * The platform's support visits to the current school in the last week, newest first, read from the school's own
+ * audit log as the signed-in user (an owner, or anyone allowed to read the log; everyone else gets none).
+ */
+export async function supportVisitsHere(
+  tx: Tx,
+  now: Date = new Date(),
+): Promise<{ at: Date; ended: Date | null }[]> {
+  const found = await rows<{ at: string; ended: string | null }>(
+    tx,
+    sql`select e.at, (select min(x.at) from audit_log x
+                       where x.organization_id = e.organization_id and x.action = 'support_exit'
+                         and x.subject_id = e.subject_id) ended
+          from audit_log e
+         where e.organization_id = app.current_org() and e.action = 'support_enter'
+           and e.at > ${now.toISOString()}::timestamptz - make_interval(days => ${SUPPORT_NOTICE_DAYS})
+         order by e.at desc limit 5`,
+  );
+  return found.map((r) => ({ at: new Date(r.at), ended: r.ended ? new Date(r.ended) : null }));
 }

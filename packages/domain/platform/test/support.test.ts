@@ -9,10 +9,13 @@ import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import { DomainError } from '@rswim/domain-core';
 import {
   enterSchool,
+  expireSupportVisits,
   leaveSchool,
+  SUPPORT_VISIT_MINUTES,
   openSupportVisit,
   recentSupportVisits,
   recordSupportWrite,
+  supportVisitsHere,
 } from '../src/support';
 
 let t: TestDatabase;
@@ -141,6 +144,18 @@ describe('support access in a shared school', () => {
     expect(visits[0]?.endedAt).not.toBeNull();
   });
 
+  it("the school's owner sees the visit on her home for a week; others in the school do not", async () => {
+    const asOwner = (now?: Date) =>
+      asUser(t.db, { sub: ownerUser, org_id: shared }, (tx) => supportVisitsHere(tx, now));
+    const seen = await asOwner();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen[0]?.ended).not.toBeNull();
+    expect(await asOwner(new Date(Date.now() + 8 * 86_400_000))).toEqual([]);
+    expect(
+      await asUser(t.db, { sub: stranger, org_id: shared }, (tx) => supportVisitsHere(tx)),
+    ).toEqual([]);
+  });
+
   it('puts back a role the admin already had there', async () => {
     await t.pool.query(
       `insert into memberships (organization_id, user_id, role) values ($1, $2, 'instructor')`,
@@ -154,6 +169,27 @@ describe('support access in a shared school', () => {
         admin,
       ]),
     ).toEqual([{ role: 'instructor' }]);
+  });
+
+  it('a visit left open ends by itself after an hour, and not before', async () => {
+    await t.pool.query(`delete from memberships where organization_id = $1 and user_id = $2`, [
+      shared,
+      admin,
+    ]);
+    const r = await enterSchool(t.db, schoolDb, admin, shared);
+    const started = new Date();
+    const later = (min: number) => new Date(started.getTime() + min * 60_000);
+    expect(await expireSupportVisits(t.db, schoolDb, later(SUPPORT_VISIT_MINUTES - 1))).toBe(0);
+    expect(await openSupportVisit(t.db, admin, shared)).toMatchObject({ id: r.visitId });
+    expect(await expireSupportVisits(t.db, schoolDb, later(SUPPORT_VISIT_MINUTES + 1))).toBe(1);
+    expect(await openSupportVisit(t.db, admin, shared)).toBeNull();
+    expect(
+      await q(t, `select 1 from memberships where organization_id = $1 and user_id = $2`, [
+        shared,
+        admin,
+      ]),
+    ).toEqual([]);
+    expect(await expireSupportVisits(t.db, schoolDb, later(SUPPORT_VISIT_MINUTES + 2))).toBe(0);
   });
 });
 

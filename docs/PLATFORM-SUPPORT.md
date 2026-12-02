@@ -12,6 +12,12 @@ remove anything the owner can. A red banner on every screen names the school and
 - Leaving (`leaveSchool`) removes that membership, or puts back the role the admin already had there, and the token
   stops pointing at the school. Entering another school leaves the previous one first: one school at a time.
 - Only platform admins: the server action checks the session, and the database step re-reads `platform_admins` live.
+- A second factor first: on Supabase sign-in the console, its actions and "enter the school" need a session that
+  passed an authenticator-app code (`aal2`, `platformAccess` in `apps/web/src/lib/auth/platform.ts`). Without one the
+  admin is sent to `/me/security`, which adds the app (QR code) the first time and asks for its code after that.
+  Dev sign-in is exempt.
+- A visit lasts at most an hour (`SUPPORT_VISIT_MINUTES`): the worker (`platform-support-expiry`, every ten minutes)
+  ends older visits exactly as the exit button does.
 - A school with its own database: the membership is written there (the admin's sign-in row is mirrored first) and
   the platform's directory is updated (`syncUp`), so it works the same for shared and dedicated schools.
 
@@ -22,6 +28,8 @@ remove anything the owner can. A red banner on every screen names the school and
 - The school's own `audit_log`: `support_enter` and `support_exit`, and `support_write` for each form the admin saved
   during the visit (the screen's path and the field names, never the values; `runForm` in `apps/web/src/lib/forms.ts`).
   Row-level audit triggers on core tables also carry the admin as the actor.
+- The owner sees it: for a week after a visit her home (`/admin`, the club's owner bridge) says when the support team
+  entered and left (`supportVisitsHere`, read from the school's audit log).
 
 ## Privacy
 
@@ -32,5 +40,5 @@ but it means a platform admin can see and change the school's customers' data. U
 
 ## Known limits
 
-- A visit has no automatic time limit yet: it ends when the admin presses the exit button or enters another school.
+- The owner is told on her home screen, not by message.
 - Server actions that do not go through `runForm` are covered only by the row-level audit triggers.

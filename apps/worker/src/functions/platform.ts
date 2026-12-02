@@ -23,6 +23,7 @@ import {
 import { FakeDnsResolver, SystemDnsResolver, type DnsResolver } from '@rswim/integrations';
 import { SchoolDatabaseNotReady } from '@rswim/db/tenants';
 import { syncDown } from '@rswim/domain-platform/tenancy';
+import { expireSupportVisits } from '@rswim/domain-platform/support';
 import { getDb, inngest, log, router } from '../client';
 import { withDatabase } from '../tenancy';
 import { platformInvoicing, platformPaymentProvider } from '../providers';
@@ -228,5 +229,23 @@ export const platformDaily = inngest.createFunction(
       verified += r.verified;
     }
     return { today, changed, verified };
+  },
+);
+
+/**
+ * Every ten minutes: a support visit left open for an hour ends by itself, exactly as if the admin had pressed exit
+ * (the owner membership it added goes away and the exit is audited).
+ */
+export const platformSupportExpiry = inngest.createFunction(
+  {
+    id: 'platform-support-expiry',
+    triggers: [{ cron: '*/10 * * * *' }],
+    concurrency: { limit: 1 },
+  },
+  async ({ step }) => {
+    const ended = await step.run('end-old-visits', () =>
+      expireSupportVisits(getDb(), (orgId) => router().forOrg(orgId)),
+    );
+    return { ended };
   },
 );
