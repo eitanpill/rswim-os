@@ -1,0 +1,11 @@
+# The workflows' actions are pinned to a commit (the version tag is in a comment beside it). Dependabot proposes the
+# new commit when an action releases, so the pins do not go stale.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
