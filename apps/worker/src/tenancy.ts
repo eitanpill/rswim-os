@@ -33,6 +33,7 @@ export const CONTROL_ONLY = new Set([
   'platform-daily',
   'platform-provision-database',
   'platform-sync-school',
+  'platform-support-expiry',
 ]);
 
 const STEP_METHODS = new Set([

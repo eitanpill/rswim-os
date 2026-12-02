@@ -7753,5 +7753,30 @@
     "stepsShowAll": "See all the steps",
     "toChatsShort": "Chats",
     "nothingWaiting": "No conversations are waiting for you"
+  },
+  "security": {
+    "title": "Two-step sign-in",
+    "setupTitle": "Add an authenticator app",
+    "checkTitle": "Code from your app",
+    "setupWhy": "The platform console and entering schools ask for a code from an app on your phone, besides the usual sign-in. You add the app once.",
+    "checkWhy": "To continue to the platform console, type the code your authenticator app shows now.",
+    "start": "Add the app",
+    "stepApp": "Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or 1Password).",
+    "stepScan": "Scan the code below.",
+    "stepCode": "Type the six digits the app shows.",
+    "qrAlt": "Code to scan with your authenticator app",
+    "byHand": "Can't scan? Type this key in the app:",
+    "code": "Code from the app",
+    "confirm": "Confirm",
+    "codeShape": "The code is six digits",
+    "codeWrong": "That code is wrong or has expired. Try the next code the app shows.",
+    "startFailed": "We couldn't start. Try again in a moment.",
+    "unavailable": "Two-step sign-in isn't available here.",
+    "notice": {
+      "title": "The Aqua Swim support team entered your account",
+      "visit": "{from} to {to}",
+      "visitOpen": "From {from}, still inside",
+      "hint": "Every change saved during the visit is logged. Didn't ask for help? Write to us right away."
+    }
   }
 }

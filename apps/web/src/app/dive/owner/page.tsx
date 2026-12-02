@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { clubRecords, ownerBridge } from '@rswim/domain-dive';
 import { withSession } from '@/lib/db';
+import { SupportVisitNotice } from '@/components/support-visit-notice';
 import { requireDivePage } from '../_ui/access';
 import { DEFAULT_DIVE_RULES } from '@rswim/contracts';
 import { DepthLadder, Donut, HBars, StackedBars } from '../_ui/charts';
@@ -61,6 +62,7 @@ export default async function OwnerBridge() {
   return (
     <div className="flex flex-col gap-5" data-testid="owner-bridge">
       <SetupNudge />
+      <SupportVisitNotice />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <section
           className="bg-ocean relative flex min-h-56 flex-col justify-between overflow-hidden rounded-3xl p-5 text-white md:p-7"

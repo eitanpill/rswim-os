@@ -46,6 +46,7 @@ import {
   platformDaily,
   platformMonthlyBilling,
   platformSchoolCreated,
+  platformSupportExpiry,
 } from './platform';
 import { diveDailyReminders } from './dive';
 import { commsGhlBridgeCheck, commsGhlBridgePull } from './ghl-bridge';
@@ -82,6 +83,7 @@ export const functions = [
   platformBillSchool,
   platformMonthlyBilling,
   platformDaily,
+  platformSupportExpiry,
   institutionsPrintInvoice,
   institutionsPrintReceipt,
   corePing,

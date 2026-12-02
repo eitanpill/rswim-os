@@ -18,6 +18,7 @@ import { icons } from '@/components/icons';
 import { TodayLine } from '@/components/today-card';
 import { getSession } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
+import { SupportVisitNotice } from '@/components/support-visit-notice';
 import { greeting } from '@/lib/greeting';
 import { insightDetailLines, insightText } from '@/lib/insights';
 import { dismissInsightAction, refreshInsightsAction } from './actions';
@@ -89,6 +90,7 @@ export default async function CommandCenter() {
   return (
     <>
       <PageHeader title={t('title')} subtitle={<TodayLine />} />
+      <SupportVisitNotice />
       <div className="grid gap-4 md:grid-cols-2" data-testid="home-grid">
         <Card className="md:col-span-2" data-testid="home-waiting">
           <p className="mb-1 text-sm text-ink-muted">{hello}</p>
