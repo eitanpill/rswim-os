@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sendCodeError, verifyCodeError } from './sms-errors';
+import { sendCodeError, sendEmailCodeError, verifyCodeError } from './sms-errors';
 
 describe('phone sign-in errors', () => {
   it('tells the person to wait when the SMS limit is reached', () => {
@@ -19,5 +19,12 @@ describe('phone sign-in errors', () => {
     expect(verifyCodeError('otp_expired')).toBe('code_expired');
     expect(verifyCodeError('invalid_credentials')).toBe('code');
     expect(verifyCodeError(undefined)).toBe('code');
+  });
+
+  it('maps email code failures to their own messages', () => {
+    expect(sendEmailCodeError('over_email_send_rate_limit')).toBe('email_wait');
+    expect(sendEmailCodeError('email_address_invalid')).toBe('email');
+    expect(sendEmailCodeError('unexpected_failure')).toBe('email_failed');
+    expect(sendEmailCodeError(undefined)).toBe('email_failed');
   });
 });

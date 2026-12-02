@@ -8,6 +8,7 @@ import { signInWithPassword } from './actions';
 import { DiveLanding } from './dive-landing';
 import { hostBranding, inputClass, LoginFrame } from './login-frame';
 import { inNativeApp } from '@/lib/native-app-server';
+import { loginChannel } from '@/lib/auth/login-channel';
 
 export default async function LoginPage({
   searchParams,
@@ -59,7 +60,7 @@ export default async function LoginPage({
         href="/login/phone"
         className="mt-4 block text-center font-medium text-brand-ink underline-offset-4 hover:underline"
       >
-        {t('parentsLink')}
+        {loginChannel() === 'email' ? t('parentsLinkEmail') : t('parentsLink')}
       </Link>
       {(await hostBranding()) || (await inNativeApp()) ? null : (
         <Link

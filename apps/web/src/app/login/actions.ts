@@ -4,8 +4,9 @@ import { PhoneE164 } from '@rswim/contracts';
 import { clubForJoin } from '@rswim/domain-dive';
 import { schoolPublic } from '@rswim/domain-platform';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { dbForSlug, withAnon } from '@/lib/db';
-import { sendCodeError, verifyCodeError } from '@/lib/auth/sms-errors';
+import { sendCodeError, sendEmailCodeError, verifyCodeError } from '@/lib/auth/sms-errors';
 import { safeInternalPath } from '@/lib/safe-path';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -79,4 +80,48 @@ export async function verifyPhoneCode(formData: FormData) {
   if (error)
     redirect(phonePage({ phone: phone.data, error: verifyCodeError(error.code), join, invite }));
   redirect(invite ? `/i/${invite}` : join ? `/join/${join}` : '/');
+}
+
+const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
+
+/** Where a signed-in visitor goes next: back to the club's join link, or home. */
+const afterCode = (join: string | null) => (join ? `/join/${join}` : '/');
+
+/**
+ * While SMS waits on the provider (`RSWIM_LOGIN_CODE=email`): the same one-time code, by email. A new address becomes
+ * an account, like a new phone does; Supabase's email templates must carry `{{ .Token }}`.
+ */
+export async function sendEmailCode(formData: FormData) {
+  const join = await joiningClub(formData.get('join'));
+  const email = Email.safeParse(String(formData.get('email') ?? ''));
+  if (!email.success) redirect(phonePage({ error: 'email', join, invite: null }));
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null }));
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.data,
+    options: { shouldCreateUser: true },
+  });
+  if (error) {
+    console.error('email sign-in: sending the code failed', {
+      code: error.code,
+      status: error.status,
+    });
+    redirect(phonePage({ error: sendEmailCodeError(error.code), join, invite: null }));
+  }
+  redirect(phonePage({ email: email.data, join, invite: null }));
+}
+
+export async function verifyEmailCode(formData: FormData) {
+  const join = await joiningClub(formData.get('join'));
+  const email = Email.safeParse(String(formData.get('email') ?? ''));
+  const token = String(formData.get('code') ?? '').trim();
+  if (!email.success) redirect(phonePage({ error: 'email', join, invite: null }));
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null }));
+  const { error } = await supabase.auth.verifyOtp({ email: email.data, token, type: 'email' });
+  if (error)
+    redirect(
+      phonePage({ email: email.data, error: verifyCodeError(error.code), join, invite: null }),
+    );
+  redirect(afterCode(join));
 }
