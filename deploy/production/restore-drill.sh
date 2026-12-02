@@ -2,7 +2,7 @@
 # Backup and restore drill. Takes a logical backup of SOURCE_DATABASE_URL (pg_dump, read-only on the source),
 # restores it into a throwaway database on DRILL_ADMIN_URL, compares row counts of the tables that matter, then drops
 # the throwaway database. Run it monthly against staging, and before the pilot against production
-# (docs/saas/BACKUPS.md). The dump file is deleted at the end: it may hold real families' data.
+# (docs/saas/DEPLOY.md, "Backups and the restore drill"). The dump file is deleted at the end: it may hold real families' data.
 #
 #   SOURCE_DATABASE_URL=postgresql://...  DRILL_ADMIN_URL=postgresql://user:pass@host:5432/postgres \
 #     deploy/production/restore-drill.sh

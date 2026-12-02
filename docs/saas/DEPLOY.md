@@ -190,3 +190,34 @@ Until a provider's account exists, staging keeps its fake on (`RSWIM_GROW_FAKE=1
   database owner's connection string (row counts must see past RLS).
 - A real restore: Supabase → Database → Backups → Restore (or PITR to a moment), with the worker scaled to zero (or
   `RSWIM_SKIP_RELEASE=1`) until the restore finishes.
+- Each drill is written down below: the date, what was restored from, the row counts matched or not, and how long it
+  took. A backup counts as verified only once a drill on production passed.
+
+| Date | Source | Restored into | Result | Time |
+| ---- | ------ | ------------- | ------ | ---- |
+
+### The master key
+
+`RSWIM_MASTER_KEY` wraps every school's data key (`packages/domain/core/src/crypto.ts`). A database backup without it
+restores the tables but not the sealed fields: processor and WhatsApp secrets, ID numbers, GHL tokens. So the key is
+backed up apart from the database, by Pit:
+
+- Production's key lives in the web app's environment (Vercel) and the worker's (Railway), and in two copies kept
+  outside both: Pit's password manager and one offline copy. Never in the repository, a chat, a document or a ticket.
+- Staging and the demo use keys of their own; a production key is never copied to them.
+- Changing the key is not built yet (every school's data key would have to be wrapped again). If it ever leaks, stop
+  and plan that first: replacing it in the environment alone makes every sealed field unreadable.
+
+### Releases
+
+Production moves only through `promote.yml` (Actions → Promote to production). The `production` environment must have
+Pit as a required reviewer (GitHub → Settings → Environments → production → Required reviewers): then a release waits
+in Actions until he approves it, whoever started it. Check it after any change to the repository's settings: without
+the rule the release goes out at once. Rolling back is the same workflow with an older commit of main as `ref`, as long
+as no database migration lies between the two (look in `packages/db/migrations`).
+
+The production worker is built from `deploy/demo/Dockerfile` (Railway reads one `railway.json` for every service) and
+becomes the worker only through the service variable `RSWIM_IMAGE=worker`. Without it Railway builds the sales demo
+in its place, which answers its health check but runs no production jobs. After every release, check that the worker's
+deploy log shows the worker starting (migrations, then the Inngest functions), not Postgres and the demo seed.
+

@@ -24,14 +24,17 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           fetch-depth: 0
       - name: Pick the commit
         id: pick
+        env:
+          REF: ${{ inputs.ref || 'origin/main' }}
         run: |
-          sha=$(git rev-parse "${{ inputs.ref || 'origin/main' }}^{commit}")
+          [[ "$REF" =~ ^[0-9A-Za-z._/-]+$ ]] || { echo "::error::not a commit or branch name"; exit 1; }
+          sha=$(git rev-parse --verify --end-of-options "$REF^{commit}")
           git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Check CI passed on that commit
