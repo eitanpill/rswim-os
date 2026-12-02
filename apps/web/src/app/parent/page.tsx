@@ -1,6 +1,11 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Avatar, buttonVariants, Card, CardTitle, EmptyState, Hero } from '@rswim/ui';
+import type { ReactNode } from 'react';
+import { childProgress } from '@rswim/domain-attendance';
+import { balanceOfHousehold } from '@rswim/domain-billing';
+import { Avatar, buttonVariants, Card, CardTitle, cn, Hero } from '@rswim/ui';
+import { ProgressRing } from '@/components/progress-ring';
+import { money } from '@/lib/billing';
 import { sessionWhen } from '@/lib/attendance';
 import { requireSurface } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
@@ -10,13 +15,28 @@ import { icons } from '@/components/icons';
 import { familyOverview } from './family';
 
 /**
- * Parent portal home (brief §6.13). A greeting with the next lesson up top (one tap to say "we won't come"), then
- * what waits on the family (forms, makeups), then the children.
+ * Parent portal home (brief §6.13). A greeting with the next lesson up top (one tap to say "we won't come"), the
+ * children in one row with their progress on their level, and one list of what waits on the family (forms, makeups
+ * to book, money owed).
  */
 export default async function ParentHome() {
   const t = await getTranslations('parent.home');
   const session = await requireSurface('parent');
-  const data = await withSession((tx) => familyOverview(tx));
+  const fmt = await money();
+  const data = await withSession(async (tx) => {
+    const overview = await familyOverview(tx);
+    if (!overview) return null;
+    const [progress, balance] = await Promise.all([
+      childProgress(
+        tx,
+        overview.family.students.map((s) => ({ id: s.id, levelId: s.levelId })),
+      ),
+      balanceOfHousehold(tx, overview.family.household.id),
+    ]);
+    return { ...overview, progress, balance };
+  });
+  const progress = new Map(data?.progress.map((p) => [p.studentId, p]) ?? []);
+  const balance = data?.balance ?? 0;
   const next = data?.lessons
     .flatMap((l) => l.sessions.slice(0, 1).map((s) => ({ s, name: l.student.firstName })))
     .sort((a, b) => a.s.startsAt.getTime() - b.s.startsAt.getTime())[0];
@@ -79,95 +99,143 @@ export default async function ParentHome() {
           )}
         </Hero>
 
-        {due > 0 ? (
-          <Link
-            href="/parent/documents"
-            className="lift flex items-center gap-3 rounded-card border border-warn/50 bg-warn/10 p-4"
-            data-testid="forms-due"
-          >
-            <span
-              aria-hidden
-              className="pop-in grid size-10 place-items-center rounded-full bg-warn/25 text-warn-ink [&_svg]:size-5"
-            >
-              {icons.pen}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{t('formsDue', { n: due })}</span>
-              <span className="text-sm text-ink-muted">{t('formsHint')}</span>
-            </span>
-            <span className={buttonVariants({ size: 'sm' })}>{t('signForms')}</span>
-          </Link>
-        ) : null}
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card data-testid="parent-children">
-            <CardTitle icon={icons.families}>{t('children')}</CardTitle>
-            <ul className="stagger flex flex-col gap-2">
-              {data?.family.students.map((s) => (
-                <li key={s.id}>
-                  <Link
-                    href={`/parent/child/${s.id}`}
-                    className="lift flex min-h-tap items-center gap-3 rounded-2xl border border-line p-3 hover:border-brand-500"
-                  >
-                    <Avatar name={s.firstName} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{s.firstName}</span>
-                      <span className="text-sm text-ink-muted">{t('childCard')}</span>
+        <ul
+          className="stagger grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2"
+          data-testid="parent-children"
+          aria-label={t('children')}
+        >
+          {data?.family.students.map((s) => {
+            const p = progress.get(s.id);
+            const done = p?.skills.filter((k) => k.achievedOn).length ?? 0;
+            return (
+              <li key={s.id}>
+                <Link
+                  href={`/parent/child/${s.id}`}
+                  className="lift flex min-h-tap items-center gap-3 rounded-card border border-line/70 bg-surface-raised p-3 shadow-[var(--shadow-soft)] hover:border-brand-500"
+                >
+                  <Avatar name={s.firstName} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{s.firstName}</span>
+                    <span className="block truncate text-sm text-ink-muted">
+                      {p?.levelName ?? t('childCard')}
                     </span>
-                    <svg
-                      aria-hidden
-                      viewBox="0 0 24 24"
-                      className="size-5 text-ink-muted rtl:-scale-x-100"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="m9 6 6 6-6 6" />
-                    </svg>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <Link
-              href="/parent/pass"
-              className={`${buttonVariants({ variant: 'soft', size: 'sm' })} mt-3`}
+                  </span>
+                  {p?.levelName && p.skills.length ? (
+                    <ProgressRing
+                      small
+                      done={done}
+                      total={p.skills.length}
+                      label={t('childProgress', { done, total: p.skills.length })}
+                    />
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+
+        <Card data-testid="parent-waiting">
+          <CardTitle icon={icons.inbox}>{t('waiting')}</CardTitle>
+          {due === 0 && open.length === 0 && balance <= 0 ? (
+            <p
+              className="flex items-center gap-2 text-ink-muted"
+              data-testid="parent-nothing-waiting"
             >
-              <span aria-hidden className="[&_svg]:size-5">
-                {icons.ticket}
+              <span aria-hidden className="text-ok-ink [&_svg]:size-5">
+                {icons.check}
               </span>
-              {t('pass')}
-            </Link>
-          </Card>
-
-          <Card data-testid="parent-credits">
-            <CardTitle icon={icons.swap}>{t('makeups')}</CardTitle>
-            {open.length === 0 ? (
-              <EmptyState art="/illustrations/rubber-duck.webp" title={t('noCredits')}>
-                {t('noCreditsHint')}
-              </EmptyState>
-            ) : (
-              <ul className="stagger flex flex-col gap-2">
-                {open.map((c) => (
-                  <li
-                    key={c.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line p-3"
-                  >
-                    <span>
-                      {t('credit', { name: name.get(c.studentId) ?? '', until: dmy(c.expiresOn) })}
-                    </span>
-                    <Link
-                      href={`/parent/makeup/${c.id}`}
-                      className={buttonVariants({ size: 'sm' })}
-                    >
-                      {t('bookMakeup')}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
+              {t('nothingWaiting')}
+            </p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line" data-testid="parent-credits">
+              {due > 0 ? (
+                <WaitRow
+                  href="/parent/documents"
+                  icon={icons.pen}
+                  tone="warn"
+                  title={t('formsDue', { n: due })}
+                  hint={t('formsHint')}
+                  action={t('signForms')}
+                  testId="forms-due"
+                />
+              ) : null}
+              {open.map((c) => (
+                <WaitRow
+                  key={c.id}
+                  href={`/parent/makeup/${c.id}`}
+                  icon={icons.swap}
+                  tone="brand"
+                  title={t('credit', {
+                    name: name.get(c.studentId) ?? '',
+                    until: dmy(c.expiresOn),
+                  })}
+                  hint={t('creditHint')}
+                  action={t('bookMakeup')}
+                />
+              ))}
+              {balance > 0 ? (
+                <WaitRow
+                  href="/parent/payments"
+                  icon={icons.money}
+                  tone="brand"
+                  title={t('balanceDue', { amount: fmt(balance) })}
+                  hint={t('balanceHint')}
+                  action={t('pay')}
+                  testId="parent-balance-due"
+                />
+              ) : null}
+            </ul>
+          )}
+        </Card>
       </div>
     </>
+  );
+}
+
+/** One thing that waits on the family: an icon, what it is, and the one tap that handles it. */
+function WaitRow({
+  href,
+  icon,
+  tone,
+  title,
+  hint,
+  action,
+  testId,
+}: {
+  href: string;
+  icon: ReactNode;
+  tone: 'warn' | 'brand';
+  title: string;
+  hint: string;
+  action: string;
+  testId?: string;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="flex min-h-tap items-center gap-3 py-3 first:pt-0 last:pb-0"
+        data-testid={testId}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'grid size-10 shrink-0 place-items-center rounded-xl [&_svg]:size-5',
+            tone === 'warn' ? 'bg-warn/20 text-warn-ink' : 'bg-brand-50 text-brand-ink',
+          )}
+        >
+          {icon}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{title}</span>
+          <span className="block text-sm text-ink-muted">{hint}</span>
+        </span>
+        <span
+          className={buttonVariants({ size: 'sm', variant: tone === 'warn' ? 'primary' : 'soft' })}
+        >
+          {action}
+        </span>
+      </Link>
+    </li>
   );
 }

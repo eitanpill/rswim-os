@@ -172,45 +172,63 @@ export function LineupMarker({
   for (const m of Object.values(marks)) counts[m.status]++;
   const marked = counts.present + counts.late + counts.absent;
   const allMarked = rows.length > 0 && marked >= rows.length;
-  const pick = (selected: boolean, tone: string) =>
+  const unmarked = rows.filter((r) => !marks[r.studentId]);
+  const markAll = () => {
+    for (const r of unmarked) tap(r.studentId, 'present');
+  };
+  const seg = (selected: boolean, tone: string) =>
     cn(
-      'min-h-12 gap-1 px-2 font-semibold',
-      selected && tone,
-      selected && 'pop-in border-transparent shadow-none',
+      'grid h-11 w-12 place-items-center text-lg transition-colors first:rounded-s-xl last:rounded-e-xl',
+      selected ? cn('pop-in', tone) : 'text-ink-muted hover:bg-line/60',
     );
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-live="polite">
-        <span data-testid="mark-counts">
-          {t('counts', {
-            present: counts.present + counts.late,
-            absent: counts.absent,
-            total: rows.length,
-          })}
-        </span>
-        {pending > 0 ? (
-          <Badge tone="warn" data-testid="sync-pending">
-            {t('pending', { n: pending })}
-          </Badge>
-        ) : (
-          <Badge tone="ok" data-testid="sync-done">
-            {t('synced')}
-          </Badge>
-        )}
-      </div>
-      <div
-        className="h-2 overflow-hidden rounded-full bg-line"
-        role="progressbar"
-        aria-label={t('progress')}
-        aria-valuemin={0}
-        aria-valuemax={rows.length}
-        aria-valuenow={marked}
-      >
-        <div
-          className="h-full rounded-full bg-gradient-to-l from-brand-500 to-ok transition-[width] duration-500"
-          style={{ width: `${rows.length ? (marked / rows.length) * 100 : 0}%` }}
-        />
+      <div className="flex items-end gap-3">
+        <div className="min-w-0 flex-1" aria-live="polite">
+          <p className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
+            <span data-testid="mark-counts">
+              {t('counts', {
+                present: counts.present + counts.late,
+                absent: counts.absent,
+                total: rows.length,
+              })}
+            </span>
+            {pending > 0 ? (
+              <Badge tone="warn" data-testid="sync-pending">
+                {t('pending', { n: pending })}
+              </Badge>
+            ) : (
+              <Badge tone="ok" data-testid="sync-done">
+                {t('synced')}
+              </Badge>
+            )}
+          </p>
+          <div
+            className="mt-2 flex h-2 overflow-hidden rounded-full bg-line"
+            role="progressbar"
+            aria-label={t('progress')}
+            aria-valuemin={0}
+            aria-valuemax={rows.length}
+            aria-valuenow={marked}
+          >
+            {(['present', 'late', 'absent'] as const).map((k) => (
+              <div
+                key={k}
+                className={cn(
+                  'h-full transition-[width] duration-500',
+                  k === 'present' ? 'bg-ok-strong' : k === 'late' ? 'bg-warn' : 'bg-danger',
+                )}
+                style={{ width: `${rows.length ? (counts[k] / rows.length) * 100 : 0}%` }}
+              />
+            ))}
+          </div>
+        </div>
+        {canMark && unmarked.length > 1 ? (
+          <Button type="button" size="sm" onClick={markAll} data-testid="mark-all-present">
+            {t('allPresent')}
+          </Button>
+        ) : null}
       </div>
       {allMarked ? (
         <p
@@ -233,7 +251,7 @@ export function LineupMarker({
             <li
               key={r.studentId}
               className={cn(
-                'rounded-2xl border border-line p-3 transition-colors',
+                'rounded-2xl border border-line p-2.5 transition-colors',
                 m?.status === 'absent' && 'border-danger/50 bg-danger/5',
                 m?.status === 'late' && 'border-warn/60 bg-warn/5',
                 m?.status === 'present' && 'border-ok/60 bg-ok/5',
@@ -241,71 +259,102 @@ export function LineupMarker({
               data-testid="mark-row"
               data-student={r.name}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar name={r.name} />
-                  <div className="min-w-0">
-                    <p className="text-lg font-medium">
-                      {r.name} <span className="text-sm text-ink-muted">{r.age}</span>
-                    </p>
-                    <p className="flex flex-wrap gap-1 text-sm text-ink-muted">
-                      {r.levelName ? <span>{r.levelName}</span> : null}
-                      {r.kind !== 'member' ? (
-                        <Badge tone="warn">{te(`attendanceKind.${r.kind}`)}</Badge>
-                      ) : null}
-                      {r.frozen ? <Badge>{te('enrollmentStatus.frozen')}</Badge> : null}
-                      {r.notified ? <Badge tone="warn">{t('notified')}</Badge> : null}
-                      {r.flags.map((f) => (
-                        <Badge key={f} tone={f === 'medical' ? 'danger' : 'neutral'}>
-                          {tf(f)}
-                        </Badge>
-                      ))}
-                    </p>
-                  </div>
+              <div className="flex items-center gap-3">
+                <Avatar name={r.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{r.name}</p>
+                  <p className="flex flex-wrap items-center gap-1 text-sm text-ink-muted">
+                    {r.levelName ? (
+                      <span className="rounded-md bg-brand-50 px-1.5 text-xs font-medium text-brand-ink">
+                        {r.levelName}
+                      </span>
+                    ) : null}
+                    <span>{r.age}</span>
+                    {r.kind !== 'member' ? (
+                      <Badge tone="warn">{te(`attendanceKind.${r.kind}`)}</Badge>
+                    ) : null}
+                    {r.frozen ? <Badge>{te('enrollmentStatus.frozen')}</Badge> : null}
+                    {r.notified ? <Badge tone="warn">{t('notified')}</Badge> : null}
+                    {r.flags.map((f) => (
+                      <Badge key={f} tone={f === 'medical' ? 'danger' : 'neutral'}>
+                        {tf(f)}
+                      </Badge>
+                    ))}
+                    {r.skills.length && r.levelId ? (
+                      <button
+                        type="button"
+                        className="min-h-8 text-brand-ink underline-offset-2 hover:underline"
+                        aria-expanded={openSkills === r.studentId}
+                        onClick={() =>
+                          setOpenSkills(openSkills === r.studentId ? null : r.studentId)
+                        }
+                      >
+                        {t('skillsShort', {
+                          done: r.skills.filter((k) => skills[`${r.studentId}:${k.code}`]).length,
+                          total: r.skills.length,
+                        })}
+                      </button>
+                    ) : null}
+                    {m?.minutesLate ? (
+                      <span className="text-xs font-medium text-warn-ink">
+                        {t('minutes', { n: m.minutesLate })}
+                      </span>
+                    ) : null}
+                  </p>
+                  {m ? (
+                    <span className="sr-only" data-testid="mark-status">
+                      {te(`attendanceStatus.${m.status}`)}
+                      {m.minutesLate ? ` (${t('minutes', { n: m.minutesLate })})` : ''}
+                    </span>
+                  ) : null}
                 </div>
-                {m ? (
-                  <Badge tone={m.status === 'absent' ? 'danger' : 'ok'} data-testid="mark-status">
+                {canMark ? (
+                  <div
+                    className="flex shrink-0 rounded-xl border border-line bg-surface-raised"
+                    role="group"
+                    aria-label={r.name}
+                  >
+                    <button
+                      type="button"
+                      className={seg(m?.status === 'present', 'bg-ok-strong text-white')}
+                      aria-pressed={m?.status === 'present'}
+                      aria-label={te('attendanceStatus.present')}
+                      title={te('attendanceStatus.present')}
+                      onClick={() => tap(r.studentId, 'present')}
+                    >
+                      <span aria-hidden>✓</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={cn(
+                        seg(m?.status === 'late', 'bg-warn text-on-bright'),
+                        'border-x border-line',
+                      )}
+                      aria-pressed={m?.status === 'late'}
+                      aria-expanded={lateFor === r.studentId}
+                      aria-label={te('attendanceStatus.late')}
+                      title={te('attendanceStatus.late')}
+                      onClick={() => setLateFor(lateFor === r.studentId ? null : r.studentId)}
+                    >
+                      <span aria-hidden>⏰</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={seg(m?.status === 'absent', 'bg-danger text-white')}
+                      aria-pressed={m?.status === 'absent'}
+                      aria-label={te('attendanceStatus.absent')}
+                      title={te('attendanceStatus.absent')}
+                      onClick={() => tap(r.studentId, 'absent')}
+                    >
+                      <span aria-hidden>✕</span>
+                    </button>
+                  </div>
+                ) : m ? (
+                  <Badge tone={m.status === 'absent' ? 'danger' : 'ok'}>
                     {te(`attendanceStatus.${m.status}`)}
-                    {m.minutesLate ? ` (${t('minutes', { n: m.minutesLate })})` : ''}
                   </Badge>
                 ) : null}
               </div>
-              {canMark ? (
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className={pick(
-                      m?.status === 'present',
-                      'bg-ok-strong text-white hover:bg-ok-strong',
-                    )}
-                    aria-pressed={m?.status === 'present'}
-                    onClick={() => tap(r.studentId, 'present')}
-                  >
-                    <span aria-hidden>✅</span>
-                    {te('attendanceStatus.present')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className={pick(m?.status === 'late', 'bg-warn hover:bg-warn text-on-bright')}
-                    onClick={() => setLateFor(lateFor === r.studentId ? null : r.studentId)}
-                    aria-expanded={lateFor === r.studentId}
-                  >
-                    <span aria-hidden>⏰</span>
-                    {te('attendanceStatus.late')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className={pick(m?.status === 'absent', 'bg-danger text-white hover:bg-danger')}
-                    aria-pressed={m?.status === 'absent'}
-                    onClick={() => tap(r.studentId, 'absent')}
-                  >
-                    {te('attendanceStatus.absent')}
-                  </Button>
-                </div>
-              ) : null}
               {lateFor === r.studentId ? (
                 <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t('lateBy')}>
                   {LATE_MINUTES.map((n) => (
@@ -322,18 +371,7 @@ export function LineupMarker({
                 </div>
               ) : null}
               {r.skills.length && r.levelId ? (
-                <div className="mt-2">
-                  <button
-                    type="button"
-                    className="min-h-tap text-sm text-brand-ink"
-                    aria-expanded={openSkills === r.studentId}
-                    onClick={() => setOpenSkills(openSkills === r.studentId ? null : r.studentId)}
-                  >
-                    {t('skills', {
-                      done: r.skills.filter((s) => skills[`${r.studentId}:${s.code}`]).length,
-                      total: r.skills.length,
-                    })}
-                  </button>
+                <div className="ps-13">
                   {openSkills === r.studentId ? (
                     <ul className="flex flex-col">
                       {r.skills.map((s) => (

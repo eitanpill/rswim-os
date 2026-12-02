@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { addDays } from '@rswim/calendar';
 import { listShiftChanges, mySessions } from '@rswim/domain-scheduling';
 import { listStaff } from '@rswim/domain-staff';
-import { buttonVariants, Card, CardTitle, EmptyState, Hero } from '@rswim/ui';
+import { buttonVariants, Card, CardTitle, cn, EmptyState, Hero } from '@rswim/ui';
 import Link from 'next/link';
 import { DateChip } from '@/components/date-chip';
 import { TodayLine } from '@/components/today-card';
@@ -66,13 +66,50 @@ export default async function InstructorDay({
               <Link
                 href={`/instructor/session/${next.id}`}
                 className={buttonVariants({ variant: 'onWater', size: 'sm' })}
+                data-testid="open-next-lesson"
               >
-                {t('openNext')}
+                {next.date === today ? (
+                  <span aria-hidden className="[&_svg]:size-5">
+                    {icons.check}
+                  </span>
+                ) : null}
+                {next.date === today ? t('openAttendance') : t('openNext')}
               </Link>
             ) : null
           }
         >
-          {next ? (
+          {todays.length ? (
+            <ol
+              className="mt-1 flex flex-wrap gap-2"
+              aria-label={t('todayLine')}
+              data-testid="today-line"
+            >
+              {todays.map((s) => {
+                const isNext = s.id === next?.id;
+                const over = new Date(s.endsAt).getTime() <= Date.now();
+                return (
+                  <li key={s.id}>
+                    <Link
+                      href={`/instructor/session/${s.id}`}
+                      aria-current={isNext ? 'step' : undefined}
+                      className={cn(
+                        'flex min-h-tap flex-col justify-center rounded-xl px-3 py-1.5 text-sm leading-tight ring-1',
+                        isNext
+                          ? 'bg-white font-semibold text-brand-ink ring-white'
+                          : 'text-white ring-white/40 hover:bg-white/10',
+                        over && 'opacity-70',
+                      )}
+                    >
+                      <span dir="ltr" className="font-bold">
+                        {clockIL(s.startsAt)}
+                      </span>
+                      <span>{s.groupName}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : next ? (
             <p>
               {t('heroNext', { group: next.groupName })}{' '}
               <span className="font-semibold">{await whenFriendly(next)}</span>
@@ -119,16 +156,19 @@ export default async function InstructorDay({
                     </p>
                   ) : null}
                   {c.reason ? <p className="text-sm text-ink-muted">{c.reason}</p> : null}
-                  <div className="mt-2 flex flex-col gap-2">
+                  <div className="mt-3 grid grid-cols-2 gap-2">
                     <ActionForm action={answerShiftChangeAction}>
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="accept" value="true" />
-                      <div>
-                        <SubmitButton>{t('accept')}</SubmitButton>
-                      </div>
+                      <SubmitButton className="w-full">{t('accept')}</SubmitButton>
                     </ActionForm>
-                    <details>
-                      <summary className="min-h-tap cursor-pointer text-sm text-brand-ink">
+                    <details className="open:col-span-2">
+                      <summary
+                        className={cn(
+                          buttonVariants({ variant: 'secondary' }),
+                          'w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden',
+                        )}
+                      >
                         {t('decline')}
                       </summary>
                       <ActionForm action={answerShiftChangeAction} className="mt-2">
@@ -158,7 +198,7 @@ export default async function InstructorDay({
                 <li key={s.id}>
                   <Link
                     href={`/instructor/session/${s.id}`}
-                    className={`lift flex items-center justify-between gap-2 rounded-2xl border p-3 hover:border-brand-500 ${s.date === today ? 'border-brand-500/60 bg-brand-50/60' : 'border-line'}`}
+                    className={`lift flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 hover:border-brand-500 ${s.date === today ? 'border-brand-500/60 bg-brand-50/60' : 'border-line'}`}
                     data-testid="my-session"
                   >
                     <span className="flex min-w-0 items-center gap-3">

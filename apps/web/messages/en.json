@@ -434,7 +434,9 @@
       "heroFree": "No lessons today",
       "heroNext": "Up next: {group},",
       "heroNoNext": "Your week is free. Time to rest",
-      "openNext": "Open the lesson"
+      "openNext": "Open the lesson",
+      "openAttendance": "Open attendance",
+      "todayLine": "Today's lessons"
     },
     "hours": {
       "title": "Hours and pay",
@@ -689,7 +691,14 @@
       "fullSchedule": "All lessons",
       "nextLessonEmptyHint": "When a lesson is booked it shows up here",
       "formsHint": "Takes a minute, sign right from your phone",
-      "noCreditsHint": "Miss a lesson with notice and a makeup opens here"
+      "noCreditsHint": "Miss a lesson with notice and a makeup opens here",
+      "waiting": "Waiting for you",
+      "nothingWaiting": "Nothing is waiting for you right now",
+      "childProgress": "{done} of {total} skills on the level",
+      "creditHint": "Pick another lesson at the same level",
+      "balanceDue": "{amount} to pay",
+      "balanceHint": "Pay from your phone and get a receipt",
+      "pay": "Pay"
     },
     "schedule": {
       "title": "Upcoming lessons",
@@ -2994,7 +3003,9 @@
       "progressOffline": "No connection. The skill wasn't saved; try again when you're back online",
       "back": "Back to my day",
       "progress": "How many children are marked",
-      "allMarked": "Everyone's marked. Into the water!"
+      "allMarked": "Everyone's marked. Into the water!",
+      "allPresent": "Everyone's here",
+      "skillsShort": "skills {done}/{total}"
     },
     "flags": {
       "waterFear": "Afraid of water",
