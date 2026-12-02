@@ -59,6 +59,10 @@ runs every suite that way each Tuesday (a Saturday morning, a Friday night, both
 day five weeks ahead) and opens an issue when one fails. With `CLOCK_LIMIT=<minutes>` a command that is still running
 by then is stopped, after `scripts/waiting-on.sh` has printed what each of its processes was waiting on.
 
+Sign-in codes go by SMS (Supabase phone auth, Twilio Verify). With `RSWIM_LOGIN_CODE=email` on the web app the same
+page (`/login/phone`) sends the code by email instead (`lib/auth/login-channel.ts`; Supabase's email templates must
+carry `{{ .Token }}`); a bot's personal invite then sends people through the school's join link.
+
 Local demo login without Supabase: `RSWIM_DEV_AUTH=1 pnpm --filter @rswim/web dev`, then pick a persona on `/login`.
 It is refused on Vercel production deployments. The web app also needs `DATABASE_URL` (it queries as the signed-in user).
 `pnpm test:e2e` rebuilds a `rswim_e2e` database (migrations + fake seed) through `TEST_DATABASE_ADMIN_URL` first.

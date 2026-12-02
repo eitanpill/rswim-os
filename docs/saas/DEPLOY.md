@@ -141,6 +141,11 @@ families goes through the messaging provider, not SMS.
     to a message (`apps/web/src/lib/auth/sms-errors.ts`): wait for the limit, the provider failed, or the code
     expired. A failed send logs only the code, never the number.
   - Store reviewers and tests use Supabase's *Test phone numbers* (fixed code, no SMS sent).
+  - Until Twilio approves the business (Trust Hub *Primary Compliance Profile*; without it Twilio answers 21608 to
+    every Israeli number), set `RSWIM_LOGIN_CODE=email` on the web app: the code goes by email through the same SMTP.
+    Supabase → Authentication → Emails: the *Magic Link* and *Confirm signup* templates must show `{{ .Token }}`
+    (new addresses get *Confirm signup*), and Rate Limits → emails per hour above the default. Remove the variable to
+    go back to SMS; nothing else changes.
 
 ## Environment variables
 
