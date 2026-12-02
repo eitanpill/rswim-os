@@ -7740,6 +7740,11 @@
     },
     "diversHint": "Coming dives, passes, missing forms and booking a dive.",
     "stepsTitleDone": "All steps done",
-    "stepsHint": "One step at a time. The marked step is next, and you can come back here whenever you like."
+    "stepsHint": "One step at a time. The marked step is next, and you can come back here whenever you like.",
+    "stepsHintShort": "One step at a time. You can come back here whenever you like.",
+    "stepsFolded": "{done, plural, one {1 step done} other {# steps done}}{later, plural, =0 {} one {, 1 more after this} other {, # more after this}}",
+    "stepsShowAll": "See all the steps",
+    "toChatsShort": "Chats",
+    "nothingWaiting": "No conversations are waiting for you"
   }
 }
