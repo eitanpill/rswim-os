@@ -715,6 +715,13 @@
       "when": 1796570291967,
       "tag": "0101_trial_ai_allowance",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796656691967,
+      "tag": "0102_public_grants",
+      "breakpoints": true
     }
   ]
 }
