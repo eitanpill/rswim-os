@@ -705,8 +705,29 @@
     {
       "idx": 100,
       "version": "7",
-      "when": 1796277265435,
-      "tag": "0100_manual_billing",
+      "when": 1796483891967,
+      "tag": "0100_helper_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796570291967,
+      "tag": "0101_trial_ai_allowance",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796656691967,
+      "tag": "0102_public_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796281465220,
+      "tag": "0103_manual_billing",
       "breakpoints": true
     }
   ]

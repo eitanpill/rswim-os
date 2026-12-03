@@ -1,18 +1,25 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { searchHouseholds } from '@rswim/domain-people';
+import { countHouseholds, searchHouseholds } from '@rswim/domain-people';
 import { Avatar, buttonVariants, Card, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { icons } from '@/components/icons';
+import { Pager, pageFrom } from '@/components/pager';
+
+const PAGE_SIZE = 50;
 
 export default async function FamiliesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
-  const { q = '' } = await searchParams;
+  const { q = '', page: asked } = await searchParams;
+  const page = pageFrom(asked);
   const t = await getTranslations('families');
-  const rows = await withSession((tx) => searchHouseholds(tx, q));
+  const [rows, total] = await withSession(async (tx) => [
+    await searchHouseholds(tx, q, PAGE_SIZE, (page - 1) * PAGE_SIZE),
+    await countHouseholds(tx, q),
+  ]);
   return (
     <>
       <PageHeader
@@ -59,7 +66,7 @@ export default async function FamiliesPage({
       ) : (
         <Card className="p-0">
           <p className="border-b border-line/70 px-4 py-2.5 text-sm text-ink-muted">
-            {t('count', { n: rows.length })}
+            {t('count', { n: total })}
           </p>
           <ul className="divide-y divide-line/70 md:grid md:grid-cols-2 md:divide-y-0">
             {rows.map((h) => (
@@ -95,6 +102,7 @@ export default async function FamiliesPage({
           </ul>
         </Card>
       )}
+      <Pager path="/admin/families" page={page} pageSize={PAGE_SIZE} total={total} params={{ q }} />
     </>
   );
 }

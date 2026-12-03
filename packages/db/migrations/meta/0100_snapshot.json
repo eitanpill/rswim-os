@@ -1,5 +1,5 @@
 {
-  "id": "c1b9875a-767f-4d85-a3e4-bbb6176e51ff",
+  "id": "e4f8fd19-6818-4bc6-9188-ffcb80735943",
   "prevId": "423c06d0-6a25-449b-822b-6ee64d03f76c",
   "version": "7",
   "dialect": "postgresql",
@@ -1548,46 +1548,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.request_limits": {
-      "name": "request_limits",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "window_start": {
-          "name": "window_start",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "count": {
-          "name": "count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "request_limits_key_window_start_pk": {
-          "name": "request_limits_key_window_start_pk",
-          "columns": [
-            "key",
-            "window_start"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -18154,7 +18114,7 @@
         },
         "org_subscriptions_extras_check": {
           "name": "org_subscriptions_extras_check",
-          "value": "extras <@ array['ghl_bridge', 'manual_billing']::text[]"
+          "value": "extras <@ array['ghl_bridge']::text[]"
         }
       },
       "isRLSEnabled": false
@@ -23725,6 +23685,46 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "public.request_limits": {
+      "name": "request_limits",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "window_start": {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "request_limits_key_window_start_pk": {
+          "name": "request_limits_key_window_start_pk",
+          "columns": [
+            "key",
+            "window_start"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
     }
   },
   "enums": {},

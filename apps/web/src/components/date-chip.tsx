@@ -15,7 +15,7 @@ export async function DateChip({ date, className }: { date: string; className?: 
     <span
       aria-hidden
       className={cn(
-        'flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-xl border text-center leading-none',
+        'flex w-14 shrink-0 flex-col items-center overflow-hidden rounded-xl border text-center leading-none',
         today
           ? 'border-brand-600 bg-brand-600 text-white shadow-[0_6px_14px_-8px_var(--color-brand-600)]'
           : 'border-line bg-surface-raised',
@@ -24,14 +24,14 @@ export async function DateChip({ date, className }: { date: string; className?: 
     >
       <span
         className={cn(
-          'w-full py-1 text-[0.65rem] font-semibold',
+          'w-full py-1 text-xs font-semibold',
           today ? 'bg-white/15' : 'bg-brand-50 text-brand-700',
         )}
       >
         {today ? t('todayShort') : format.dateTime(d, { weekday: 'short' })}
       </span>
       <span className="pt-1 text-lg font-bold tabular-nums">{d.getDate()}</span>
-      <span className={cn('pb-1 text-[0.65rem]', today ? 'text-white/90' : 'text-ink-muted')}>
+      <span className={cn('pb-1 text-xs', today ? 'text-white/90' : 'text-ink-muted')}>
         {format.dateTime(d, { month: 'short' })}
       </span>
     </span>

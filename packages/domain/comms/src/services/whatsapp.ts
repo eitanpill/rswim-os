@@ -36,7 +36,8 @@ export async function whatsappConnection(tx: Tx) {
       phoneNumberId: whatsappConnections.phoneNumberId,
       businessAccountId: whatsappConnections.businessAccountId,
       displayPhone: whatsappConnections.displayPhone,
-      verifyToken: whatsappConnections.verifyToken,
+      // Only the owner gets it back (null for the office), through app.whatsapp_verify_token().
+      verifyToken: sql<string | null>`app.whatsapp_verify_token()`,
       lastInboundAt: whatsappConnections.lastInboundAt,
       lastError: whatsappConnections.lastError,
       verifiedName: whatsappConnections.verifiedName,
@@ -60,7 +61,10 @@ export async function connectWhatsApp(tx: Tx, ctx: ServiceContext, raw: WhatsApp
   const dek = await orgDataKey(tx, ctx.orgId);
   if (!dek) throw new DomainError('whatsapp.errors.noMasterKey');
   const [existing] = await tx
-    .select({ id: whatsappConnections.id, verifyToken: whatsappConnections.verifyToken })
+    .select({
+      id: whatsappConnections.id,
+      verifyToken: sql<string | null>`app.whatsapp_verify_token()`,
+    })
     .from(whatsappConnections)
     .where(eq(whatsappConnections.organizationId, ctx.orgId));
   const rowId = existing?.id ?? randomUUID();

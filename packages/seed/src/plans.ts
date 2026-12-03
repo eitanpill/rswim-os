@@ -2,7 +2,7 @@
  * The plans a school can buy (docs/saas/DECISIONS.md, approved by Pit 2026-11-06). Prices are monthly, in agorot,
  * before VAT; limits are per school (null = unlimited). The demo seed and the production seed both write these rows,
  * so the demo always shows the real offer. Every plan has the AI brain (SaaS stage 6), limited by `aiActions`, its
- * AI actions per month; the parents' bot is `parent_bot`, the owner's chat assistant `copilot`.
+ * AI actions per month (`trialAiActions` while on the free trial); the parents' bot is `parent_bot`, the owner's chat assistant `copilot`.
  */
 export const PLAN_CATALOG = [
   {
@@ -15,6 +15,7 @@ export const PLAN_CATALOG = [
     venues: 1,
     features: [],
     aiActions: 300,
+    trialAiActions: 100,
   },
   {
     code: 'growth',
@@ -26,6 +27,7 @@ export const PLAN_CATALOG = [
     venues: 5,
     features: ['reports', 'courses', 'transport', 'parent_bot'],
     aiActions: 2000,
+    trialAiActions: 100,
   },
   {
     code: 'pro',
@@ -37,6 +39,7 @@ export const PLAN_CATALOG = [
     venues: null,
     features: ['reports', 'courses', 'transport', 'institutions', 'copilot', 'parent_bot'],
     aiActions: 3000,
+    trialAiActions: 100,
   },
 ] as const;
 
@@ -47,13 +50,25 @@ export async function upsertPlans(client: {
   for (const [i, p] of PLAN_CATALOG.entries()) {
     await client.query(
       `insert into plans (code, name_he, name_en, price_agorot, max_students, max_staff, max_venues, features, sort_order,
-                          ai_monthly_actions)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                          ai_monthly_actions, ai_trial_actions)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        on conflict (code) do update set name_he = excluded.name_he, name_en = excluded.name_en,
          price_agorot = excluded.price_agorot, max_students = excluded.max_students, max_staff = excluded.max_staff,
          max_venues = excluded.max_venues, features = excluded.features, sort_order = excluded.sort_order,
-         ai_monthly_actions = excluded.ai_monthly_actions`,
-      [p.code, p.he, p.en, p.price, p.students, p.staff, p.venues, p.features, i, p.aiActions],
+         ai_monthly_actions = excluded.ai_monthly_actions, ai_trial_actions = excluded.ai_trial_actions`,
+      [
+        p.code,
+        p.he,
+        p.en,
+        p.price,
+        p.students,
+        p.staff,
+        p.venues,
+        p.features,
+        i,
+        p.aiActions,
+        p.trialAiActions,
+      ],
     );
   }
   return PLAN_CATALOG.length;

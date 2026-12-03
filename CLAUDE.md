@@ -282,6 +282,8 @@ has RLS disabled. Admin screens follow one pattern: a server action calls `runFo
 - Web code reaches the database through `asUser` / `asAnon` / `asSystem`; a bare `db().x()` is a lint error outside
   the few files listed in `apps/web/eslint.config.js`. Each request transaction has a 60s statement and 120s idle
   limit. The change history masks `enc_*`, `*_token`, `answers`, `signature` and `policy_number` values.
+- The helper tokens a business pastes elsewhere (`whatsapp_connections.verify_token`, `ghl_connections.hook_token`)
+  are read only through `app.whatsapp_verify_token()` / `app.ghl_hook_token()`, which answer the owner alone (0100).
 
 ## Domain glossary
 See `docs/DOMAIN_GLOSSARY.md`. Quick ones: makeup = השלמה, freeze = הקפאה, standing order = הוראת קבע, after-school = צהרון, camp = קייטנה, trial = שיעור ניסיון, regulations = תקנון, household = billing unit.

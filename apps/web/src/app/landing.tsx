@@ -43,6 +43,21 @@ export async function Landing() {
         <p className="text-sm text-ink-muted">{t('ctaHint')}</p>
       </section>
 
+      {/* Two and a half minutes of a normal day, from the sick instructor at 7:00 to the evening summary (item 36). */}
+      <section className="flex flex-col gap-3" data-testid="landing-video">
+        <h2 className="text-xl font-semibold">{t('videoTitle')}</h2>
+        <video
+          controls
+          playsInline
+          preload="none"
+          poster="/landing/explainer.jpg"
+          aria-label={t('videoLabel')}
+          className="aspect-video w-full rounded-card border border-line bg-surface-raised"
+        >
+          <source src="/landing/explainer.mp4" type="video/mp4" />
+        </video>
+      </section>
+
       <section className="grid gap-4 md:grid-cols-3">
         {(['office', 'whatsapp', 'money'] as const).map((k) => (
           <div key={k} className="rounded-card border border-line bg-surface-raised p-5">
@@ -103,6 +118,10 @@ export async function Landing() {
 
       <footer className="border-t border-line pt-4 text-sm text-ink-muted">
         {t('footer', { email: PRODUCT.supportEmail })} ·{' '}
+        <a href="/terms" className="hover:underline">
+          {t('terms')}
+        </a>{' '}
+        ·{' '}
         <a href="/privacy" className="hover:underline">
           {t('privacy')}
         </a>

@@ -5,6 +5,7 @@ import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import { DomainError, type ServiceContext } from '@rswim/domain-core';
 import {
   addStudent,
+  countHouseholds,
   createHousehold,
   getHousehold,
   GuardianInput,
@@ -91,6 +92,24 @@ describe('families', () => {
       expect(found.map((h) => h.id)).toContain(householdId);
     }
     expect(await owner((tx) => searchHouseholds(tx, 'אין כזה'))).toEqual([]);
+  });
+
+  it('lists every family a page at a time, with the total', async () => {
+    await owner((tx) =>
+      createHousehold(
+        tx,
+        ctx,
+        { displayName: 'משפחת לוי', preferredLocale: 'he', notes: null },
+        guardian({ firstName: 'רון', lastName: 'לוי', phoneE164: '050-000-0107' }),
+      ),
+    );
+    const total = await owner((tx) => countHouseholds(tx, ''));
+    expect(total).toBe(2);
+    const first = await owner((tx) => searchHouseholds(tx, '', 1, 0));
+    const second = await owner((tx) => searchHouseholds(tx, '', 1, 1));
+    expect([...first, ...second].map((h) => h.displayName)).toEqual(['משפחת כהן', 'משפחת לוי']);
+    expect(await owner((tx) => searchHouseholds(tx, '', 1, 2))).toEqual([]);
+    expect(await owner((tx) => countHouseholds(tx, 'לוי'))).toBe(1);
   });
 
   it('records siblings once per pair, in either order, and refuses a self relation', async () => {

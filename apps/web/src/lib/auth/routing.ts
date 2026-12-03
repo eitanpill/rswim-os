@@ -33,6 +33,9 @@ export const PUBLIC_PREFIXES = [
   '/goodbye',
   // The privacy policy: Meta (WhatsApp) and the app stores link to it, so it opens without a sign-in.
   '/privacy',
+  // The terms of use and the data processing agreement: the sign-up form and the stores link to them.
+  '/terms',
+  '/dpa',
   // The files that let links open the store app (lib/native-app.ts).
   '/.well-known',
 ];

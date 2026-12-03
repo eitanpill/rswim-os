@@ -97,14 +97,18 @@ export async function GhlBridgeSection({
             </p>
           ) : null}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-ink-muted">{t('hookUrl')}</dt>
-            <dd
-              dir="ltr"
-              className="break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
-              data-testid="ghl-bridge-hook"
-            >
-              {`${origin}${ghlBridgeHookPath(bridge)}`}
-            </dd>
+            {bridge.hookToken ? (
+              <>
+                <dt className="text-ink-muted">{t('hookUrl')}</dt>
+                <dd
+                  dir="ltr"
+                  className="break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
+                  data-testid="ghl-bridge-hook"
+                >
+                  {`${origin}${ghlBridgeHookPath({ id: bridge.id, hookToken: bridge.hookToken })}`}
+                </dd>
+              </>
+            ) : null}
             <dt className="text-ink-muted">{t('locationId')}</dt>
             <dd dir="ltr" className="text-end font-mono">
               {bridge.locationId}

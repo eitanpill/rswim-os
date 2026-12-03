@@ -60,6 +60,8 @@ export const plans = pgTable(
     maxChargeAttempts: smallint('max_charge_attempts').notNull().default(4),
     /** AI actions (rows of `ai_usage`) a school may run in a calendar month. null = no cap. */
     aiMonthlyActions: integer('ai_monthly_actions'),
+    /** The month's AI actions while the school is on its free trial (fix plan, item 4). null = `aiMonthlyActions`. */
+    aiTrialActions: integer('ai_trial_actions'),
     active: boolean('active').notNull().default(true),
     sortOrder: smallint('sort_order').notNull().default(0),
     createdAt: createdAt(),
@@ -67,6 +69,7 @@ export const plans = pgTable(
   (t) => [
     check('plans_price_check', sql`${t.priceAgorot} >= 0`),
     check('plans_ai_actions_check', sql`${t.aiMonthlyActions} >= 0`),
+    check('plans_ai_trial_actions_check', sql`${t.aiTrialActions} >= 0`),
     check('plans_trial_reminder_days_check', sql`${t.trialReminderDays} >= 0`),
     check('plans_features_check', sql.raw(`features <@ array[${inList(PLAN_FEATURES)}]::text[]`)),
   ],

@@ -708,6 +708,11 @@ describe('the business WhatsApp number (WhatsApp track W5)', () => {
       await expect(run(`select enc_access_token from whatsapp_connections`)).rejects.toThrow(
         /permission denied/,
       );
+      // The verify token is the owner's alone (item 17): no column read, and the function answers nothing.
+      await expect(run(`select verify_token from whatsapp_connections`)).rejects.toThrow(
+        /permission denied/,
+      );
+      expect(await run(`select app.whatsapp_verify_token() v`)).toEqual([{ v: null }]);
       expect(
         await run(`update whatsapp_connections set status = 'disconnected' returning id`),
       ).toEqual([]);
@@ -716,6 +721,13 @@ describe('the business WhatsApp number (WhatsApp track W5)', () => {
       await expect(run(`select enc_app_secret from whatsapp_connections`)).rejects.toThrow(
         /permission denied/,
       );
+      expect(await run(`select app.whatsapp_verify_token() v`)).toEqual([{ v: 'vt' }]);
+    });
+    // Another school's owner gets her own token (an earlier test connected one), never this one.
+    await as(B.users.owner, B.orgId, async (run) => {
+      expect(await run(`select app.whatsapp_verify_token() v`)).not.toEqual([{ v: 'vt' }]);
+    });
+    await as(A.users.owner, A.orgId, async (run) => {
       expect(
         await run(`update whatsapp_connections set status = 'disconnected' returning id`),
       ).toHaveLength(1);
@@ -733,6 +745,16 @@ describe('the business GHL sub-account (the GHL connection and bridge)', () => {
        values ($1, 'loc-rls-0001', 'hook', decode('00', 'hex'))`,
       [A.orgId],
     );
+    // The hook token is the owner's alone (item 17).
+    await as(A.users.admin, A.orgId, async (run) => {
+      await expect(run(`select hook_token from ghl_connections`)).rejects.toThrow(
+        /permission denied/,
+      );
+      expect(await run(`select app.ghl_hook_token() v`)).toEqual([{ v: null }]);
+    });
+    await as(A.users.owner, A.orgId, async (run) => {
+      expect(await run(`select app.ghl_hook_token() v`)).toEqual([{ v: 'hook' }]);
+    });
     // Open to every business since 2026-11-28 (migration 0090): no option from the platform decides it any more.
     await as(A.users.owner, A.orgId, async (run) => {
       expect(await run(`select id from ghl_connections`)).toHaveLength(1);
@@ -782,5 +804,26 @@ describe('the business GHL sub-account (the GHL connection and bridge)', () => {
     await as(B.users.owner, B.orgId, async (run) => {
       expect(await run(`select id from ghl_connections`)).toEqual([]);
     });
+  });
+});
+
+describe('privileges in public (0102)', () => {
+  it('match the migrations on every host', async () => {
+    const { rows: tables } = await t.pool.query(
+      `select distinct table_name from information_schema.role_table_grants
+       where table_schema = 'public' and grantee = 'anon'`,
+    );
+    expect(tables).toEqual([]);
+    const { rows: fns } = await t.pool.query(
+      `select proname from pg_proc where pronamespace = 'public'::regnamespace
+         and has_function_privilege('anon', oid, 'execute') order by 1`,
+    );
+    expect(fns.map((r) => r.proname)).toEqual([
+      'branding_for_host',
+      'dive_club_public',
+      'public_plans',
+      'school_directory',
+      'school_public',
+    ]);
   });
 });
