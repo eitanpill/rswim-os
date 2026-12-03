@@ -518,24 +518,22 @@ describe('audit log', () => {
     await expect(t.pool.query(`delete from audit_log`)).rejects.toThrow(/append-only/);
   });
 
-  it('accepts app entries only for your own org and as yourself', async () => {
+  it('accepts app entries only through the app function, for your own org and as yourself', async () => {
+    const entry = `select app.write_audit($1::uuid, $2::uuid, 'login', 'session', null, null)`;
     await as(A.users.instructor, A.orgId, async (run) => {
-      await run(
-        `insert into audit_log (organization_id, actor_id, action, subject_type) values ($1, $2, 'login', 'session')`,
-        [A.orgId, A.users.instructor],
+      await run(entry, [A.orgId, A.users.instructor]);
+      await expect(run(entry, [A.orgId, A.users.owner])).rejects.toThrow(
+        /another school or person/,
+      );
+      await expect(run(entry, [B.orgId, A.users.instructor])).rejects.toThrow(
+        /another school or person/,
       );
       await expect(
         run(
           `insert into audit_log (organization_id, actor_id, action, subject_type) values ($1, $2, 'login', 'session')`,
-          [A.orgId, A.users.owner],
+          [A.orgId, A.users.instructor],
         ),
-      ).rejects.toThrow(/row-level security/);
-      await expect(
-        run(
-          `insert into audit_log (organization_id, actor_id, action, subject_type) values ($1, $2, 'login', 'session')`,
-          [B.orgId, A.users.instructor],
-        ),
-      ).rejects.toThrow(/row-level security/);
+      ).rejects.toThrow(/permission denied/);
     });
   });
 
@@ -550,21 +548,33 @@ describe('audit log', () => {
 });
 
 describe('outbox', () => {
-  it('lets any member enqueue for their own org only, and nobody read it', async () => {
+  it('lets any member enqueue for their own org only through the app function, and nobody read it', async () => {
+    const enqueue = `select app.emit_event(gen_random_uuid(), $1::uuid, 'core.ping', '{}'::jsonb, $2)`;
     await as(A.users.parent, A.orgId, async (run) => {
-      await run(
-        `insert into outbox (organization_id, event_type, payload, idempotency_key) values ($1, 'core.ping', '{}', 'k1')`,
-        [A.orgId],
-      );
+      await run(enqueue, [A.orgId, 'k1']);
+      await expect(run(enqueue, [B.orgId, 'k2'])).rejects.toThrow(/another school/);
       await expect(
         run(
-          `insert into outbox (organization_id, event_type, payload, idempotency_key) values ($1, 'core.ping', '{}', 'k2')`,
-          [B.orgId],
+          `insert into outbox (organization_id, event_type, payload, idempotency_key) values ($1, 'core.ping', '{}', 'k3')`,
+          [A.orgId],
         ),
-      ).rejects.toThrow(/row-level security/);
+      ).rejects.toThrow(/permission denied/);
     });
     await as(A.users.owner, A.orgId, async (run) => {
       expect(await run('select id from outbox')).toEqual([]);
+    });
+  });
+});
+
+describe('organizations', () => {
+  it("an owner edits her school's details but not its address, status or kind", async () => {
+    await as(A.users.owner, A.orgId, async (run) => {
+      await run(`update organizations set about = 'בית ספר לשחייה' where id = $1`, [A.orgId]);
+      for (const change of [`slug = 'taken'`, `status = 'suspended'`, `vertical = 'freediving'`]) {
+        await expect(
+          run(`update organizations set ${change} where id = $1`, [A.orgId]),
+        ).rejects.toThrow(/not editable/);
+      }
     });
   });
 });

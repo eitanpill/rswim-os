@@ -2,7 +2,9 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { canEnterSurface, type Surface } from '@rswim/contracts';
+import { asUser, eq, schema } from '@rswim/db';
 import { createSupabaseServerClient } from '../supabase/server';
+import { db } from '../db';
 import { homePath } from './routing';
 import { sessionFromClaims } from './claims';
 import { DEV_COOKIE, readDevCookie } from './dev';
@@ -17,11 +19,14 @@ export async function getSession(): Promise<Session | null> {
   const { data } = await supabase.auth.getClaims();
   const session = data?.claims ? sessionFromClaims(data.claims) : null;
   if (session?.orgId) {
-    const { data: org } = await supabase
-      .from('organizations')
-      .select('name, vertical')
-      .eq('id', session.orgId)
-      .maybeSingle();
+    // Read as the signed-in user through the app's own connection (RLS shows only the school the token names).
+    const orgId = session.orgId;
+    const [org] = await asUser(db(), { sub: session.userId, org_id: orgId }, (tx) =>
+      tx
+        .select({ name: schema.organizations.name, vertical: schema.organizations.vertical })
+        .from(schema.organizations)
+        .where(eq(schema.organizations.id, orgId)),
+    );
     session.orgName = org?.name;
     session.vertical = org?.vertical === 'freediving' ? 'freediving' : 'swim';
   }

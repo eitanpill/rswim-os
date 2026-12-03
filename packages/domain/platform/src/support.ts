@@ -248,9 +248,8 @@ export async function recordSupportWrite(
   fields: string[],
 ): Promise<void> {
   await tx.execute(
-    sql`insert into audit_log (organization_id, actor_id, action, subject_type, subject_id, diff)
-        values (${orgId}::uuid, ${userId}::uuid, 'support_write', 'platform_support', ${page.slice(0, 200)},
-                ${JSON.stringify({ fields: fields.slice(0, 50) })}::jsonb)`,
+    sql`select app.write_audit(${orgId}::uuid, ${userId}::uuid, 'support_write', 'platform_support',
+          ${page.slice(0, 200)}, ${JSON.stringify({ fields: fields.slice(0, 50) })}::jsonb)`,
   );
 }
 

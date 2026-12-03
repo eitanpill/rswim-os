@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DomainEventEnvelope } from '@rswim/contracts';
-import { schema, sql, type Tx } from '@rswim/db';
+import { sql, type Tx } from '@rswim/db';
 
 export interface EmitInput {
   organizationId: string;
@@ -24,18 +24,11 @@ export async function emit(tx: Tx, input: EmitInput): Promise<string> {
     idempotencyKey: input.idempotencyKey,
     occurredAt: new Date().toISOString(),
   });
-  // No RETURNING and no conflict target: both would require a SELECT policy, and signed-in users may
-  // insert into the outbox but never read it. The only other unique key is the random id.
-  await tx
-    .insert(schema.outbox)
-    .values({
-      id: envelope.id,
-      organizationId: envelope.organizationId,
-      eventType: envelope.type,
-      payload: envelope.payload,
-      idempotencyKey: envelope.idempotencyKey,
-    })
-    .onConflictDoNothing();
+  // Through the app's own function: signed-in users cannot insert into the outbox directly (migration 0095).
+  await tx.execute(
+    sql`select app.emit_event(${envelope.id}::uuid, ${envelope.organizationId}::uuid, ${envelope.type},
+          ${JSON.stringify(envelope.payload)}::jsonb, ${envelope.idempotencyKey})`,
+  );
   return id;
 }
 
@@ -52,8 +45,8 @@ export async function recordAudit(
   },
 ): Promise<void> {
   await tx.execute(sql`
-    insert into audit_log (organization_id, actor_id, action, subject_type, subject_id, diff)
-    values (${entry.organizationId}, ${entry.actorId}, ${entry.action}, ${entry.subjectType},
-            ${entry.subjectId ?? null}, ${entry.diff === undefined ? null : JSON.stringify(entry.diff)}::jsonb)
+    select app.write_audit(${entry.organizationId}::uuid, ${entry.actorId}::uuid, ${entry.action},
+      ${entry.subjectType}, ${entry.subjectId ?? null},
+      ${entry.diff === undefined ? null : JSON.stringify(entry.diff)}::jsonb)
   `);
 }
