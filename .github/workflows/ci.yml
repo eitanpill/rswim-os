@@ -69,6 +69,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rswim/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      # A changed screen's new screenshot, readable straight from the log where artifact downloads are not reachable.
+      - name: Print the new screenshots of failed comparisons
+        if: failure()
+        run: |
+          find apps/web/test-results -name '*-actual.png' | while read -r f; do
+            echo "::group::$f"; base64 -w0 "$f"; echo; echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
