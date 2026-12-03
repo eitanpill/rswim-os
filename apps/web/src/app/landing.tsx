@@ -103,6 +103,10 @@ export async function Landing() {
 
       <footer className="border-t border-line pt-4 text-sm text-ink-muted">
         {t('footer', { email: PRODUCT.supportEmail })} ·{' '}
+        <a href="/terms" className="hover:underline">
+          {t('terms')}
+        </a>{' '}
+        ·{' '}
         <a href="/privacy" className="hover:underline">
           {t('privacy')}
         </a>

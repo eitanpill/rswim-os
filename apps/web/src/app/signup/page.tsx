@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -84,7 +85,13 @@ export default async function SignupPage({
           dir="ltr"
           required
         />
-        <TermsField label={t('terms')} />
+        <TermsField
+          label={t.rich('terms', {
+            terms: (c) => <LegalLink href="/terms">{c}</LegalLink>,
+            dpa: (c) => <LegalLink href="/dpa">{c}</LegalLink>,
+            privacy: (c) => <LegalLink href="/privacy">{c}</LegalLink>,
+          })}
+        />
         <SubmitButton>{t('submit')}</SubmitButton>
       </ActionForm>
       <p className="mt-4 text-center text-sm">
@@ -97,5 +104,14 @@ export default async function SignupPage({
         </Link>
       </p>
     </LoginFrame>
+  );
+}
+
+/** A legal document opens in a new tab, so the half-filled form stays where it is. */
+function LegalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener" className="font-medium text-brand-ink underline">
+      {children}
+    </a>
   );
 }

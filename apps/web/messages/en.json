@@ -6431,7 +6431,7 @@
       "email": "Email",
       "password": "Password",
       "passwordHint": "At least 8 characters",
-      "terms": "I have read and agree to the terms of use and the privacy policy",
+      "terms": "I have read and agree to the <terms>terms of use</terms>, the <dpa>data processing agreement</dpa> and the <privacy>privacy policy</privacy>",
       "submit": "Create account",
       "haveAccount": "Already have an account?",
       "signIn": "Sign in",
@@ -6494,6 +6494,7 @@
     "unlimited": "unlimited",
     "trial": "{days}-day free trial",
     "footer": "Questions? Write to us: {email}",
+    "terms": "Terms of use",
     "privacy": "Privacy policy"
   },
   "imports": {
