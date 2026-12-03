@@ -85,7 +85,9 @@ test('the bot settings screen says what the bot does and switches it to suggesti
   await expect(state).toBeVisible();
   await page.getByTestId('bot-mode-suggest-choose').click();
   await expect(page.getByTestId('bot-setup')).toHaveAttribute('data-mode', 'suggest');
-  await expect(state).toContainText('הבוט רק מציע');
+  // Without a WhatsApp connection the card says so instead of the mode.
+  const channel = await state.getAttribute('data-channel');
+  await expect(state).toContainText(channel === 'none' ? 'וואטסאפ עוד לא מחובר' : 'הבוט רק מציע');
   await page.goto('/admin/messages/chats');
   await expect(page.getByTestId('chats-bot-line')).toHaveAttribute('data-mode', 'suggest');
   // Back to answering alone, as the rest of the suite expects (the confirm asks first).

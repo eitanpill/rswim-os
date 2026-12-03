@@ -47,6 +47,12 @@ export async function AppShell({
       data-brand={brand.hue ?? undefined}
       style={brandPalette(brand.hue)}
     >
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-xl bg-brand-600 px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:start-3 focus:top-3"
+      >
+        {t('skipToContent')}
+      </a>
       <OfflineBanner />
       {isDemoMode() ? (
         <p
@@ -140,7 +146,11 @@ export async function AppShell({
             <DesktopNav items={nav} label={t('mainNav')} />
           </div>
         ) : null}
-        <main className="page-in mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-28 md:pb-8 print:p-0">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="focus:outline-none page-in mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-28 md:pb-8 print:p-0"
+        >
           {backHome ? (
             <Link
               href={home}

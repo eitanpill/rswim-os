@@ -8,6 +8,7 @@ import { getLocale, getMessages } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { PRODUCT } from '@rswim/contracts';
 import { NativeBridge } from '@/components/native-bridge';
+import { PageTitle } from '@/components/page-title';
 import { ServiceWorkerRegister } from '@/components/sw-register';
 import { clientMessages } from '@/i18n/client-messages';
 import { dirFor, type Locale } from '@/i18n/config';
@@ -40,6 +41,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </NextIntlClientProvider>
         <ServiceWorkerRegister />
         <NativeBridge />
+        <PageTitle />
       </body>
     </html>
   );
