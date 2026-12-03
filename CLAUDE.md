@@ -273,6 +273,10 @@ has RLS disabled. Admin screens follow one pattern: a server action calls `runFo
 - An address that carries a key (a token in the path, the query or the fragment) is added to
   `apps/web/src/lib/scrub-url.ts`, which keeps it out of the error tracker and the logs.
 - A file upload uses `FileField` with `UPLOAD_MAX_BYTES` (4 MB: the web host refuses a larger request).
+- Signed-in users write events and audit entries only through `emit()` and `recordAudit()` (database functions
+  `app.emit_event`, `app.write_audit`; migration 0095), never with a plain insert. The app does not use Supabase's
+  Data API (all reads go through `asUser`), so it stays off; a school's slug, status and kind change only through the
+  platform's own functions.
 
 ## Domain glossary
 See `docs/DOMAIN_GLOSSARY.md`. Quick ones: makeup = השלמה, freeze = הקפאה, standing order = הוראת קבע, after-school = צהרון, camp = קייטנה, trial = שיעור ניסיון, regulations = תקנון, household = billing unit.
