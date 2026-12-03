@@ -145,7 +145,9 @@ describe('connecting the sub-account', () => {
       Awaited<ReturnType<typeof ghlBridge>>
     >;
     const body = JSON.stringify({ contact_id: 'contact-lead-1' });
-    expect(await ingestGhlBridgeHook(t.db, view.id, view.hookToken, body)).toBe('not_connected');
+    expect(await ingestGhlBridgeHook(t.db, view.id, String(view.hookToken), body)).toBe(
+      'not_connected',
+    );
     expect(await owner((tx) => ghlBridgeMode(tx))).toBeNull();
     expect((await bridge()).whatsapp).toBe(false);
     await expect(owner((tx) => setGhlBridgeMode(tx, { mode: 'live' }))).rejects.toMatchObject({
@@ -164,15 +166,17 @@ describe('the hook', () => {
     >;
     const body = JSON.stringify({ contact_id: 'contact-lead-1', message: { body: 'forged text' } });
     expect(await ingestGhlBridgeHook(t.db, view.id, 'wrong', body)).toBe('forbidden');
-    expect(await ingestGhlBridgeHook(t.db, randomUUID(), view.hookToken, body)).toBe(
+    expect(await ingestGhlBridgeHook(t.db, randomUUID(), String(view.hookToken), body)).toBe(
       'unknown_connection',
     );
-    expect(await ingestGhlBridgeHook(t.db, 'not-a-uuid', view.hookToken, body)).toBe(
+    expect(await ingestGhlBridgeHook(t.db, 'not-a-uuid', String(view.hookToken), body)).toBe(
       'unknown_connection',
     );
-    expect(await ingestGhlBridgeHook(t.db, view.id, view.hookToken, '{nope')).toBe('ignored');
-    expect(await ingestGhlBridgeHook(t.db, view.id, view.hookToken, '{}')).toBe('ignored');
-    expect(await ingestGhlBridgeHook(t.db, view.id, view.hookToken, body)).toBe('queued');
+    expect(await ingestGhlBridgeHook(t.db, view.id, String(view.hookToken), '{nope')).toBe(
+      'ignored',
+    );
+    expect(await ingestGhlBridgeHook(t.db, view.id, String(view.hookToken), '{}')).toBe('ignored');
+    expect(await ingestGhlBridgeHook(t.db, view.id, String(view.hookToken), body)).toBe('queued');
     const rows = await q(`select payload from outbox where event_type = $1`, [
       GHL_BRIDGE_PULL_REQUESTED,
     ]);
@@ -364,7 +368,9 @@ describe('stopping WhatsApp through GHL', () => {
       mode: 'shadow',
     });
     expect(await owner((tx) => ghlBridgeMode(tx))).toBeNull();
-    expect(await ingestGhlBridgeHook(t.db, view.id, view.hookToken, body)).toBe('not_connected');
+    expect(await ingestGhlBridgeHook(t.db, view.id, String(view.hookToken), body)).toBe(
+      'not_connected',
+    );
     // Turning it on again starts in shadow mode with the same hook.
     await owner((tx) => setGhlWhatsApp(tx, { on: '1' }));
     expect(await owner((tx) => ghlBridge(tx))).toMatchObject({
