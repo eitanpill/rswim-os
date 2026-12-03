@@ -41,7 +41,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </NextIntlClientProvider>
         <ServiceWorkerRegister />
         <NativeBridge />
-        <PageTitle />
+        <PageTitle product={PRODUCT.name} />
       </body>
     </html>
   );
