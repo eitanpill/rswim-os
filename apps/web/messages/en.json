@@ -1014,13 +1014,17 @@
       "extras": "Options for this customer only",
       "extrasHint": "Not part of any plan; other owners never see them.",
       "extra": {
-        "ghl_bridge": "WhatsApp through GHL"
+        "ghl_bridge": "WhatsApp through GHL",
+        "manual_billing": "Pays by hand (transfer, Bit or cheque)"
       },
       "extraOn": "On",
       "extraOff": "Off",
       "turnOn": "Turn on",
       "turnOff": "Turn off",
-      "turnOffConfirm": "Turn off? The business's GHL connection stops working and is hidden; it comes back as it was if you turn it on again."
+      "turnOffConfirm": "Turn off? The business's GHL connection stops working and is hidden; it comes back as it was if you turn it on again.",
+      "manualDue": "Waiting for a manual payment",
+      "markPaid": "Mark this month paid",
+      "markPaidConfirm": "Mark this month as paid outside the app?"
     },
     "review": {
       "title": "Templates to review",
@@ -1066,7 +1070,9 @@
       "billingTaxId": "A number of 5 to 9 digits",
       "billingEmail": "Invalid email address",
       "aiCap": "This month's AI actions are used up. A bigger plan raises the allowance, on the plan page.",
-      "extra": "Unknown option"
+      "extra": "Unknown option",
+      "notManual": "This school does not pay by hand",
+      "noOpenInvoice": "No open invoice for that month"
     },
     "network": {
       "kicker": "From the top bridge",

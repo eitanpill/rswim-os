@@ -245,8 +245,11 @@ export function lastDayOnCancel(
 export function chargeDecision(
   invoice: { status: string },
   mandateId: string | null,
+  manual = false,
 ): { charge: true } | { charge: false; code: string | null } {
   if (invoice.status === 'paid' || invoice.status === 'void') return { charge: false, code: null };
+  // Paid outside the app (the `manual_billing` option): the invoice waits for a platform admin, never declines.
+  if (manual) return { charge: false, code: null };
   if (!mandateId) return { charge: false, code: 'platform.errors.noMandate' };
   return { charge: true };
 }

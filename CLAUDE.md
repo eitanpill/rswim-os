@@ -139,7 +139,9 @@ use `/platform`. Dev personas **בית ספר חדש** and **מנהל/ת פלט�
 by DNS TXT, or with `RSWIM_DNS_FAKE=1` accepts any `*.localhost`; it bills schools through the payment provider
 (`RSWIM_GROW_FAKE=1`). Sign-up ends on `/billing/card`, where the owner saves the subscription's card (in sandbox mode
 on `/billing/card/<setup>/sandbox`; the callback is `/api/webhooks/platform-card`); she changes plan, cancels and
-renews on `/admin/plan` (`/dive/plan`). Each paid platform invoice gets a document from the platform's own invoicing
+renews on `/admin/plan` (`/dive/plan`). While the platform has no processor of its own, a platform admin turns on "pays by hand"
+(`manual_billing` in `org_subscriptions.extras`) on `/platform`: the school's invoice is issued but never charged or
+declined (so it is never suspended for want of a card), and the admin marks the month paid there (`markPaid`). Each paid platform invoice gets a document from the platform's own invoicing
 (`platformInvoicing()` in the worker, fake with `RSWIM_INVOICING_FAKE=1`). A new business gets its starter kit on opening
 (`provisionSchool`, content in `@rswim/contracts` `starter-kits.ts`); a freediving club sets up sites, programs,
 sessions and its team on `/dive/setup`. `RSWIM_PLATFORM_HOSTS` (comma-separated) lists the platform's own hosts, which schools can't claim.

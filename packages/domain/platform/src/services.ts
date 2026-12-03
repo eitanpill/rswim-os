@@ -479,6 +479,7 @@ export async function subscriptionDailyStep(tx: Tx, ctx: ServiceContext, today: 
 export async function invoicesToRetry(tx: Tx, today: string): Promise<string[]> {
   const s = await mySubscription(tx);
   if (!s || s.sub.status === 'cancelled' || !s.sub.mandateId) return [];
+  if (s.sub.extras.includes('manual_billing')) return [];
   const list = await tx
     .select()
     .from(platformInvoices)
@@ -537,7 +538,7 @@ export async function billSchool(
     await documentQuietly(tx, ctx, inv.id, opts.invoicing ?? null);
     return { billed: true, invoiceId: inv.id, status: 'paid', code: null };
   }
-  const decision = chargeDecision(inv, sub.mandateId);
+  const decision = chargeDecision(inv, sub.mandateId, s.sub.extras.includes('manual_billing'));
   if (!decision.charge) {
     if (decision.code) {
       await tx
@@ -972,7 +973,9 @@ export async function listSchools(tx: Tx): Promise<SchoolRow[]> {
 
 export const SchoolUpdateInput = z.object({
   organizationId: z.uuid(),
-  action: z.enum(['plan', 'endTrial', 'suspend', 'reactivate', 'mandate', 'extra']),
+  action: z.enum(['plan', 'endTrial', 'suspend', 'reactivate', 'mandate', 'extra', 'markPaid']),
+  /** action 'markPaid': the billed month (its 1st) a school paid outside the app. */
+  period: z.iso.date().optional(),
   planCode: z.string().optional(),
   /** action 'extra': which option, and on ('1') or off. */
   extra: OrgExtra.optional(),
@@ -989,7 +992,7 @@ export type SchoolUpdateInput = z.input<typeof SchoolUpdateInput>;
 
 /**
  * A platform admin changes a school's plan, ends its trial, suspends or reactivates it, records its mandate, or turns
- * one of the options kept for single businesses on or off (the GHL bridge).
+ * one of the options kept for single businesses on or off (paying by hand), or marks a month paid outside the app.
  */
 export async function updateSchool(tx: Tx, raw: SchoolUpdateInput, today: string) {
   const input = SchoolUpdateInput.parse(raw);
@@ -1026,6 +1029,34 @@ export async function updateSchool(tx: Tx, raw: SchoolUpdateInput, today: string
     case 'reactivate':
       await tx.update(orgSubscriptions).set({ status: 'active', pastDueSince: null }).where(where);
       return;
+    case 'markPaid': {
+      // Only for a school that pays by hand: a card-paying school's invoice is settled by its processor alone.
+      if (!sub.extras.includes('manual_billing'))
+        throw new DomainError('platform.errors.notManual');
+      if (!input.period || input.period !== billingPeriod(input.period)) {
+        throw new DomainError('platform.errors.period');
+      }
+      const [inv] = await tx
+        .update(platformInvoices)
+        .set({
+          status: 'paid',
+          paidAt: new Date(),
+          failureCode: null,
+          externalPaymentId: `manual:${today}`,
+        })
+        .where(
+          and(
+            eq(platformInvoices.organizationId, input.organizationId),
+            eq(platformInvoices.period, input.period),
+            inArray(platformInvoices.status, ['open', 'failed']),
+          ),
+        )
+        .returning({ id: platformInvoices.id });
+      if (!inv) throw new DomainError('platform.errors.noOpenInvoice');
+      const change = subscriptionAfterCharge(subFacts(sub), 'paid', today);
+      if (change.changed) await setSubscription(tx, input.organizationId, change);
+      return;
+    }
     case 'extra': {
       if (!input.extra || !input.on) throw new DomainError('platform.errors.extra');
       const rest = sub.extras.filter((x) => x !== input.extra);
