@@ -164,7 +164,18 @@ export const commsHolidayNotice = inngest.createFunction(
  * verdict replaces the rules' draft while nobody has acted on it.
  */
 export const commsAiTriage = inngest.createFunction(
-  { id: 'comms-ai-triage', triggers: [{ event: 'comms.inbound_received' }], retries: 3 },
+  {
+    id: 'comms-ai-triage',
+    triggers: [{ event: 'comms.inbound_received' }],
+    retries: 3,
+    // One message per sender at a time, and a number that floods the school is slowed down (fix plan, stage 6).
+    concurrency: { limit: 1, key: 'event.data.organizationId + "-" + event.data.payload.sender' },
+    throttle: {
+      limit: 10,
+      period: '1m',
+      key: 'event.data.organizationId + "-" + event.data.payload.sender',
+    },
+  },
   async ({ event, step }) => {
     const envelope = toEnvelope(event);
     const { inboundMessageId } = z.object({ inboundMessageId: z.uuid() }).parse(envelope.payload);
@@ -213,7 +224,18 @@ export const commsAiTriage = inngest.createFunction(
  * or hands it to the office with a summary. Without a model (no key, no fake) it stays out of the way.
  */
 export const commsParentBot = inngest.createFunction(
-  { id: 'comms-parent-bot', triggers: [{ event: 'comms.inbound_received' }], retries: 3 },
+  {
+    id: 'comms-parent-bot',
+    triggers: [{ event: 'comms.inbound_received' }],
+    retries: 3,
+    // One message per sender at a time, and a number that floods the school is slowed down (fix plan, stage 6).
+    concurrency: { limit: 1, key: 'event.data.organizationId + "-" + event.data.payload.sender' },
+    throttle: {
+      limit: 10,
+      period: '1m',
+      key: 'event.data.organizationId + "-" + event.data.payload.sender',
+    },
+  },
   async ({ event, step }) => {
     const envelope = toEnvelope(event);
     const { inboundMessageId } = z.object({ inboundMessageId: z.uuid() }).parse(envelope.payload);
@@ -238,7 +260,18 @@ export const commsParentBot = inngest.createFunction(
  * owner's free question is answered by her assistant (the only part that needs a model).
  */
 export const brainInbound = inngest.createFunction(
-  { id: 'brain-inbound', triggers: [{ event: 'comms.inbound_received' }], retries: 3 },
+  {
+    id: 'brain-inbound',
+    triggers: [{ event: 'comms.inbound_received' }],
+    retries: 3,
+    // One message per sender at a time, and a number that floods the school is slowed down (fix plan, stage 6).
+    concurrency: { limit: 1, key: 'event.data.organizationId + "-" + event.data.payload.sender' },
+    throttle: {
+      limit: 10,
+      period: '1m',
+      key: 'event.data.organizationId + "-" + event.data.payload.sender',
+    },
+  },
   async ({ event, step }) => {
     const envelope = toEnvelope(event);
     const { inboundMessageId } = z.object({ inboundMessageId: z.uuid() }).parse(envelope.payload);

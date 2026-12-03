@@ -673,6 +673,13 @@
       "when": 1796051891967,
       "tag": "0095_trusted_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796138291967,
+      "tag": "0096_bots_hardening",
+      "breakpoints": true
     }
   ]
 }

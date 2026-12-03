@@ -5,6 +5,7 @@
  * session the diver asked for exactly as the front desk would: a pass covers it, or the place is held until paid
  * (online or at the club). Everything else goes to the desk with a short summary.
  */
+import { customerMessage, customerText, guarded } from './prompt-guard';
 import { z } from 'zod';
 import type { BotHandoffReason, ClaudeUsage } from '@rswim/contracts';
 import { desc, eq, schema, sql, type Tx } from '@rswim/db';
@@ -279,20 +280,27 @@ export async function runDiverBot(
     const { rules } = await loadRules(tx);
     const [today] = await rows<{ d: string }>(tx, sql`select app.today()::text d`);
     const box = diverToolbox(tx, ctx, diver.id, knowledge, opts.publicUrl);
-    const system = diverBotSystem({
-      club: await schoolName(tx, ctx.orgId),
-      today: today?.d ?? '',
-      diver: diver.firstName,
-      facts: rules.booking.require_payment
-        ? ['A booking is confirmed once it is paid (online or at the club) or covered by a pass.']
-        : ['A booking is confirmed at once; payment can come later.'],
-      knowledge: knowledge.slice(0, 60),
-    });
+    const system = guarded(
+      diverBotSystem({
+        club: await schoolName(tx, ctx.orgId),
+        today: today?.d ?? '',
+        diver: diver.firstName,
+        facts: rules.booking.require_payment
+          ? ['A booking is confirmed once it is paid (online or at the club) or covered by a pass.']
+          : ['A booking is confirmed at once; payment can come later.'],
+        knowledge: knowledge.slice(0, 60),
+      }),
+    );
     let failed = false;
     const usage: ClaudeUsage[] = [];
     try {
       const out = await trackUsage(usage, () =>
-        model.run({ system, prompt: row.body, tools: DIVER_BOT_TOOLS, callTool: box.call }),
+        model.run({
+          system,
+          prompt: customerMessage(row.body),
+          tools: DIVER_BOT_TOOLS,
+          callTool: box.call,
+        }),
       );
       trace = out.trace;
     } catch {
@@ -388,6 +396,7 @@ export class FakeDiverBotModel implements CopilotModel {
   readonly name = 'fake:rules';
 
   async run(input: CopilotRunInput) {
+    input = { ...input, prompt: customerText(input.prompt) };
     const trace: CopilotTraceStep[] = [];
     const use = async <T>(tool: string, args: unknown) => {
       const r = await traced(input, trace, tool, args);

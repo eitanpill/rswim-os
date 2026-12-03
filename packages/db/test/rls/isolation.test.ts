@@ -566,6 +566,20 @@ describe('outbox', () => {
   });
 });
 
+describe('inbound messages', () => {
+  it('are written by the intake only, never by a signed-in owner', async () => {
+    await as(A.users.owner, A.orgId, async (run) => {
+      await expect(
+        run(
+          `insert into inbound_messages (organization_id, provider, external_id, from_phone_e164, body, received_at, intent, confidence, classification)
+           values ($1, 'meta', 'planted', '+972500000001', 'כן 1', now(), 'other', 0, '{}')`,
+          [A.orgId],
+        ),
+      ).rejects.toThrow(/permission denied/);
+    });
+  });
+});
+
 describe('organizations', () => {
   it("an owner edits her school's details but not its address, status or kind", async () => {
     await as(A.users.owner, A.orgId, async (run) => {
