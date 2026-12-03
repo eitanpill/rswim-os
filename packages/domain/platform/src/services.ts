@@ -1031,7 +1031,8 @@ export async function updateSchool(tx: Tx, raw: SchoolUpdateInput, today: string
       return;
     case 'markPaid': {
       // Only for a school that pays by hand: a card-paying school's invoice is settled by its processor alone.
-      if (!sub.extras.includes('manual_billing')) throw new DomainError('platform.errors.notManual');
+      if (!sub.extras.includes('manual_billing'))
+        throw new DomainError('platform.errors.notManual');
       if (!input.period || input.period !== billingPeriod(input.period)) {
         throw new DomainError('platform.errors.period');
       }
