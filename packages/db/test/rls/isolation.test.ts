@@ -806,3 +806,24 @@ describe('the business GHL sub-account (the GHL connection and bridge)', () => {
     });
   });
 });
+
+describe('privileges in public (0102)', () => {
+  it('match the migrations on every host', async () => {
+    const { rows: tables } = await t.pool.query(
+      `select distinct table_name from information_schema.role_table_grants
+       where table_schema = 'public' and grantee = 'anon'`,
+    );
+    expect(tables).toEqual([]);
+    const { rows: fns } = await t.pool.query(
+      `select proname from pg_proc where pronamespace = 'public'::regnamespace
+         and has_function_privilege('anon', oid, 'execute') order by 1`,
+    );
+    expect(fns.map((r) => r.proname)).toEqual([
+      'branding_for_host',
+      'dive_club_public',
+      'public_plans',
+      'school_directory',
+      'school_public',
+    ]);
+  });
+});
