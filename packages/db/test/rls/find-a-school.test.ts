@@ -273,4 +273,32 @@ describe('we found you by phone', () => {
       expect(await run(`select * from public.my_phone_matches()`)).toEqual([]);
     });
   });
+
+  it('ignores a phone that was never confirmed', async () => {
+    // A family in A has this phone and nobody holds it: only the missing confirmation stops the match.
+    await t.pool.query(
+      `insert into guardians (organization_id, household_id, first_name, last_name, phone_e164)
+       values ($1, $2, 'שירה', 'בדיקה', '+972500000001')`,
+      [A.orgId, A.households.other],
+    );
+    const unconfirmed = await person('972500000001');
+    await t.pool.query(`update auth.users set phone_confirmed_at = null where id = $1`, [
+      unconfirmed,
+    ]);
+    await as(unconfirmed, null, async (run) => {
+      expect(await run(`select * from public.my_phone_matches()`)).toEqual([]);
+      expect(await code(run(`select public.claim_by_phone($1)`, [A.orgId]))).toBe(
+        'join.errors.noMatch',
+      );
+    });
+    await t.pool.query(`update auth.users set phone_confirmed_at = now() where id = $1`, [
+      unconfirmed,
+    ]);
+    await as(unconfirmed, null, async (run) => {
+      const found = await run<{ organization_id: string }>(
+        `select organization_id from public.my_phone_matches()`,
+      );
+      expect(found.map((r) => r.organization_id)).toEqual([A.orgId]);
+    });
+  });
 });

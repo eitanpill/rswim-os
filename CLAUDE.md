@@ -277,6 +277,9 @@ has RLS disabled. Admin screens follow one pattern: a server action calls `runFo
   `app.emit_event`, `app.write_audit`; migration 0095), never with a plain insert. The app does not use Supabase's
   Data API (all reads go through `asUser`), so it stays off; a school's slug, status and kind change only through the
   platform's own functions.
+- Web code reaches the database through `asUser` / `asAnon` / `asSystem`; a bare `db().x()` is a lint error outside
+  the few files listed in `apps/web/eslint.config.js`. Each request transaction has a 60s statement and 120s idle
+  limit. The change history masks `enc_*`, `*_token`, `answers`, `signature` and `policy_number` values.
 
 ## Domain glossary
 See `docs/DOMAIN_GLOSSARY.md`. Quick ones: makeup = השלמה, freeze = הקפאה, standing order = הוראת קבע, after-school = צהרון, camp = קייטנה, trial = שיעור ניסיון, regulations = תקנון, household = billing unit.

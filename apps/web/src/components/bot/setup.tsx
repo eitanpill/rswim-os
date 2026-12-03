@@ -229,6 +229,9 @@ export async function BotSetup({
   const v = await withSession((tx) => botSetup(tx));
   const links = LINKS[surface];
   const state = v.rules.mode;
+  // A bot that is on but has no WhatsApp to read from answers nobody: say that rather than "answers by itself".
+  const noChannel = state !== 'off' && v.channel === 'none';
+  const shown = noChannel ? 'noChannel' : state;
   const familiesLabel = surface === 'dive' ? t('divers') : t('families');
   const yesNo = (b: boolean) => (b ? t('yes') : t('no'));
   const stepLabels = { done: t('step.done'), todo: t('step.todo'), next: t('step.next') };
@@ -436,12 +439,22 @@ export async function BotSetup({
     <>
       {header}
       <div className="flex flex-col gap-4" data-testid="bot-setup" data-mode={state}>
-        <Card className={cn('border-2', STATE_CARD[state])} data-testid="bot-state">
+        <Card
+          className={cn('border-2', noChannel ? STATE_CARD.suggest : STATE_CARD[state])}
+          data-testid="bot-state"
+          data-channel={v.channel}
+        >
           <div className="flex items-center gap-2">
-            <span aria-hidden className={cn('size-3 shrink-0 rounded-full', STATE_DOT[state])} />
-            <h2 className="text-xl font-bold">{t(`state.${state}`)}</h2>
+            <span
+              aria-hidden
+              className={cn(
+                'size-3 shrink-0 rounded-full',
+                noChannel ? STATE_DOT.suggest : STATE_DOT[state],
+              )}
+            />
+            <h2 className="text-xl font-bold">{t(`state.${shown}`)}</h2>
           </div>
-          <p className="mt-1 text-sm text-ink-muted">{t(`stateHint.${state}`)}</p>
+          <p className="mt-1 text-sm text-ink-muted">{t(`stateHint.${shown}`)}</p>
 
           <ul
             className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-line/50 p-1"

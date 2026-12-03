@@ -58,6 +58,12 @@ export async function DiveShell({
   }));
   return (
     <div className="dive flex min-h-dvh flex-col bg-[var(--surface)]" data-surface="dive">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-xl bg-brand-600 px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:start-3 focus:top-3"
+      >
+        {tc('skipToContent')}
+      </a>
       {isDemoMode() ? (
         <p
           className="bg-[var(--dive-coral-strong)] px-4 py-1 text-center text-[11px] leading-snug font-medium text-white sm:text-xs print:hidden"
@@ -149,7 +155,13 @@ export async function DiveShell({
           <div className="h-4" />
         )}
       </header>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-16">{children}</main>
+      <main
+        id="main"
+        tabIndex={-1}
+        className="focus:outline-none mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-16"
+      >
+        {children}
+      </main>
       {items.length > 1 ? <DiveBottomNav items={items} label={tc('mainNav')} /> : null}
       <footer
         className={`border-t border-line py-4 text-center text-xs text-ink-muted print:hidden ${items.length > 1 ? 'mb-16 md:mb-0' : ''}`}

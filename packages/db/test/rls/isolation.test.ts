@@ -217,6 +217,7 @@ describe('schema guardrails', () => {
       'tenant_databases',
       'directory_memberships',
       'platform_support_sessions',
+      'request_limits',
     ];
     const missing = rows.filter(
       (r) => !(TENANT_TABLES as readonly string[]).includes(r) && !infrastructure.includes(r),
@@ -511,6 +512,33 @@ describe('audit log', () => {
       expect(row.diff.first_name).toEqual({ old: 'יואב', new: 'יואבי' });
       expect(row.diff.enc_medical_notes).toBe('[encrypted]');
     });
+  });
+
+  it('keeps webhook tokens and health answers out of the history', async () => {
+    const { rows } = await t.pool.query(
+      `insert into whatsapp_connections (organization_id, phone_number_id, business_account_id, display_phone,
+                                         verify_token, enc_access_token, enc_app_secret)
+       values ($1, 'pn-audit', 'ba-audit', '+972500000009', 'tok-audit', '\\x00', '\\x00') returning id`,
+      [B.orgId],
+    );
+    const [row] = (
+      await t.pool.query(
+        `select diff from audit_log where subject_type = 'whatsapp_connections' and subject_id = $1`,
+        [rows[0].id],
+      )
+    ).rows;
+    expect(row.diff.verify_token).toBe('[hidden]');
+    expect(row.diff.enc_access_token).toBe('[encrypted]');
+    expect(row.diff.display_phone).toBe('+972500000009');
+    const hidden = await t.pool.query(
+      `select k, app.audit_hidden(k) h from unnest(array['answers', 'signature', 'policy_number', 'hook_token', 'first_name']) k`,
+    );
+    expect(hidden.rows.filter((r) => r.h).map((r) => r.k)).toEqual([
+      'answers',
+      'signature',
+      'policy_number',
+      'hook_token',
+    ]);
   });
 
   it('is append-only, even for the database owner', async () => {

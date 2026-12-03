@@ -148,7 +148,7 @@ export default async function ParentPaymentsPage() {
                   <span
                     className={`rounded-full px-2 py-0.5 font-semibold tabular-nums ${e.amountAgorot < 0 ? 'bg-ok/10 text-ok-ink' : 'bg-brand-50'}`}
                   >
-                    {fmt(e.amountAgorot)}
+                    {fmt(Math.abs(e.amountAgorot))}
                   </span>
                 </li>
               ))}

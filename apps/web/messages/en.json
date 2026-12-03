@@ -53,7 +53,8 @@
       "weekday": "{day} at {time}",
       "date": "{date} at {time}",
       "todayShort": "Today"
-    }
+    },
+    "skipToContent": "Skip to content"
   },
   "login": {
     "title": "Sign in",
@@ -690,7 +691,7 @@
       "formsDue": "{n, plural, one {1 form is} other {# forms are}} waiting for your signature",
       "signForms": "Sign",
       "children": "Children",
-      "childCard": "Progress, freeze and leaving",
+      "childCard": "Progress and details",
       "pass": "Companion pass",
       "heroNext": "{name}'s next lesson",
       "fullSchedule": "All lessons",
@@ -7652,12 +7653,14 @@
     "state": {
       "off": "The bot is off",
       "suggest": "The bot only suggests",
-      "live": "The bot answers customers by itself"
+      "live": "The bot answers customers by itself",
+      "noChannel": "The bot is ready, but WhatsApp is not connected yet"
     },
     "stateHint": {
       "off": "Every message reaches you on the conversations screen. Nobody gets an automatic answer.",
       "suggest": "The bot writes an answer to each message, and you decide on the conversations screen whether to send it. Nothing goes out by itself.",
-      "live": "The bot sends answers without you seeing them first. What it does not know, or anything sensitive, comes to you."
+      "live": "The bot sends answers without you seeing them first. What it does not know, or anything sensitive, comes to you.",
+      "noChannel": "Until the business's WhatsApp is connected, no messages arrive and the bot answers nobody. The first step below shows how to connect it."
     },
     "answers": "Answers:",
     "families": "Registered families",

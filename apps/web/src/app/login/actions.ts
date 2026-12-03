@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { dbForSlug, withAnon } from '@/lib/db';
 import { sendCodeError, sendEmailCodeError, verifyCodeError } from '@/lib/auth/sms-errors';
+import { allowCodeCheck, allowCodeRequest } from '@/lib/rate-limit';
 import { safeInternalPath } from '@/lib/safe-path';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -48,11 +49,13 @@ export async function sendPhoneCode(formData: FormData) {
   const invite = inviteOf(formData.get('invite'));
   const phone = PhoneE164.safeParse(String(formData.get('phone') ?? ''));
   if (!phone.success) redirect(phonePage({ error: 'phone', join, invite }));
+  if (!(await allowCodeRequest(phone.data)))
+    redirect(phonePage({ error: 'sms_wait', join, invite }));
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite }));
   // One app for everyone (store launch): a new number becomes an account. Someone with no school yet lands on the
   // front door (/start): the school that has their phone on file, a school's link, or the school search. Supabase's
-  // own rate limits and captcha guard the SMS sending.
+  // own rate limits and ours (lib/rate-limit.ts) guard the SMS sending.
   const { error } = await supabase.auth.signInWithOtp({
     phone: phone.data,
     options: { shouldCreateUser: true },
@@ -74,6 +77,8 @@ export async function verifyPhoneCode(formData: FormData) {
   const phone = PhoneE164.safeParse(String(formData.get('phone') ?? ''));
   const token = String(formData.get('code') ?? '').trim();
   if (!phone.success) redirect(phonePage({ error: 'phone', join, invite }));
+  if (!(await allowCodeCheck(phone.data)))
+    redirect(phonePage({ phone: phone.data, error: 'sms_wait', join, invite }));
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite }));
   const { error } = await supabase.auth.verifyOtp({ phone: phone.data, token, type: 'sms' });
@@ -95,6 +100,8 @@ export async function sendEmailCode(formData: FormData) {
   const join = await joiningClub(formData.get('join'));
   const email = Email.safeParse(String(formData.get('email') ?? ''));
   if (!email.success) redirect(phonePage({ error: 'email', join, invite: null }));
+  if (!(await allowCodeRequest(email.data)))
+    redirect(phonePage({ error: 'email_wait', join, invite: null }));
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null }));
   const { error } = await supabase.auth.signInWithOtp({
@@ -116,6 +123,8 @@ export async function verifyEmailCode(formData: FormData) {
   const email = Email.safeParse(String(formData.get('email') ?? ''));
   const token = String(formData.get('code') ?? '').trim();
   if (!email.success) redirect(phonePage({ error: 'email', join, invite: null }));
+  if (!(await allowCodeCheck(email.data)))
+    redirect(phonePage({ email: email.data, error: 'sms_wait', join, invite: null }));
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null }));
   const { error } = await supabase.auth.verifyOtp({ email: email.data, token, type: 'email' });

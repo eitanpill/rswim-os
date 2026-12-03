@@ -13,6 +13,9 @@ create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),
   email text unique,
   phone text unique,
+  -- Supabase sets these when the address or number is confirmed; test users are confirmed unless a test says otherwise.
+  email_confirmed_at timestamptz default now(),
+  phone_confirmed_at timestamptz default now(),
   raw_app_meta_data jsonb not null default '{}'::jsonb,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()

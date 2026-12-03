@@ -32,18 +32,10 @@ const config: CapacitorConfig = {
     url: siteUrl,
     // Shown when the site can't be reached (no reception at the pool).
     errorPath: 'offline.html',
-    // Pages that stay inside the app: our own hosts and the payment processors' pages, so a parent who pays a link
-    // comes back to the app when the processor returns. Any other link opens in the phone's browser.
-    allowNavigation: [
-      'aqua-swim.co.il',
-      '*.aqua-swim.co.il',
-      '*.meshulam.co.il',
-      '*.grow.business',
-      '*.cardcom.solutions',
-      '*.sumit.co.il',
-      '*.tranzila.com',
-      '*.payplus.co.il',
-    ],
+    // Only our own pages run inside the app, next to its native side. Every other page, the payment processors'
+    // included, opens in the phone's browser; after paying, the processor's return link to our site opens the app
+    // again (app links), and the payment is recorded by the processor's notice either way.
+    allowNavigation: ['aqua-swim.co.il', '*.aqua-swim.co.il'],
   },
   ios: {
     appendUserAgent: `${APP_UA} ${PUSH_UA}`,

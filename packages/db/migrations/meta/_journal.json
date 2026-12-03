@@ -680,6 +680,27 @@
       "when": 1796138291967,
       "tag": "0096_bots_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796224691967,
+      "tag": "0097_confirmed_matches",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796311091967,
+      "tag": "0098_request_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796397491967,
+      "tag": "0099_audit_masking",
+      "breakpoints": true
     }
   ]
 }

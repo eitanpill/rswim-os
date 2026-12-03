@@ -1,6 +1,7 @@
-/* R-SWIM OS service worker — Phase 0: keeps the app shell available offline.
- * Phase 3 adds the IndexedDB attendance queue and background sync. */
-const CACHE = 'rswim-shell-v1';
+/* R-SWIM OS service worker: keeps the app shell available offline.
+ * Pages are never stored (they hold a signed-in person's data, and the phone may be shared): offline, a page shows
+ * /offline. Only the build's static files and the shell are cached. A new cache name drops what older versions kept. */
+const CACHE = 'rswim-shell-v2';
 const SHELL = ['/offline', '/manifest.webmanifest', '/icons/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -43,16 +44,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Pages: network first, fall back to the last copy, then to /offline.
+  // Pages: always from the network; offline, the shell's /offline page.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('/offline'))),
-    );
+    event.respondWith(fetch(req).catch(() => caches.match('/offline')));
   }
 });
