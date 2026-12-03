@@ -28,11 +28,9 @@ describe('the app shell', () => {
     expect(existsSync(new URL(`../www/${config.server?.errorPath}`, import.meta.url))).toBe(true);
   });
 
-  it('keeps our hosts and the payment pages inside the app', () => {
-    const allowed = config.server?.allowNavigation ?? [];
-    expect(allowed).toEqual(expect.arrayContaining(['aqua-swim.co.il', '*.aqua-swim.co.il']));
-    // A processor page that left the app would strand a parent outside it after paying.
-    expect(allowed.some((h) => h.includes('meshulam'))).toBe(true);
+  it('keeps only our own pages inside the app', () => {
+    // Any other site, a payment page included, opens in the phone's browser, away from the app's native side.
+    expect(config.server?.allowNavigation).toEqual(['aqua-swim.co.il', '*.aqua-swim.co.il']);
   });
 
   it('opens the same link hosts on iPhone and Android', () => {
