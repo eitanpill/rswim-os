@@ -54,7 +54,13 @@
       "date": "ב-{date} ב-{time}",
       "todayShort": "היום"
     },
-    "skipToContent": "דילוג לתוכן"
+    "skipToContent": "דילוג לתוכן",
+    "pager": {
+      "label": "דפים",
+      "previous": "הקודם",
+      "next": "הבא",
+      "where": "עמוד {page} מתוך {pages}"
+    }
   },
   "login": {
     "title": "כניסה",

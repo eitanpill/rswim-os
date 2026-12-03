@@ -54,7 +54,13 @@
       "date": "{date} at {time}",
       "todayShort": "Today"
     },
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "pager": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "where": "Page {page} of {pages}"
+    }
   },
   "login": {
     "title": "Sign in",

@@ -59,23 +59,42 @@ export type StudentInput = z.infer<typeof StudentInput>;
 
 // ─── Reads ──────────────────────────────────────────────────────────────────
 
-/** Households matching a name, a guardian's name or phone, or a student's name. Empty query lists the first page. */
-export async function searchHouseholds(tx: Tx, query: string, limit = 50) {
+/** Families whose name, a guardian's name or phone, or a child's name matches the search (all of them when empty). */
+function householdMatch(query: string) {
   const q = query.trim();
+  if (!q) return sql`true`;
   const digits = q.replace(/\D/g, '');
   const like = `%${q}%`;
-  const matchIds = q
-    ? sql`${households.id} in (
+  return or(
+    ilike(households.displayName, like),
+    sql`${households.id} in (
         select household_id from guardians where first_name ilike ${like} or last_name ilike ${like}
           ${digits.length >= 4 ? sql`or phone_e164 like ${`%${digits.slice(-9)}%`}` : sql``}
-        union select household_id from students where first_name ilike ${like} or last_name ilike ${like})`
-    : sql`true`;
+        union select household_id from students where first_name ilike ${like} or last_name ilike ${like})`,
+  );
+}
+
+/** How many families match the search: the list's total while it is shown a page at a time. */
+export async function countHouseholds(tx: Tx, query: string): Promise<number> {
+  const [r] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(households)
+    .where(householdMatch(query));
+  return r?.n ?? 0;
+}
+
+/**
+ * Households matching a name, a guardian's name or phone, or a student's name, a page at a time (`limit` from
+ * `offset`, by name). An empty query lists every family.
+ */
+export async function searchHouseholds(tx: Tx, query: string, limit = 50, offset = 0) {
   const rows = await tx
     .select()
     .from(households)
-    .where(or(q ? ilike(households.displayName, like) : sql`true`, matchIds))
-    .orderBy(asc(households.displayName))
-    .limit(limit);
+    .where(householdMatch(query))
+    .orderBy(asc(households.displayName), asc(households.id))
+    .limit(limit)
+    .offset(offset);
   if (rows.length === 0) return [];
   const ids = rows.map((h) => h.id);
   const [gs, ss] = await Promise.all([
