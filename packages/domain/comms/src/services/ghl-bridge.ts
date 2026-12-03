@@ -51,7 +51,8 @@ export async function ghlBridge(tx: Tx) {
       status: ghlConnections.status,
       mode: ghlConnections.mode,
       locationId: ghlConnections.locationId,
-      hookToken: ghlConnections.hookToken,
+      // Only the owner gets it back (null for the office), through app.ghl_hook_token().
+      hookToken: sql<string | null>`app.ghl_hook_token()`,
       locationName: ghlConnections.locationName,
       checkedAt: ghlConnections.checkedAt,
       checkError: ghlConnections.checkError,
@@ -88,7 +89,7 @@ export async function connectGhlBridge(tx: Tx, ctx: ServiceContext, raw: GhlBrid
   const dek = await orgDataKey(tx, ctx.orgId);
   if (!dek) throw new DomainError('ghlBridge.errors.noMasterKey');
   const [existing] = await tx
-    .select({ id: ghlConnections.id, hookToken: ghlConnections.hookToken })
+    .select({ id: ghlConnections.id, hookToken: sql<string | null>`app.ghl_hook_token()` })
     .from(ghlConnections)
     .where(eq(ghlConnections.organizationId, ctx.orgId));
   const rowId = existing?.id ?? randomUUID();

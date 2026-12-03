@@ -186,6 +186,30 @@ describe('AI allowance', () => {
     expect(reply.handoff_reason).toBe('ai_cap');
   });
 
+  it('a school on its free trial gets the smaller trial allowance', async () => {
+    expect(PLAN_CATALOG.map((p) => p.trialAiActions)).toEqual([100, 100, 100]);
+    const [sub] = await q(`select status from org_subscriptions where organization_id = $1`, [
+      DEMO_ORG.id,
+    ]);
+    await q(`update plans set ai_trial_actions = 4 where code = 'pro'`);
+    await q(`update org_subscriptions set status = 'trialing' where organization_id = $1`, [
+      DEMO_ORG.id,
+    ]);
+    expect((await as('owner', (tx) => aiAllowance(tx))).cap).toBe(4);
+    // Unlimited on the plan still means the trial allowance during the trial.
+    await q(`update plans set ai_monthly_actions = null where code = 'pro'`);
+    expect((await as('owner', (tx) => aiAllowance(tx))).cap).toBe(4);
+    await q(`update org_subscriptions set status = 'active' where organization_id = $1`, [
+      DEMO_ORG.id,
+    ]);
+    expect((await as('owner', (tx) => aiAllowance(tx))).state).toBe('unlimited');
+    await q(`update org_subscriptions set status = $2 where organization_id = $1`, [
+      DEMO_ORG.id,
+      sub.status,
+    ]);
+    await q(`update plans set ai_monthly_actions = 10, ai_trial_actions = 100 where code = 'pro'`);
+  });
+
   it('a plan without a cap is unlimited', async () => {
     await q(`update plans set ai_monthly_actions = null where code = 'pro'`);
     expect((await as('owner', (tx) => aiAllowance(tx))).state).toBe('unlimited');

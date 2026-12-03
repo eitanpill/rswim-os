@@ -33,7 +33,11 @@ const TENTHS = sql.raw(
 /** The school's plan cap (null: none) and how many AI actions it used since the 1st (part actions round up). */
 export async function aiAllowance(tx: Tx): Promise<AiBudget> {
   const r = await tx.execute<{ cap: number | null; used: string | number }>(
-    sql`select (select p.ai_monthly_actions from org_subscriptions s join plans p on p.code = s.plan_code limit 1) cap,
+    // On the free trial the smaller trial allowance holds (fix plan, item 4).
+    sql`select (select case when s.status = 'trialing' and p.ai_trial_actions is not null
+                            then least(coalesce(p.ai_monthly_actions, p.ai_trial_actions), p.ai_trial_actions)
+                            else p.ai_monthly_actions end
+                from org_subscriptions s join plans p on p.code = s.plan_code limit 1) cap,
                (select ceil(coalesce(sum(${TENTHS}), 0) / 10.0) from ai_usage where created_at >= ${MONTH_START}) used`,
   );
   const row = r.rows[0] ?? { cap: null, used: 0 };
