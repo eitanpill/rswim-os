@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Button } from '@rswim/ui';
+import { Button, buttonVariants } from '@rswim/ui';
 import { ACCOUNT_PERSONAS, DIVE_PERSONAS, HIDDEN_PERSONAS, PERSONAS } from '@rswim/db/personas';
 import { demoProfile } from '@rswim/db/demo-profiles';
 import { isDemoMode, isDevAuthEnabled, personaName, type DevKey } from '@/lib/auth/dev';
@@ -20,7 +20,22 @@ export default async function LoginPage({
   const tRole = await getTranslations('common.role');
   if (isDemoMode()) return <DemoLogin resetting={reset === '1'} />;
   return (
-    <LoginFrame title={t('staffTitle')} error={error}>
+    <LoginFrame title={t('title')} error={error}>
+      {/* Families come first: most people who open this page are parents, and they never have a password. */}
+      <section aria-labelledby="login-parents" className="mb-6 flex flex-col gap-2">
+        <h2 id="login-parents" className="text-sm font-semibold text-ink-muted">
+          {t('parentsTitle')}
+        </h2>
+        <Link
+          href="/login/phone"
+          data-testid="parents-login"
+          className={buttonVariants({ size: 'full' })}
+        >
+          {loginChannel() === 'email' ? t('parentsButtonEmail') : t('parentsButton')}
+        </Link>
+        <p className="text-sm text-ink-muted">{t('parentsHint')}</p>
+      </section>
+      <h2 className="mb-3 border-t border-line pt-5 text-base font-semibold">{t('staffTitle')}</h2>
       <form action={signInWithPassword} className="flex flex-col gap-3">
         <input type="hidden" name="next" value={next ?? '/'} />
         <label className="flex flex-col gap-1">
@@ -45,7 +60,7 @@ export default async function LoginPage({
             className={inputClass}
           />
         </label>
-        <Button type="submit" size="full">
+        <Button type="submit" variant="secondary" size="full">
           {t('submit')}
         </Button>
       </form>
@@ -56,17 +71,11 @@ export default async function LoginPage({
       >
         {t('forgotLink')}
       </Link>
-      <Link
-        href="/login/phone"
-        className="mt-4 block text-center font-medium text-brand-ink underline-offset-4 hover:underline"
-      >
-        {loginChannel() === 'email' ? t('parentsLinkEmail') : t('parentsLink')}
-      </Link>
       {(await hostBranding()) || (await inNativeApp()) ? null : (
         <Link
           href="/signup"
           data-testid="signup-link"
-          className="mt-2 block text-center text-sm text-ink-muted underline-offset-4 hover:underline"
+          className="mt-4 block text-center text-sm text-ink-muted underline-offset-4 hover:underline"
         >
           {t('signupLink')}
         </Link>

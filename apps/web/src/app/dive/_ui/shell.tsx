@@ -124,11 +124,14 @@ export async function DiveShell({
             ) : null}
             <form action={setLocale}>
               <input type="hidden" name="locale" value={locale === 'he' ? 'en' : 'he'} />
+              {/* The same switch as the swim screens: a short code, the full name for screen readers. */}
               <button
                 type="submit"
-                className="min-h-tap rounded-xl px-2.5 text-sm text-white/90 hover:bg-white/10"
+                aria-label={tc('language')}
+                title={tc('language')}
+                className="min-h-tap rounded-xl px-2.5 text-xs font-semibold text-white/90 hover:bg-white/10"
               >
-                {tc('language')}
+                <span aria-hidden>{locale === 'he' ? 'EN' : 'עב'}</span>
               </button>
             </form>
             <form action="/auth/signout" method="post">

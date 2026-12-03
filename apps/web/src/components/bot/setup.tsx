@@ -77,7 +77,7 @@ function ProgressRing({ done, total, label }: { done: number; total: number; lab
       </svg>
       <span className="flex flex-col items-center leading-none" aria-hidden>
         <span className="text-lg font-bold">{done}</span>
-        <span className="text-[10px] text-ink-muted">/{total}</span>
+        <span className="text-xs text-ink-muted">/{total}</span>
       </span>
     </span>
   );

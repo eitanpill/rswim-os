@@ -5,9 +5,12 @@ const shekels = (agorot: number) => `₪${Math.round(agorot / 100).toLocaleStrin
 const day = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const monthLabel = (p: string) => `${Number(p.slice(5, 7))}/${p.slice(0, 4)}`;
 
-/** A range as "low–high" (one number when both ends meet). */
+/**
+ * A range as "low–high" (one number when both ends meet). The two ends sit in a left-to-right isolate, so a Hebrew
+ * line still shows the low end on the left ("35–81", not "81–35").
+ */
 export const span = (r: Range, f: (n: number) => string = String) =>
-  r.low === r.high ? f(r.mid) : `${f(r.low)}–${f(r.high)}`;
+  r.low === r.high ? f(r.mid) : `\u2066${f(r.low)}–${f(r.high)}\u2069`;
 export const spanShekels = (r: Range) => span(r, shekels);
 export { monthLabel, shekels };
 
