@@ -238,6 +238,7 @@
       "moneyTitle": "Collected this month",
       "moneyOf": "of",
       "moneyNone": "No charges yet this month",
+      "moneyNext": "Set your prices",
       "trialsLine": "{n, plural, one {One trial lesson this month} other {# trial lessons this month}}",
       "moneyExpected": "expected"
     },

@@ -238,6 +238,7 @@
       "moneyTitle": "נגבה החודש",
       "moneyOf": "מתוך",
       "moneyNone": "עוד אין חיובים החודש",
+      "moneyNext": "להגדרת המחירים",
       "trialsLine": "{n, plural, one {שיעור ניסיון אחד החודש} other {# שיעורי ניסיון החודש}}",
       "moneyExpected": "צפוי"
     },
