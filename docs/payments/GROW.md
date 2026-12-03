@@ -52,3 +52,20 @@ payer's name and phone again. A payment is kept as `<transactionId>:<transaction
    site's terms and privacy pages before opening production.
 
 Grow's sandbox account and test cards come from Grow; nothing of the kind is stored here.
+
+## Re-checked against Grow's pages on 2026-12-03
+
+Still as built: the sandbox host `sandbox.meshulam.co.il/api/light/server/1.0`, form-data bodies (the callback too,
+"NOT as JSON"), an unsigned callback acknowledged with `approveTransaction` and HTTP 200, `customField` (an array) on
+`getPaymentProcessInfo` against `customFields` in the callback, `createTransactionWithToken` without a page code and
+with `transactionUniqueIdentifier` ("rejected outright regardless of the status of the first request"), and
+`refundTransaction` with `userId` and `refundSum`. New or sharper since 2026-11-27:
+
+- Grow's authentication page says every request of a multi-business platform carries the platform's `APIKey` with the
+  business's `userId` and `pageCode`, but still does not say whether as a header or a form field. Ask Grow; we send
+  the header `X-API-KEY`.
+- Bit, Apple Pay and Google Pay have **no sandbox**: tested only in production, with real money (refund it after).
+- Saving a card for a standing order needs a checkbox on the page where the payer agrees to it (Grow's review checks it).
+- Production opens only after Grow's review of the sandbox logs and, for a platform, a signed commercial agreement.
+  The review also wants on the site: a contact phone, a business address, and terms (with a checkbox and link)
+  covering cancellation and privacy.

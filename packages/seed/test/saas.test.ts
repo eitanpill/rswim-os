@@ -470,6 +470,39 @@ describe('platform billing', () => {
     await set('0');
     expect(await extras()).toEqual([]);
   });
+
+  it('bills a school that pays by hand without a card, never suspends it, and lets the admin mark the month paid', async () => {
+    const period = '2027-03-01';
+    const update = (raw: Parameters<typeof updateSchool>[1]) =>
+      admin((tx) => updateSchool(tx, raw, '2027-03-02'));
+    await update({ organizationId: orgId, action: 'mandate', mandateId: '' });
+    expect(await code(update({ organizationId: orgId, action: 'markPaid', period }))).toBe(
+      'platform.errors.notManual',
+    );
+    await update({ organizationId: orgId, action: 'extra', extra: 'manual_billing', on: '1' });
+    expect(
+      await system((tx) => billSchool(tx, ctx(), period, payments, '2027-03-01')),
+    ).toMatchObject({ billed: true, status: 'open', code: null });
+    expect(await system((tx) => invoicesToRetry(tx, '2027-03-20'))).toEqual([]);
+    expect(await system((tx) => subscriptionDailyStep(tx, ctx(), '2027-03-30'))).toMatchObject({
+      changed: false,
+    });
+    expect(await owner((tx) => accountState(tx))).toMatchObject({ locked: false });
+    expect(
+      await code(
+        owner((tx) =>
+          updateSchool(tx, { organizationId: orgId, action: 'markPaid', period }, '2027-03-02'),
+        ),
+      ),
+    ).toBe('common.errors.forbidden');
+    await update({ organizationId: orgId, action: 'markPaid', period });
+    const school = (await admin((tx) => listSchools(tx))).find((x) => x.organizationId === orgId);
+    expect(school).toMatchObject({ lastPeriod: period, lastStatus: 'paid' });
+    expect(await code(update({ organizationId: orgId, action: 'markPaid', period }))).toBe(
+      'platform.errors.noOpenInvoice',
+    );
+    await update({ organizationId: orgId, action: 'extra', extra: 'manual_billing', on: '0' });
+  });
 });
 
 describe('sharing a template', () => {

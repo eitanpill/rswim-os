@@ -274,6 +274,14 @@ describe('billing', () => {
       code: 'platform.errors.noMandate',
     });
   });
+
+  it('never charges or declines a school that pays by hand', () => {
+    expect(chargeDecision({ status: 'open' }, null, true)).toEqual({ charge: false, code: null });
+    expect(chargeDecision({ status: 'failed' }, 'm-1', true)).toEqual({
+      charge: false,
+      code: null,
+    });
+  });
 });
 
 describe('onboarding', () => {

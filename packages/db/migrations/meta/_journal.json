@@ -701,6 +701,13 @@
       "when": 1796397491967,
       "tag": "0099_audit_masking",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796277265435,
+      "tag": "0100_manual_billing",
+      "breakpoints": true
     }
   ]
 }

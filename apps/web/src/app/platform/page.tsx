@@ -158,6 +158,25 @@ export default async function PlatformHome({
                     t('noInvoice')
                   )}
                 </p>
+                {s.extras.includes('manual_billing') &&
+                s.lastPeriod &&
+                (s.lastStatus === 'open' || s.lastStatus === 'failed') ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="manual-pay">
+                    <Badge tone="warn">{t('manualDue')}</Badge>
+                    <ActionButton
+                      action={updateSchoolAction}
+                      fields={{
+                        organizationId: s.organizationId,
+                        action: 'markPaid',
+                        period: s.lastPeriod,
+                      }}
+                      variant="secondary"
+                      confirm={t('markPaidConfirm')}
+                    >
+                      {t('markPaid')}
+                    </ActionButton>
+                  </div>
+                ) : null}
                 {s.status ? (
                   <details className="mt-3">
                     <summary className="cursor-pointer font-medium text-brand-ink">
