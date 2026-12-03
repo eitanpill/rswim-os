@@ -1,9 +1,10 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useFormResult } from '@/components/form';
 
 /** The terms checkbox, with its error under it like any other field. */
-export function TermsField({ label }: { label: string }) {
+export function TermsField({ label }: { label: ReactNode }) {
   const error = useFormResult().errors.terms;
   return (
     <div>
