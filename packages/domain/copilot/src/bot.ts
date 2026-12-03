@@ -7,6 +7,7 @@
  * owner or is not allowed, as the owner set it, and lands in the brain's journal with the family's message. The
  * office's answers to handed-off questions become knowledge suggestions it approves.
  */
+import { customerMessage, customerText, guarded } from './prompt-guard';
 import { z } from 'zod';
 import {
   checkbox,
@@ -638,19 +639,26 @@ export async function runParentBot(
       sql`select first_name n from students where household_id = ${householdId} order by dob`,
     );
     const box = botToolbox(tx, ctx, householdId, today, knowledge, row, opts.publicUrl);
-    const system = botSystem({
-      school: await schoolName(tx, ctx.orgId),
-      today,
-      guardian: guardian.firstName,
-      children: children.map((c) => c.n),
-      facts: policyFacts((await resolvePolicyFor(tx, { date: today })).rules),
-      knowledge: knowledge.slice(0, KNOWLEDGE_IN_PROMPT),
-    });
+    const system = guarded(
+      botSystem({
+        school: await schoolName(tx, ctx.orgId),
+        today,
+        guardian: guardian.firstName,
+        children: children.map((c) => c.n),
+        facts: policyFacts((await resolvePolicyFor(tx, { date: today })).rules),
+        knowledge: knowledge.slice(0, KNOWLEDGE_IN_PROMPT),
+      }),
+    );
     let failed = false;
     const usage: ClaudeUsage[] = [];
     try {
       const out = await trackUsage(usage, () =>
-        model.run({ system, prompt: row.body, tools: BOT_TOOLS, callTool: box.call }),
+        model.run({
+          system,
+          prompt: customerMessage(row.body),
+          tools: BOT_TOOLS,
+          callTool: box.call,
+        }),
       );
       trace = out.trace;
     } catch {
@@ -748,6 +756,7 @@ export class FakeParentBotModel implements CopilotModel {
   readonly name = 'fake:rules';
 
   async run(input: CopilotRunInput) {
+    input = { ...input, prompt: customerText(input.prompt) };
     // A new customer's message carries the front-desk tools: the lead bot's stand-in answers it.
     if (input.tools.some((t) => t.name === 'reply_to_lead'))
       return new FakeLeadBotModel().run(input);

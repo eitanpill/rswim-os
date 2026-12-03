@@ -1010,6 +1010,10 @@ export async function takeAction(
     (await commsRules(tx)).suggestOnly;
   if (shadow) decision = { route: 'wait', reason: 'paused' };
   if (decision.route === 'refuse') throw new DomainError(decision.code);
+  // One numbering per school: concurrent actions take turns, so two never get the same "כן N".
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${'copilot-ref:' + ctx.orgId}, 0))`,
+  );
   const [row] = await tx
     .insert(copilotActions)
     .values({

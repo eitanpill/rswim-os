@@ -3,7 +3,7 @@
  * action the office approves with one tap. Complaints and cancellations go to a person; nothing here ever answers a
  * family by itself. Runs inside the tenant (the webhook's intake as the tenant's worker, the inbox as the office).
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Classification, requiredText, type TriageActionKind } from '@rswim/contracts';
 import { and, desc, eq, inArray, schema, type Tx } from '@rswim/db';
@@ -105,7 +105,9 @@ export async function intakeInbound(
   await emit(tx, {
     organizationId: ctx.orgId,
     type: 'comms.inbound_received',
-    payload: { inboundMessageId: row.id },
+    // `sender` names the conversation without the phone itself: the worker answers one message per sender at a time
+    // and slows down a number that floods the school.
+    payload: { inboundMessageId: row.id, sender: senderKey(ctx.orgId, input.phoneE164 ?? row.id) },
     idempotencyKey: `comms.inbound_received:${row.id}`,
   });
   return { outcome: 'stored', inboundMessageId: row.id, classification, ...triaged };
@@ -441,4 +443,9 @@ export async function replyToLead(tx: Tx, ctx: ServiceContext, raw: LeadReplyInp
       ),
     );
   return message;
+}
+
+/** A stable, non-reversible name for one sender in one school (the phone never leaves the database). */
+export function senderKey(orgId: string, phoneOrId: string): string {
+  return createHash('sha256').update(`${orgId}:${phoneOrId}`).digest('hex').slice(0, 24);
 }

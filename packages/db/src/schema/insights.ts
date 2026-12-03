@@ -16,6 +16,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
@@ -113,7 +114,7 @@ export const copilotActions = pgTable(
     index('copilot_actions_request').on(t.requestId),
     index('copilot_actions_inbound').on(t.inboundMessageId),
     index('copilot_actions_recent').on(t.organizationId, t.createdAt),
-    index('copilot_actions_ref').on(t.organizationId, t.ref),
+    uniqueIndex('copilot_actions_ref').on(t.organizationId, t.ref),
     check('copilot_actions_kind_check', sql.raw(`kind in (${inList(AGENT_ACTION_KINDS)})`)),
     check('copilot_actions_source_check', sql.raw(`source in (${inList(AGENT_SOURCES)})`)),
     check(

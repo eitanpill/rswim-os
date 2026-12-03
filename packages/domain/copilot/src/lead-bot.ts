@@ -9,6 +9,7 @@
  * Modules: an optional part of the business (lodging…) registers a LeadBotModule, which adds its facts to the bot's
  * instructions and its tools to the bot's toolbox, so one bot answers about everything the business offers.
  */
+import { customerMessage, customerText, guarded } from './prompt-guard';
 import { z } from 'zod';
 import type { ClaudeUsage, LeadStage, Vertical } from '@rswim/contracts';
 import { desc, eq, schema, sql, type Tx } from '@rswim/db';
@@ -612,25 +613,27 @@ export async function runLeadBot(
       publicUrl: opts.publicUrl ?? 'http://localhost:3000',
       inboundMessageId: row.id,
     });
-    const system = leadBotSystem({
-      business: org?.name ?? '',
-      vertical,
-      today,
-      city: city?.city ?? null,
-      canBookTrial: vertical === 'swim',
-      lead: { ...state, phone: lead.phoneE164 },
-      next: nextLeadQuestion(vertical, state),
-      facts: policyFacts((await resolvePolicyFor(tx, { date: today })).rules),
-      moduleFacts,
-      knowledge: knowledge.slice(0, 60),
-    });
+    const system = guarded(
+      leadBotSystem({
+        business: org?.name ?? '',
+        vertical,
+        today,
+        city: city?.city ?? null,
+        canBookTrial: vertical === 'swim',
+        lead: { ...state, phone: lead.phoneE164 },
+        next: nextLeadQuestion(vertical, state),
+        facts: policyFacts((await resolvePolicyFor(tx, { date: today })).rules),
+        moduleFacts,
+        knowledge: knowledge.slice(0, 60),
+      }),
+    );
     let failed = false;
     const usage: ClaudeUsage[] = [];
     try {
       const out = await trackUsage(usage, () =>
         model.run({
           system,
-          prompt: row.body,
+          prompt: customerMessage(row.body),
           tools: [
             ...LEAD_BOT_TOOLS,
             ...(vertical === 'swim' ? LEAD_TRIAL_TOOLS : []),
@@ -730,6 +733,7 @@ export class FakeLeadBotModel implements CopilotModel {
   readonly name = 'fake:rules';
 
   async run(input: CopilotRunInput) {
+    input = { ...input, prompt: customerText(input.prompt) };
     const trace: CopilotTraceStep[] = [];
     const use = async <T>(tool: string, args: unknown) => {
       const r = await traced(input, trace, tool, args);
