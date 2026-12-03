@@ -2,6 +2,8 @@ import { PRODUCT } from '@rswim/contracts';
 import type { LegalDoc } from '@/components/legal-doc';
 import {
   LEGAL_EMAIL as email,
+  PRIVACY_OFFICER_EN,
+  PRIVACY_OFFICER_HE,
   LEGAL_UPDATED_EN,
   LEGAL_UPDATED_HE,
   RETENTION_EN,
@@ -120,7 +122,7 @@ export const HE: LegalDoc = {
       title: '11. שינויים ויצירת קשר',
       paragraphs: [
         'אם נשנה את המדיניות, נעדכן את העמוד הזה ואת התאריך שבראשו. על שינוי מהותי נודיע לבעלי העסקים מראש.',
-        `לשאלות, לבקשות ולפניות בנושא פרטיות, כולל פנייה לממונה על הגנת הפרטיות שלנו: ${email}.`,
+        `לשאלות, לבקשות ולפניות בנושא פרטיות, כולל פנייה לממונה על הגנת הפרטיות שלנו, ${PRIVACY_OFFICER_HE}: ${email}.`,
       ],
     },
   ],
@@ -230,7 +232,7 @@ export const EN: LegalDoc = {
       title: '11. Changes and contact',
       paragraphs: [
         'If this policy changes, we update this page and the date at its top. Business owners are told in advance of a material change.',
-        `Questions, requests and privacy enquiries, including to our privacy protection officer: ${email}.`,
+        `Questions, requests and privacy enquiries, including to our privacy protection officer, ${PRIVACY_OFFICER_EN}: ${email}. The operator is ${PRIVACY_OFFICER_EN} (licensed dealer 021665773), 131 HaHadarim St., Even Yehuda, Israel.`,
       ],
     },
   ],

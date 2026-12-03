@@ -12,16 +12,20 @@ export const LEGAL_UPDATED_EN = 'Last updated: December 3, 2026';
  * an empty field is simply left out of the pages (no placeholder is ever shown).
  */
 export const OPERATOR = {
-  name: '',
-  registrationNumber: '',
-  address: '',
+  name: 'איתן פלס',
+  registrationNumber: '021665773',
+  address: 'ההדרים 131, אבן יהודה',
 } as const;
+
+/** The privacy protection officer named in the policy and the DPA (Pit, 2026-12-03). */
+export const PRIVACY_OFFICER_HE = 'איתן פלס';
+export const PRIVACY_OFFICER_EN = 'Eitan Pelles';
 
 /** "Aqua Swim (Name, no. 123, Address)" or just "Aqua Swim" while the details are empty. */
 export function operatorLine(): string {
   const parts = [
     OPERATOR.name,
-    OPERATOR.registrationNumber && `מס' ${OPERATOR.registrationNumber}`,
+    OPERATOR.registrationNumber && `עוסק מורשה ${OPERATOR.registrationNumber}`,
     OPERATOR.address,
   ]
     .filter(Boolean)
@@ -62,7 +66,7 @@ export const SUBPROCESSORS_EN = [
 ];
 
 /**
- * How long each kind of data is kept (the proposal of 2026-12-03, waiting for Pit's approval and a lawyer's review).
+ * How long each kind of data is kept (approved by Pit 2026-12-03; a lawyer's review still pending).
  * "Last activity" is the last lesson, dive, payment or message of that person with that business.
  * Not enforced by code yet: the deletion job is item 12 of the fix plan.
  */

@@ -3,6 +3,7 @@ import type { LegalDoc } from '@/components/legal-doc';
 import {
   LEGAL_EMAIL as email,
   LEGAL_UPDATED_HE,
+  PRIVACY_OFFICER_HE,
   RETENTION_HE,
   SUBPROCESSORS_HE,
   operatorLine,
@@ -103,7 +104,7 @@ export const DPA: LegalDoc = {
       items: [
         'ההסכם בתוקף כל עוד המחזיק מחזיק מידע של בעל השליטה, גם אחרי סיום המנוי.',
         'האחריות של הצדדים לפי ההסכם כפופה לסעיף הגבלת האחריות שבתנאי השימוש, חוץ ממה שהחוק אוסר להגביל.',
-        `בעניין של מידע אישי ההסכם הזה גובר על תנאי השימוש. פניות בעניין ההסכם, כולל לממונה על הגנת הפרטיות של המחזיק: ${email}.`,
+        `בעניין של מידע אישי ההסכם הזה גובר על תנאי השימוש. פניות בעניין ההסכם, כולל לממונה על הגנת הפרטיות של המחזיק, ${PRIVACY_OFFICER_HE}: ${email}.`,
       ],
     },
     {
