@@ -6,6 +6,7 @@ import { Badge, buttonVariants, Card, CardTitle, cn } from '@rswim/ui';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { icons } from '@/components/icons';
 import { ActionButton, ActionForm, SubmitButton } from '@/components/form';
+import { ProgressRing } from '@/components/progress-ring';
 import { withSession } from '@/lib/db';
 import { markPersonalReviewedAction, setBotAudienceAction, setBotModeAction } from './actions';
 
@@ -51,37 +52,6 @@ const STATE_DOT: Record<BotMode, string> = {
   suggest: 'bg-warn',
   live: 'bg-ok-strong',
 };
-
-/** How many of the steps are done, as a ring with the count in the middle. */
-function ProgressRing({ done, total, label }: { done: number; total: number; label: string }) {
-  const r = 22;
-  const c = 2 * Math.PI * r;
-  return (
-    <span
-      className="relative flex size-14 shrink-0 items-center justify-center"
-      role="img"
-      aria-label={label}
-    >
-      <svg viewBox="0 0 52 52" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-        <circle cx="26" cy="26" r={r} fill="none" strokeWidth="5" className="stroke-line" />
-        <circle
-          cx="26"
-          cy="26"
-          r={r}
-          fill="none"
-          strokeWidth="5"
-          strokeLinecap="round"
-          className="stroke-brand-600"
-          strokeDasharray={`${(c * done) / Math.max(total, 1)} ${c}`}
-        />
-      </svg>
-      <span className="flex flex-col items-center leading-none" aria-hidden>
-        <span className="text-lg font-bold">{done}</span>
-        <span className="text-[10px] text-ink-muted">/{total}</span>
-      </span>
-    </span>
-  );
-}
 
 /** One audience row: icon, label and hint, and a switch (a checkbox drawn as a switch, posted with the form). */
 function Toggle({
