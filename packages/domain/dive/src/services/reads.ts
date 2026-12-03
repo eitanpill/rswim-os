@@ -1223,6 +1223,8 @@ export async function diverFile(tx: Tx, diverId: string): Promise<DiverFile | nu
 
 export interface DiverListRow {
   id: string;
+  /** How many divers the whole filtered list holds (the same on every row), for the list's pages. */
+  total: number;
   name: string;
   origin: string;
   city: string | null;
@@ -1257,6 +1259,7 @@ const DIVER_ORDER = {
 export async function listDivers(
   tx: Tx,
   raw: Partial<DiverFilter> | string = {},
+  page: { limit: number; offset: number } = { limit: 200, offset: 0 },
 ): Promise<DiverListRow[]> {
   const f = DiverFilterSchema.parse(typeof raw === 'string' ? { q: raw } : raw);
   const { rules } = await loadRules(tx);
@@ -1306,8 +1309,8 @@ export async function listDivers(
           from dive_divers d
           where ${like}::text is null or (d.first_name || ' ' || d.last_name) ilike ${like} or d.phone_e164 ilike ${like}
         )
-        select id, name, origin, city, "certLevel", "certName", "pbCwtM", tags, medical, insurance, "lastDive", dives, value,
-               owes, pass, "nextOn"
+        select id, count(*) over ()::int as total, name, origin, city, "certLevel", "certName", "pbCwtM", tags, medical,
+               insurance, "lastDive", dives, value, owes, pass, "nextOn"
         from base
         where (${f.level ?? null}::int is null or "certLevel" = ${f.level ?? null}::int)
           and (${f.origin ?? null}::text is null or origin = ${f.origin ?? null}::text)
@@ -1323,7 +1326,7 @@ export async function listDivers(
                or (${f.activity ?? null}::text = 'never' and "lastDive" is null))
           and (${f.upcoming ?? null}::text is null or ("nextOn" is not null) = (${f.upcoming ?? null}::text = 'booked'))
           and (${f.tag ?? null}::text is null or ${f.tag ?? null}::text = any(tags))
-        order by ${DIVER_ORDER[f.sort]} limit 200`,
+        order by ${DIVER_ORDER[f.sort]}, id limit ${page.limit}::int offset ${page.offset}::int`,
   );
 }
 

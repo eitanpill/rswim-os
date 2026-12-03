@@ -14,12 +14,15 @@ import {
 } from '@rswim/contracts';
 import { diverTags, listDivers } from '@rswim/domain-dive';
 import { withSession } from '@/lib/db';
+import { Pager, pageFrom } from '@/components/pager';
 import { requireDivePage } from '../_ui/access';
 import { dateShort, shekels } from '../_ui/format';
 import { di } from '../_ui/icons';
 import { FilterForm } from '../_ui/filters';
 import { btn, Chip, Empty, Hero, Panel, type Tone } from '../_ui/kit';
 import { PersonLine } from '../_ui/widgets';
+
+const PAGE_SIZE = 50;
 
 const MEDICAL_TONE: Record<string, Tone> = {
   ok: 'go',
@@ -55,7 +58,12 @@ export default async function Divers({
   );
   const t = await getTranslations('dive');
   const locale = await getLocale();
-  const [list, tags] = await withSession((tx) => Promise.all([listDivers(tx, f), diverTags(tx)]));
+  const page = pageFrom(typeof params.page === 'string' ? params.page : undefined);
+  const [list, tags] = await withSession(async (tx) => [
+    await listDivers(tx, f, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
+    await diverTags(tx),
+  ]);
+  const total = list[0]?.total ?? 0;
   const tagLabel = (x: string) => (t.has(`flag.${x}`) ? t(`flag.${x}`) : x);
   const options: Record<FilterKey, { value: string; label: string }[]> = {
     level: DIVE_LEVELS.map((l) => ({ value: String(l), label: t(`level.${l}`) })),
@@ -96,8 +104,8 @@ export default async function Divers({
         title={t('divers.title')}
         sub={
           active.length || f.q
-            ? t('divers.subFiltered', { count: list.length })
-            : t('divers.sub', { count: list.length })
+            ? t('divers.subFiltered', { count: total })
+            : t('divers.sub', { count: total })
         }
       />
       <Panel testId="diver-filters">
@@ -305,6 +313,17 @@ export default async function Divers({
           </div>
         )}
       </Panel>
+      <Pager
+        path="/dive/divers"
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        params={Object.fromEntries(
+          Object.entries(params)
+            .filter(([k]) => k !== 'page')
+            .map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+        )}
+      />
       <p className="flex items-center gap-1.5 text-xs text-ink-muted">
         <span className="[&_svg]:size-4">{di.shield}</span>
         {t('divers.privacy')}
