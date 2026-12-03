@@ -99,14 +99,18 @@ export async function WhatsAppConnection({
               >
                 {`${origin}/api/webhooks/whatsapp/${connection.id}`}
               </dd>
-              <dt className="text-ink-muted">{t('verifyToken')}</dt>
-              <dd
-                dir="ltr"
-                className="break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
-                data-testid="whatsapp-verify-token"
-              >
-                {connection.verifyToken}
-              </dd>
+              {connection.verifyToken ? (
+                <>
+                  <dt className="text-ink-muted">{t('verifyToken')}</dt>
+                  <dd
+                    dir="ltr"
+                    className="break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
+                    data-testid="whatsapp-verify-token"
+                  >
+                    {connection.verifyToken}
+                  </dd>
+                </>
+              ) : null}
               <dt className="text-ink-muted">{t('phoneNumberId')}</dt>
               <dd dir="ltr" className="text-end font-mono">
                 {connection.phoneNumberId}
