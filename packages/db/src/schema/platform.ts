@@ -91,3 +91,14 @@ export const deadLetters = pgTable('dead_letters', {
   error: text('error').notNull(),
   createdAt: createdAt(),
 });
+
+/** Fix plan, stage 7: requests counted per visitor, phone or email and time window (hashed keys). Web server only. */
+export const requestLimits = pgTable(
+  'request_limits',
+  {
+    key: text('key').notNull(),
+    windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+);

@@ -217,6 +217,7 @@ describe('schema guardrails', () => {
       'tenant_databases',
       'directory_memberships',
       'platform_support_sessions',
+      'request_limits',
     ];
     const missing = rows.filter(
       (r) => !(TENANT_TABLES as readonly string[]).includes(r) && !infrastructure.includes(r),

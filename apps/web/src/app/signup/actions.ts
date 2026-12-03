@@ -1,5 +1,6 @@
 'use server';
 
+import { allowSignup } from '@/lib/rate-limit';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -42,6 +43,8 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
   }
   const input = parsed.data;
   if (await getSession()) redirect('/');
+  if (!(await allowSignup()))
+    return { ok: false, errors: {}, message: t('account.signup.errors.failed') };
 
   const supabase = await createSupabaseServerClient();
   if (supabase) {
@@ -107,7 +110,7 @@ export async function resendSignupAction(_: FormState, fd: FormData): Promise<Fo
   const t = await getTranslations();
   const email = String(fd.get('email') ?? '').trim();
   const supabase = await createSupabaseServerClient();
-  if (!email || !supabase) {
+  if (!email || !supabase || !(await allowSignup())) {
     return { ok: false, errors: {}, message: t('account.signup.resend.failed') };
   }
   const { error } = await supabase.auth.resend({

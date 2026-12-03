@@ -439,6 +439,18 @@ describe('staff invite acceptance', () => {
     expect(row?.org).toBe(A.orgId);
   });
 
+  it('refuses the invited email or phone until it is confirmed', async () => {
+    const byEmail = await invite({ email: 'late@example.test' });
+    const byPhone = await invite({ phone: '+972500000888' });
+    const u = await newUser('late@example.test', '972500000888');
+    await t.pool.query(
+      `update auth.users set email_confirmed_at = null, phone_confirmed_at = null where id = $1`,
+      [u],
+    );
+    await expect(accept(u, byEmail)).rejects.toThrow(/someone else/);
+    await expect(accept(u, byPhone)).rejects.toThrow(/someone else/);
+  });
+
   it('refuses someone else, an expired invite, an unknown token and anonymous callers', async () => {
     const token = await invite({ email: 'a@example.test' });
     await expect(accept(await newUser('b@example.test'), token)).rejects.toThrow(/someone else/);
