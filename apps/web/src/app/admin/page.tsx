@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { Badge, buttonVariants, Card, CardTitle, EmptyState, Money, PageHeader } from '@rswim/ui';
+import { Badge, buttonVariants, Card, CardTitle, Money, PageHeader } from '@rswim/ui';
 import { agorot } from '@rswim/money';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -195,7 +195,12 @@ export default async function CommandCenter() {
                 </p>
               </>
             ) : (
-              <p className="py-1 text-ink-muted">{t('moneyNone')}</p>
+              <>
+                <p className="py-1 text-ink-muted">{t('moneyNone')}</p>
+                <Link href="/admin/prices" className="text-sm text-brand-ink underline">
+                  {t('moneyNext')}
+                </Link>
+              </>
             )}
           </Card>
           <Card data-testid="home-growth">
@@ -243,9 +248,10 @@ export default async function CommandCenter() {
             <TitleIcon icon={icons.bulb}>{ti('title')}</TitleIcon>
           </CardTitle>
           {insights.length === 0 ? (
-            <EmptyState icon={icons.bulb} title={ti('empty')}>
-              {ti('emptyHint')}
-            </EmptyState>
+            // Nothing to say yet: one quiet line, not a big empty card on the owner's first screen (item 35).
+            <p className="py-1 text-sm text-ink-muted" data-testid="insights-empty">
+              <span className="font-medium text-ink">{ti('empty')}</span> {ti('emptyHint')}
+            </p>
           ) : (
             <ul className="stagger flex flex-col">
               {insights.map((i) => (

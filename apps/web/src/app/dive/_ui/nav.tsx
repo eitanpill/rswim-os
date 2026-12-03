@@ -53,16 +53,25 @@ export function DiveBottomNav({
       className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[color-mix(in_oklch,var(--dive-abyss)_92%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden"
       data-testid="bottom-nav"
     >
-      <ul className="mx-auto flex max-w-lg">
+      {/* Up to five tabs share the width; more than that (the owner's seven) scroll sideways instead of wrapping. */}
+      <ul
+        className={cn(
+          'mx-auto flex max-w-lg',
+          items.length > 5 && 'snap-x overflow-x-auto [scrollbar-width:none]',
+        )}
+      >
         {items.map((i) => {
           const active = path === i.href || path.startsWith(`${i.href}/`);
           return (
-            <li key={i.href} className="flex-1">
+            <li
+              key={i.href}
+              className={items.length > 5 ? 'w-[4.75rem] shrink-0 snap-start' : 'flex-1'}
+            >
               <Link
                 href={i.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] [&_svg]:size-[22px]',
+                  'flex min-h-14 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-xs [&_svg]:size-[22px]',
                   active ? 'font-semibold text-[var(--dive-shallow-ink)]' : 'text-white/60',
                 )}
               >

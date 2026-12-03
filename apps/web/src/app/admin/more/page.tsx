@@ -204,7 +204,7 @@ export default async function MorePage() {
   return (
     <>
       <PageHeader icon={icons.board} title={t('title')} />
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         {SECTIONS.map((section) => {
           const links = section.links.filter(allowed);
           if (links.length === 0) return null;
@@ -219,19 +219,24 @@ export default async function MorePage() {
               <ul className="stagger grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                 {links.map((k) => (
                   <li key={k}>
+                    {/* On a phone a tile is one row, icon and name (about half the height); the hint joins from sm up. */}
                     <Link
                       href={HREF[k]}
-                      className="lift flex h-full flex-col gap-1 rounded-2xl border border-line/70 bg-surface-raised p-3 shadow-[var(--shadow-soft)] hover:border-brand-500"
+                      className="lift flex h-full min-h-tap items-center gap-2 rounded-2xl border border-line/70 bg-surface-raised p-2 shadow-[var(--shadow-soft)] hover:border-brand-500 sm:flex-col sm:items-start sm:gap-1 sm:p-3"
                       data-testid={`more-${k}`}
                     >
                       <span
                         aria-hidden
-                        className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-ink [&_svg]:size-[22px]"
+                        className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink sm:size-10 [&_svg]:size-5 sm:[&_svg]:size-[22px]"
                       >
                         {ICON[k]}
                       </span>
-                      <span className="font-semibold leading-tight">{t(`${k}.title`)}</span>
-                      <span className="line-clamp-2 text-xs text-ink-muted">{t(`${k}.hint`)}</span>
+                      <span className="text-sm font-semibold leading-tight sm:text-base">
+                        {t(`${k}.title`)}
+                      </span>
+                      <span className="hidden text-xs text-ink-muted sm:line-clamp-2">
+                        {t(`${k}.hint`)}
+                      </span>
                     </Link>
                   </li>
                 ))}
