@@ -27,12 +27,20 @@ export interface DbClaims {
 }
 
 /**
+ * Limits on one request's transaction (fix plan, stage 8): a runaway query or a transaction left open gives its
+ * connection back instead of holding it.
+ */
+const requestLimits = sql`select set_config('statement_timeout', '60s', true),
+                                 set_config('idle_in_transaction_session_timeout', '120s', true)`;
+
+/**
  * Runs `fn` as a signed-in user: `authenticated` role + JWT claims, inside one transaction.
  * This is exactly what Supabase/PostgREST does per request, so RLS applies in full.
  */
 export async function asUser<T>(db: Db, claims: DbClaims, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify(claims)}, true)`);
+    await tx.execute(requestLimits);
     await tx.execute(sql`set local role authenticated`);
     return fn(tx);
   });
@@ -41,6 +49,7 @@ export async function asUser<T>(db: Db, claims: DbClaims, fn: (tx: Tx) => Promis
 /** Runs `fn` with no user at all (`anon`), for the few public reads before sign-in (a domain's branding). */
 export async function asAnon<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
+    await tx.execute(requestLimits);
     await tx.execute(sql`set local role anon`);
     return fn(tx);
   });
