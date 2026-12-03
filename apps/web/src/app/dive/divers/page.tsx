@@ -22,7 +22,8 @@ import { FilterForm } from '../_ui/filters';
 import { btn, Chip, Empty, Hero, Panel, type Tone } from '../_ui/kit';
 import { PersonLine } from '../_ui/widgets';
 
-const PAGE_SIZE = 50;
+// The desk scans its divers by filters, so a page holds more than the families list does.
+const PAGE_SIZE = 100;
 
 const MEDICAL_TONE: Record<string, Tone> = {
   ok: 'go',
