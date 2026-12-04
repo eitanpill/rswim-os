@@ -11,6 +11,7 @@ import {
   redactWebhookBody,
   SANDBOX_SIGNATURE_HEADER,
   signSandboxEvent,
+  testModeOnSandbox,
   webhookUrlKey,
 } from '../src';
 
@@ -95,7 +96,7 @@ describe('payment gateways', () => {
     ).toBeNull();
   });
 
-  it("runs a business's test mode on the processor's own sandbox only", async () => {
+  it("runs a business's test mode before the live switch, on a sandbox only when the platform has one", async () => {
     const urls: string[] = [];
     const fetchSpy = (async (url: string | URL | Request) => {
       urls.push(String(url));
@@ -103,16 +104,29 @@ describe('payment gateways', () => {
         headers: { 'content-type': 'application/json' },
       });
     }) as typeof fetch;
-    const grow = createGateway('grow', GROW, {
-      webhookSecret: 's',
-      sandbox: false,
-      testMode: true,
-      env: {},
-      grow: { fetch: fetchSpy, baseUrl: 'https://secure.example.test' },
-    });
-    await grow.testConnection();
+    const grow = (env: Record<string, string>) =>
+      createGateway('grow', GROW, {
+        webhookSecret: 's',
+        sandbox: false,
+        testMode: true,
+        env,
+        grow: { fetch: fetchSpy },
+      });
+    // With Grow's sandbox key the test runs there; without it, on Grow itself (a real ₪1 the owner refunds).
+    await grow({ GROW_SANDBOX_API_KEY: 'sbx' }).testConnection();
     expect(urls.length).toBeGreaterThan(0);
     expect(urls.every((u) => u.startsWith(GROW_SANDBOX_URL))).toBe(true);
+    expect(testModeOnSandbox('grow', { GROW_SANDBOX_API_KEY: 'sbx' })).toBe(true);
+    urls.length = 0;
+    await grow({}).testConnection();
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.some((u) => u.startsWith(GROW_SANDBOX_URL))).toBe(false);
+    expect(testModeOnSandbox('grow', {})).toBe(false);
+    // Out of test mode the live switch still decides.
+    expect(() =>
+      createGateway('grow', GROW, { webhookSecret: 's', sandbox: false, env: {} }),
+    ).toThrow(GatewayNotLiveError);
+
     const payplus = createGateway(
       'payplus',
       {
@@ -122,18 +136,27 @@ describe('payment gateways', () => {
         terminalUid: 'term-1',
         cashierUid: 'cash-1',
       },
-      { webhookSecret: 's', sandbox: false, testMode: true, env: {}, payplus: { fetch: fetchSpy } },
+      {
+        webhookSecret: 's',
+        sandbox: false,
+        testMode: true,
+        env: { PAYPLUS_STAGING: '1' },
+        payplus: { fetch: fetchSpy },
+      },
     );
     urls.length = 0;
     await payplus.testConnection().catch(() => undefined);
     expect(urls.every((u) => u.startsWith(PAYPLUS_STAGING_URL))).toBe(true);
-    // No sandbox of its own: test mode is refused rather than run on real money.
-    expect(() =>
+    // A processor without a sandbox here runs its real adapter in test mode, never the demo processor.
+    expect(
       createGateway(
         'cardcom',
         { terminalNumber: '1000', apiName: 'demo-api', apiPassword: 'demo-pass-1' },
-        { webhookSecret: 's', sandbox: false, testMode: true, env: { RSWIM_CARDCOM_LIVE: '1' } },
-      ),
+        { webhookSecret: 's', sandbox: false, testMode: true, env: {} },
+      ).kind,
+    ).toBe('cardcom');
+    expect(() =>
+      createGateway('fake', {}, { webhookSecret: 's', sandbox: false, testMode: true, env: {} }),
     ).toThrow(GatewayNotLiveError);
   });
 

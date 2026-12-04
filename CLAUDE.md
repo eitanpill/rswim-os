@@ -87,7 +87,7 @@ Grow (payments) and Green Invoice (receipts) run on fakes only until Pit's accou
 Each business can connect its own processor in-app (`docs/PAYMENTS.md`, `/admin/integrations/payments`,
 `/dive/payments`): keys sealed with the org's data key, customers pay on `/pay/<token>` by card, Bit or a standing order,
 and the processor's callback lands on `/api/webhooks/pay/<connectionId>/<key>` (the owner sees each one, redacted, in
-`payment_webhook_log`). A processor with a sandbox (Grow, PayPlus) can be connected in test mode
+`payment_webhook_log`). Any processor can be connected in test mode
 (`payment_connections.test_mode`): customers see nothing and only the owner's ₪1 test payment runs, settling nothing. With `RSWIM_GROW_FAKE=1`,
 `RSWIM_PAYMENTS_SANDBOX=1` or demo mode every processor runs as the demo processor (`/pay/<token>/sandbox`); real
 adapters are not live until tested against a processor's sandbox account. The worker builds links from `RSWIM_PUBLIC_URL`.
@@ -102,7 +102,10 @@ through `billing/payments/get`, refunds made in SUMIT. PayPlus (`payplus.ts`, `d
 live only with `RSWIM_PAYPLUS_LIVE=1` (`PAYPLUS_STAGING=1`), card, Bit and token standing orders, its callback signed
 with the business's secret key (`hash` header). Tranzila (`tranzila.ts`, `docs/payments/TRANZILA.md`) is the fifth: live only with
 `RSWIM_TRANZILA_LIVE=1`, card, Bit and token standing orders on the DirectNG page with a handshake that binds the sum,
-its unsigned notify trusted only through the reports API, refunds made in Tranzila.
+its unsigned notify trusted only through the reports API, refunds made in Tranzila. Morning's payment form
+(`morning-gateway.ts`, `docs/payments/MORNING-PAY.md`, `RSWIM_MORNING_PAY_LIVE=1`) and Invoice4U (`invoice4u.ts`,
+`docs/payments/INVOICE4U.md`, `RSWIM_INVOICE4U_LIVE=1`) take card and Bit, each callback trusted only through the
+business's own document or clearing log; iCount waits for its payment-page docs.
 
 WhatsApp goes through the business's own connection (its number on Meta's Cloud API, or its GHL sub-account once the
 owner turned that on; both below), or to an in-memory fake with `RSWIM_MESSAGING_FAKE=1` (a phone containing 0000000

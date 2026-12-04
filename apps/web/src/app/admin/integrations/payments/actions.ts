@@ -7,9 +7,12 @@ import {
   connectPaymentGateway,
   disconnectPaymentGateway,
   openTestCheckout,
+  refundTestPaymentAs,
+  requireOwner,
   setPaymentMethods,
 } from '@rswim/domain-billing';
 import type { FormState } from '@/lib/form-state';
+import { dbFor } from '@/lib/db';
 import { runForm } from '@/lib/forms';
 import { gatewayFactory, paymentsSandbox } from '@/lib/payments';
 
@@ -78,6 +81,27 @@ export async function testPaymentAction(_: FormState, fd: FormData) {
     (tx, ctx) => openTestCheckout(tx, ctx, t('testPaymentDescription')),
     {
       redirectTo: (c) => `/pay/${c.token}`,
+    },
+  );
+}
+
+/** The owner gives the test payment back through the processor (or is told to refund it in the processor's system). */
+export async function refundTestPaymentAction(_: FormState, fd: FormData) {
+  return runForm(
+    fd,
+    z.object({ checkoutId: z.uuid() }),
+    async (tx, ctx, { checkoutId }) => {
+      await requireOwner(tx);
+      return refundTestPaymentAs(
+        await dbFor(ctx.orgId),
+        { orgId: ctx.orgId, userId: ctx.userId as string },
+        checkoutId,
+        { build: gatewayFactory },
+      );
+    },
+    {
+      revalidate: PAGES,
+      success: (r, tr) => tr(r === 'refunded' ? 'payments.refunded' : 'payments.refundManual'),
     },
   );
 }

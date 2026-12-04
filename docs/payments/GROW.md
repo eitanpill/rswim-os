@@ -12,7 +12,7 @@ fake provider) is unrelated to this adapter.
 | User id (`userId`) and the card page's code (`pageCode`) | The business, from Grow | `/admin/integrations/payments` or `/dive/payments` → Grow (sealed with the school's data key) |
 | The Bit page's code (`bitPageCode`, optional) | The business, when Grow opened Bit for it | Same screen. Without it, the business offers card and standing order only |
 | The platform's key (`apiKey`) and a signed platform agreement | Pit, from Grow (Grow requires both for a platform that serves many businesses) | `GROW_PLATFORM_API_KEY` on web and worker. A business key on the connection (optional field) wins |
-| The switch | Pit, after the sandbox test below | `RSWIM_GROW_LIVE=1` on web and worker (`GROW_SANDBOX=1` sends the calls to `sandbox.meshulam.co.il`) |
+| The switch | Pit, after the trial payment below | `RSWIM_GROW_LIVE=1` on web and worker (`GROW_SANDBOX=1` sends the calls to `sandbox.meshulam.co.il`) |
 
 In a sandboxed process (`RSWIM_PAYMENTS_SANDBOX`, `RSWIM_GROW_FAKE`, `RSWIM_DEMO_MODE`) the demo processor still wins.
 
@@ -35,7 +35,11 @@ All calls are `POST https://secure.meshulam.co.il/api/light/server/1.0/<method>`
 A saved card is kept as the mandate id `grow1:<cardToken>:<phone>:<base64url name>`, because a token charge needs the
 payer's name and phone again. A payment is kept as `<transactionId>:<transactionToken>`, because a refund needs both.
 
-## Not verified yet (try in Grow's sandbox before `RSWIM_GROW_LIVE=1`)
+## Not verified yet (try with a trial payment before `RSWIM_GROW_LIVE=1`)
+
+No Grow sandbox account is coming (2026-12-04). The checks below run in production in trial mode (docs/PAYMENTS.md,
+"Test mode"): the business connects Grow with the box ticked, the owner pays a real ₪1 on `/pay/<token>`, the callback
+shows in the log, and "refund the ₪1" calls `refundTransaction`. Customers see nothing meanwhile.
 
 1. Where Grow wants the platform key. Its pages say only that every request must include it; we send `X-API-KEY`
    (the only header Grow names). Ask Grow when the platform agreement is signed.

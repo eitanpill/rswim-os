@@ -212,6 +212,8 @@ export const PAYMENT_GATEWAY_KINDS = [
   'sumit',
   'tranzila',
   'payplus',
+  'morning',
+  'invoice4u',
   'fake',
 ] as const;
 export const PaymentGatewayKind = z.enum(PAYMENT_GATEWAY_KINDS);

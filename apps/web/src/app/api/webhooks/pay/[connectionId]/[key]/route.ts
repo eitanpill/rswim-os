@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ingestGatewayWebhook } from '@rswim/domain-billing';
+import { NOTIFY_QUERY_HEADER } from '@rswim/integrations';
 import { acrossSchools } from '@/lib/db';
 import { gatewayFactory, onModulePaid } from '@/lib/payments';
 
@@ -15,10 +16,13 @@ export async function POST(
 ) {
   const { connectionId, key } = await params;
   const raw = await request.text();
+  // A processor that cannot echo our reference in its body (Morning) gets it in the notify address's query.
+  const headers = new Headers(request.headers);
+  headers.set(NOTIFY_QUERY_HEADER, request.nextUrl.search.slice(0, 500));
   // The connection belongs to one business; its own database (when it has one) knows it.
   const result = await acrossSchools(
     (d) =>
-      ingestGatewayWebhook(d, connectionId, key, raw, request.headers, {
+      ingestGatewayWebhook(d, connectionId, key, raw, headers, {
         build: gatewayFactory,
         onModulePaid,
       }),

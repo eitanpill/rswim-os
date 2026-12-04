@@ -4,7 +4,11 @@
  * runs in the business's own RLS scope.
  */
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import type { CheckoutMethod, PaymentWebhookOutcome } from '@rswim/contracts';
+import {
+  TEST_CHECKOUT_AGOROT,
+  type CheckoutMethod,
+  type PaymentWebhookOutcome,
+} from '@rswim/contracts';
 import { and, desc, eq, lt, schema, type Db, type Tx } from '@rswim/db';
 import { asPlatform, withOrg } from '@rswim/db/service';
 import { DomainError } from '@rswim/domain-core';
@@ -14,11 +18,13 @@ import {
   signSandboxEvent,
   type GatewayEvent,
 } from '@rswim/integrations';
+import { agorot } from '@rswim/money';
 import {
   applyGatewayEvent,
   checkoutPage,
   openCheckout,
   startCheckout,
+  TestRef,
   type CheckoutUrls,
   type ModulePaidHook,
   type GatewayEventOutcome,
@@ -262,6 +268,65 @@ export async function payNowAs(
         method,
         opts.urls(c.token, loaded.connectionId, loaded.urlKey),
       );
+    },
+    { actorId: p.userId },
+  );
+}
+
+/**
+ * The owner gives the ₪1 test payment back, through the processor (the caller has checked she is the owner). A
+ * processor whose refunds are made in its own system (SUMIT, Tranzila) or that refuses answers `manual`, and the
+ * screen tells her to refund it there. Refunding twice is refused.
+ */
+export async function refundTestPaymentAs(
+  db: Db,
+  p: { orgId: string; userId: string },
+  checkoutId: string,
+  opts: { build: GatewayFactory },
+): Promise<'refunded' | 'manual'> {
+  return withOrg(
+    db,
+    p.orgId,
+    async (tx) => {
+      const [c] = await tx
+        .select({
+          id: checkouts.id,
+          purpose: checkouts.purpose,
+          status: checkouts.status,
+          ref: checkouts.ref,
+        })
+        .from(checkouts)
+        .where(eq(checkouts.id, checkoutId))
+        .for('update');
+      const ref = TestRef.parse(c?.ref);
+      if (
+        !c ||
+        c.purpose !== 'test' ||
+        c.status !== 'paid' ||
+        !ref.paidExternalId ||
+        ref.refundedAt
+      )
+        throw new DomainError('payments.errors.notRefundable');
+      const loaded = await loadGateway(tx, p.orgId, { build: opts.build });
+      if (!loaded?.gateway) throw new DomainError('payments.errors.notConnected');
+      let next: TestRef;
+      let outcome: 'refunded' | 'manual';
+      try {
+        const r = await loaded.gateway.refund(
+          { organizationId: p.orgId, idempotencyKey: `test-refund:${c.id}` },
+          { externalPaymentId: ref.paidExternalId, amount: agorot(TEST_CHECKOUT_AGOROT) },
+        );
+        next = { ...ref, refundedAt: new Date().toISOString(), refundId: r.externalRefundId };
+        outcome = 'refunded';
+      } catch (e) {
+        next = {
+          ...ref,
+          refundError: e instanceof Error ? e.message.slice(0, 200) : 'refund failed',
+        };
+        outcome = 'manual';
+      }
+      await tx.update(checkouts).set({ ref: next }).where(eq(checkouts.id, c.id));
+      return outcome;
     },
     { actorId: p.userId },
   );

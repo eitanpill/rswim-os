@@ -736,6 +736,13 @@
       "when": 1796829491967,
       "tag": "0104_payments_test_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796915891967,
+      "tag": "0105_payment_connections_morning_invoice4u",
+      "breakpoints": true
     }
   ]
 }
