@@ -981,7 +981,11 @@
       "heroTitle": "Let's open your business",
       "heroSubtitle": "Two minutes of details and you're in.",
       "popular": "Most popular",
-      "steps": ["Account", "Business", "Card and go"]
+      "steps": [
+        "Account",
+        "Business",
+        "Card and go"
+      ]
     },
     "console": {
       "title": "Schools",
@@ -6069,7 +6073,6 @@
     "choose": "Processor",
     "chooseHint": "Keys are stored encrypted and never shown again. To change a key, enter all the details again.",
     "demoProcessor": "Demo processor",
-    "notLiveYet": "The live connection to this processor opens after we test it against its sandbox account. You can save the details now; nothing is charged until then.",
     "secretHint": "Secret: only its last 4 characters will show",
     "methods": "How customers can pay",
     "saveMethods": "Save payment methods",
@@ -6132,7 +6135,7 @@
       "noMasterKey": "The system's encryption key isn't set, so keys can't be saved. Contact support.",
       "ownerOnly": "Only the owner changes the processor connection.",
       "nothingToPay": "There is nothing to pay right now.",
-      "noTestMode": "This processor has no test environment with us yet. Connect it without test mode."
+      "notRefundable": "There's no test payment here to refund."
     },
     "page": {
       "title": "Payment",
@@ -6207,7 +6210,7 @@
       "mandateHint": "The monthly charge comes off automatically, no links or reminders."
     },
     "testMode": "Test mode",
-    "testModeField": "Test mode: connect to the processor's test environment (no real money)",
+    "testModeField": "Trial mode: only you pay ₪1 to test, customers see nothing",
     "testModeHint": "The processor is on its test environment. Customers see no pay buttons and the monthly charge does not run. Make a ₪1 test payment to see it all works.",
     "testPayment": "₪1 test payment",
     "testPaymentDescription": "Test payment",
@@ -6230,7 +6233,7 @@
     },
     "close": "Close",
     "notConnectedTag": "Not connected",
-    "hasTestModeTag": "Has test mode",
+    "hasTestModeTag": "Has a test environment",
     "notLiveTag": "Not yet checked with the processor",
     "soonTag": "Coming soon",
     "connectButton": "Connect",
@@ -6238,7 +6241,7 @@
     "guideButton": "How to connect",
     "connectTitle": "Connect {name}",
     "guideTitle": "How to connect {name}",
-    "notLiveYetTest": "The live connection to {name} opens after a check. Meanwhile connect in test mode and make a ₪1 test payment on the processor's test environment, with no real money.",
+    "notLiveYetTest": "Customers can pay through {name} after a successful trial payment. Meanwhile connect in trial mode and pay ₪1, refunded right away from the same screen.",
     "provider": {
       "grow": {
         "blurb": "Grow (Meshulam): card, Bit and standing order on a Grow payment page. Has a test environment.",
@@ -6297,7 +6300,13 @@
         "name": "Hyp",
         "blurb": "Coming later."
       }
-    }
+    },
+    "testModeHintReal": "The processor is in trial mode. Customers see no pay buttons and the monthly charge does not run. The test payment is a real ₪1 on your card, refunded here with one click.",
+    "refundTest": "Refund the ₪1",
+    "testRefunded": "Paid and refunded",
+    "testRefundManual": "Refund it in the processor's own system",
+    "refunded": "The payment was refunded.",
+    "refundManual": "This processor doesn't allow refunds from here. Refund the ₪1 in its own system."
   },
   "receipts": {
     "kicker": "Money",

@@ -6,6 +6,7 @@
  * the hook the dive module passes in).
  */
 import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
 import {
   TEST_CHECKOUT_AGOROT,
   type CheckoutMethod,
@@ -271,7 +272,11 @@ export async function applyGatewayEvent(
   let paymentId: string | null = null;
 
   if (c.purpose === 'test') {
-    // The owner's test payment on the processor's sandbox: it proves the round trip and settles nothing.
+    // The owner's test payment: it proves the round trip and settles nothing. Its processor id is kept for the refund.
+    await tx
+      .update(checkouts)
+      .set({ ref: { paidExternalId: event.externalPaymentId } })
+      .where(eq(checkouts.id, c.id));
   } else if (c.purpose === 'household' || c.purpose === 'mandate') {
     const householdId = c.householdId as string;
     if (event.mandate) {
@@ -342,10 +347,15 @@ export async function applyGatewayEvent(
   return 'paid';
 }
 
-/** The owner's test payment while the processor is in test mode (it opens on the payment page like any other). */
-export async function openTestCheckout(tx: Tx, ctx: ServiceContext, description: string) {
+/** Only the business's owner tests the processor and refunds the test payment. */
+export async function requireOwner(tx: Tx) {
   const r = await tx.execute<{ owner: boolean }>(sql`select app.is_owner() as owner`);
   if (!r.rows[0]?.owner) throw new DomainError('payments.errors.ownerOnly');
+}
+
+/** The owner's test payment while the processor is in test mode (it opens on the payment page like any other). */
+export async function openTestCheckout(tx: Tx, ctx: ServiceContext, description: string) {
+  await requireOwner(tx);
   return openCheckout(tx, ctx, {
     purpose: 'test',
     amountAgorot: TEST_CHECKOUT_AGOROT,
@@ -356,7 +366,7 @@ export async function openTestCheckout(tx: Tx, ctx: ServiceContext, description:
 
 /** The newest test payments, for the owner's connection screen. */
 export async function testCheckouts(tx: Tx, limit = 5) {
-  return tx
+  const rows = await tx
     .select({
       id: checkouts.id,
       token: checkouts.token,
@@ -365,12 +375,33 @@ export async function testCheckouts(tx: Tx, limit = 5) {
       failureReason: checkouts.failureReason,
       createdAt: checkouts.createdAt,
       paidAt: checkouts.paidAt,
+      ref: checkouts.ref,
     })
     .from(checkouts)
     .where(eq(checkouts.purpose, 'test'))
     .orderBy(desc(checkouts.createdAt))
     .limit(limit);
+  return rows.map(({ ref, ...c }) => {
+    const r = TestRef.parse(ref);
+    return {
+      ...c,
+      refundable: c.status === 'paid' && Boolean(r.paidExternalId) && !r.refundedAt,
+      refunded: Boolean(r.refundedAt),
+      refundManual: Boolean(r.refundError) && !r.refundedAt,
+    };
+  });
 }
+
+/** What a test checkout keeps in `ref`: the processor's payment id, and whether it was refunded. */
+export const TestRef = z
+  .object({
+    paidExternalId: z.string().optional(),
+    refundedAt: z.string().optional(),
+    refundId: z.string().optional(),
+    refundError: z.string().optional(),
+  })
+  .catch({});
+export type TestRef = z.infer<typeof TestRef>;
 
 /** Checkouts of a family, newest first (the office's and the family's view). */
 export async function checkoutsOf(tx: Tx, householdId: string) {

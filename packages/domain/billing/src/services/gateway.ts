@@ -42,7 +42,7 @@ export const ConnectionInput = z.object({
   provider: PaymentGatewayKind,
   methods: z.array(CheckoutMethod).min(1, 'payments.errors.noMethod'),
   credentials: z.record(z.string(), z.string().trim()),
-  /** Run on the processor's own sandbox: customers see nothing, only the owner's test payments go through. */
+  /** Customers see nothing; only the owner's ₪1 test payment runs (on the processor's sandbox when there is one). */
   testMode: z.boolean().default(false),
 });
 export type ConnectionInput = z.input<typeof ConnectionInput>;
@@ -88,8 +88,6 @@ export async function connectPaymentGateway(
   const input = ConnectionInput.parse(raw);
   const spec = PAYMENT_GATEWAYS[input.provider];
   if (input.provider === 'fake' && !opts.sandbox) throw new DomainError('payments.errors.demoOnly');
-  if (input.testMode && !spec.testMode && !opts.sandbox)
-    throw new DomainError('payments.errors.noTestMode');
   if (input.methods.some((m) => !spec.methods.includes(m)))
     throw new DomainError('payments.errors.methodNotSupported');
   const creds: GatewayCredentials = {};

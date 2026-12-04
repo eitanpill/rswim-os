@@ -45,14 +45,20 @@ through the business's processor into the business's account; the platform never
 
 ## Test mode (per business, in production too)
 
-The owner ticks "test mode" when connecting a processor that has a sandbox of its own (`testMode` in
-`PAYMENT_GATEWAYS`: Grow → `sandbox.meshulam.co.il` with `GROW_SANDBOX_API_KEY` or the business's own key, PayPlus →
-its staging API). The connection (`payment_connections.test_mode`) then runs on that sandbox whether or not the adapter
-is live, and: customers see no pay buttons (`paymentsOfferFor` is null), no customer checkout opens, the worker charges
-nothing and opens no link through it (`loadTenantGateway`), and only the owner's ₪1 test payment opens (purpose
-`test`, `openTestCheckout`). A paid test checkout settles nothing (no payment, no ledger entry). This is how a
-business's adapter is checked end to end before `RSWIM_<X>_LIVE=1`; reconnecting without the box takes it out of test
-mode. Cardcom, SUMIT and Tranzila have no separate sandbox here, so the box is not offered for them.
+The owner ticks "trial mode" when connecting any processor. The connection (`payment_connections.test_mode`) then runs
+the real adapter even before its `RSWIM_<X>_LIVE=1` switch, and: customers see no pay buttons (`paymentsOfferFor` is
+null), no customer checkout opens, the worker charges nothing and opens no link through it (`loadTenantGateway`), and
+only the owner's ₪1 test payment opens (purpose `test`, `openTestCheckout`). A paid test checkout settles nothing (no
+payment, no ledger entry) and keeps the processor's payment id in `checkouts.ref`.
+
+Where the ₪1 goes (`testModeOnSandbox`): Grow's sandbox when the platform has `GROW_SANDBOX_API_KEY` (or
+`GROW_SANDBOX=1`), PayPlus's staging with `PAYPLUS_STAGING=1`; otherwise the processor itself, for real money. The
+owner then presses "refund the ₪1" on the same screen (`refundTestPaymentAs`, owner only, once): Grow, Cardcom and
+PayPlus refund through their API; SUMIT and Tranzila refund in their own systems, and the screen says so.
+
+This is how a business's adapter is checked end to end before `RSWIM_<X>_LIVE=1`: connect in trial mode, pay ₪1 by
+card (and by Bit where offered), watch the callback in the log, refund. Reconnecting without the box takes it out of
+trial mode, and turning the live switch off again closes the processor to customers at once.
 
 ## Sandbox (local, CI, the live demo)
 

@@ -37,6 +37,8 @@ import {
   paymentConnection,
   paymentsOfferFor,
   paymentWebhookLogFor,
+  refundTestPaymentAs,
+  requireOwner,
   testCheckouts,
   postAdjustment,
   requestPaymentLink,
@@ -531,27 +533,73 @@ describe('test mode', () => {
     expect(String((err as Error).cause ?? err)).toMatch(/permission denied/);
   });
 
-  it('refuses test mode for a processor without a sandbox outside the demo', async () => {
-    expect(
-      await codeOf(
-        owner((tx) =>
-          connectPaymentGateway(
-            tx,
-            ctx,
-            {
-              provider: 'cardcom',
-              methods: ['card'],
-              credentials: {
-                terminalNumber: '1000',
-                apiName: 'demo-api',
-                apiPassword: 'demo-pass-1',
+  it('gives the test payment back through the processor, once, and owner only', async () => {
+    const c = await owner((tx) => openTestCheckout(tx, ctx, 'בדיקה'));
+    expect((await callback({ reference: c.id, method: 'card', amountAgorot: 100 })).outcome).toBe(
+      'paid',
+    );
+    expect((await owner((tx) => testCheckouts(tx)))[0]).toMatchObject({
+      id: c.id,
+      refundable: true,
+      refunded: false,
+    });
+    expect(await codeOf(as(admin, (tx) => requireOwner(tx)))).toBe('payments.errors.ownerOnly');
+    // A processor whose refunds are made in its own system: the owner is told to refund it there.
+    const noRefund: GatewayFactory = (kind, creds, o) => {
+      const g = sandbox(kind, creds, o);
+      g.refund = async () => {
+        throw new Error('refund in SUMIT');
+      };
+      return g;
+    };
+    const p = { orgId: ctx.orgId, userId: ctx.userId as string };
+    expect(await refundTestPaymentAs(t.db, p, c.id, { build: noRefund })).toBe('manual');
+    expect((await owner((tx) => testCheckouts(tx)))[0]).toMatchObject({
+      refundable: true,
+      refundManual: true,
+    });
+    expect(await refundTestPaymentAs(t.db, p, c.id, { build: sandbox })).toBe('refunded');
+    expect((await owner((tx) => testCheckouts(tx)))[0]).toMatchObject({
+      refundable: false,
+      refunded: true,
+      refundManual: false,
+    });
+    expect(await codeOf(refundTestPaymentAs(t.db, p, c.id, { build: sandbox }))).toBe(
+      'payments.errors.notRefundable',
+    );
+  });
+
+  it('runs a processor without a sandbox in test mode before its live switch', async () => {
+    const r = await owner((tx) =>
+      connectPaymentGateway(
+        tx,
+        ctx,
+        {
+          provider: 'cardcom',
+          methods: ['card'],
+          credentials: { terminalNumber: '1000', apiName: 'demo-api', apiPassword: 'demo-pass-1' },
+          testMode: true,
+        },
+        {
+          build: (kind, creds, o) =>
+            createGateway(kind, creds, {
+              ...o,
+              sandbox: false,
+              env: {},
+              cardcom: {
+                fetch: (async () =>
+                  new Response(
+                    JSON.stringify({ ResponseCode: 0, Url: 'https://x.test', LowProfileId: 'l' }),
+                    {
+                      headers: { 'content-type': 'application/json' },
+                    },
+                  )) as typeof fetch,
               },
-              testMode: true,
-            },
-            { build: live, sandbox: false },
-          ),
-        ),
+            }),
+          sandbox: false,
+        },
       ),
-    ).toBe('payments.errors.noTestMode');
+    );
+    expect(r.error).not.toBe('adapter_not_live');
   });
 });

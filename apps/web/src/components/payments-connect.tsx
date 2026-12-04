@@ -5,12 +5,13 @@ import type {
   paymentWebhookLogFor,
   testCheckouts,
 } from '@rswim/domain-billing';
-import { gatewayLive, PAYMENT_GATEWAYS } from '@rswim/integrations';
+import { gatewayLive, PAYMENT_GATEWAYS, testModeOnSandbox } from '@rswim/integrations';
 import { Badge, buttonVariants, Card, CardTitle } from '@rswim/ui';
 import {
   connectPaymentsAction,
   disconnectPaymentsAction,
   paymentMethodsAction,
+  refundTestPaymentAction,
   testPaymentAction,
 } from '@/app/admin/integrations/payments/actions';
 import {
@@ -75,7 +76,11 @@ export async function PaymentsConnect({
             {nameOf(connection.provider)}
           </CardTitle>
           {connection.testMode ? (
-            <p className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm">{t('testModeHint')}</p>
+            <p className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm">
+              {sandbox || testModeOnSandbox(connection.provider)
+                ? t('testModeHint')
+                : t('testModeHintReal')}
+            </p>
           ) : null}
           {connection.lastCheckError ? (
             <p
@@ -129,7 +134,11 @@ export async function PaymentsConnect({
                   {tests.length > 0 ? (
                     <ul className="text-sm">
                       {tests.map((c) => (
-                        <li key={c.id} className="flex justify-between gap-3">
+                        <li
+                          key={c.id}
+                          className="flex flex-wrap items-center justify-between gap-3"
+                          data-testid="payments-test-row"
+                        >
                           <span className="text-ink-muted">
                             {format.dateTime(c.createdAt, {
                               dateStyle: 'short',
@@ -137,12 +146,31 @@ export async function PaymentsConnect({
                             })}
                           </span>
                           <span>
-                            {c.status === 'paid'
-                              ? t('testPaid')
-                              : c.failureReason
-                                ? t('testFailed')
-                                : t('testOpen')}
+                            {c.refunded
+                              ? t('testRefunded')
+                              : c.status === 'paid'
+                                ? t('testPaid')
+                                : c.failureReason
+                                  ? t('testFailed')
+                                  : t('testOpen')}
+                            {c.refundManual ? (
+                              <span className="block text-xs text-warn-ink">
+                                {t('testRefundManual')}
+                              </span>
+                            ) : null}
                           </span>
+                          {c.refundable ? (
+                            <ActionButton
+                              action={refundTestPaymentAction}
+                              fields={{ checkoutId: c.id }}
+                              variant="ghost"
+                              size="sm"
+                              showSuccess
+                              data-testid="payments-test-refund"
+                            >
+                              {t('refundTest')}
+                            </ActionButton>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
@@ -196,7 +224,7 @@ export async function PaymentsConnect({
                     {spec.methods.map((m) => (
                       <Badge key={m}>{t(`methodName.${m}`)}</Badge>
                     ))}
-                    {spec.testMode ? <Badge tone="ok">{t('hasTestModeTag')}</Badge> : null}
+                    {testModeOnSandbox(k) ? <Badge tone="ok">{t('hasTestModeTag')}</Badge> : null}
                     {!ready ? <Badge tone="warn">{t('notLiveTag')}</Badge> : null}
                   </div>
                   <div className="mt-auto flex flex-wrap gap-2">
@@ -209,9 +237,7 @@ export async function PaymentsConnect({
                     >
                       {!ready ? (
                         <p className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm">
-                          {spec.testMode
-                            ? t('notLiveYetTest', { name: nameOf(k) })
-                            : t('notLiveYet')}
+                          {t('notLiveYetTest', { name: nameOf(k) })}
                         </p>
                       ) : null}
                       <ActionForm action={connectPaymentsAction} testId={`payments-form-${k}`}>
@@ -240,13 +266,11 @@ export async function PaymentsConnect({
                           options={methodOptions(spec.methods)}
                           defaultValues={spec.methods}
                         />
-                        {spec.testMode || sandbox ? (
-                          <CheckboxField
-                            name="testMode"
-                            label={t('testModeField')}
-                            defaultChecked={mine ? connection.testMode : !gatewayLive(k)}
-                          />
-                        ) : null}
+                        <CheckboxField
+                          name="testMode"
+                          label={t('testModeField')}
+                          defaultChecked={mine ? connection.testMode : !gatewayLive(k)}
+                        />
                         <div>
                           <SubmitButton data-testid={`payments-save-${k}`}>
                             {t('save')}
