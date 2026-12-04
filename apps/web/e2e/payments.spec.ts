@@ -16,9 +16,14 @@ test('the owner sees the processor connected, with its secret key masked', async
   await expect(status).toContainText('מחובר');
   await expect(status).toContainText('••••7731');
   await expect(status).not.toContainText('demo-key-not-real-7731');
-  // Choosing another processor shows its own fields.
-  await page.getByTestId('payments-provider-cardcom').click();
-  await expect(page.getByTestId('payments-form').getByLabel('מספר מסוף')).toBeVisible();
+  // Each processor is a card: its window asks for its own fields, and its guide says where they come from.
+  await page.getByTestId('payments-connect-cardcom-open').click();
+  await expect(page.getByTestId('payments-form-cardcom').getByLabel('מספר מסוף')).toBeVisible();
+  await page.getByTestId('payments-connect-cardcom-close').click();
+  await page.getByTestId('payments-guide-grow-open').click();
+  await expect(page.getByTestId('payments-guide-grow')).toContainText('pageCode');
+  await page.getByTestId('payments-guide-grow-close').click();
+  await expect(page.getByTestId('payments-provider-hyp')).toContainText('בקרוב');
 });
 
 test('a family sets up a standing order in one tap', async ({ page }) => {

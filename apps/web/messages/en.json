@@ -6224,6 +6224,76 @@
       "bad_key": "Wrong address",
       "not_configured": "Connection not active",
       "error": "Error on our side (the processor retries)"
+    },
+    "close": "Close",
+    "notConnectedTag": "Not connected",
+    "hasTestModeTag": "Has test mode",
+    "notLiveTag": "Not yet checked with the processor",
+    "soonTag": "Coming soon",
+    "connectButton": "Connect",
+    "replaceButton": "Replace keys",
+    "guideButton": "How to connect",
+    "connectTitle": "Connect {name}",
+    "guideTitle": "How to connect {name}",
+    "notLiveYetTest": "The live connection to {name} opens after a check. Meanwhile connect in test mode and make a ₪1 test payment on the processor's test environment, with no real money.",
+    "provider": {
+      "grow": {
+        "blurb": "Grow (Meshulam): card, Bit and standing order on a Grow payment page. Has a test environment.",
+        "steps": [
+          "Open a business account at Grow (if you do not have one) and ask your rep for API payments.",
+          "Ask Grow for the business's user id (userId) and payment page code (pageCode).",
+          "To take Bit, also ask for the Bit page code (bitPageCode). Without it you offer card and standing order only.",
+          "If Grow gave the business its own API key, paste it too. Otherwise leave it empty.",
+          "Tap \"Connect\", paste the details and tick \"Test mode\" to try without real money first.",
+          "Make a ₪1 test payment. Once it goes through, connect again without test mode."
+        ]
+      },
+      "cardcom": {
+        "blurb": "Cardcom: card, Bit and standing order on a Cardcom payment page.",
+        "steps": [
+          "Open a terminal at Cardcom (if you do not have one) and ask for API access on it.",
+          "Note the terminal number.",
+          "In Cardcom, create an API user and note its name and password.",
+          "Tap \"Connect\" and paste the three details. The password is sealed and only its last 4 characters are shown."
+        ]
+      },
+      "payplus": {
+        "blurb": "PayPlus: card, Bit and standing order. Has a test environment.",
+        "steps": [
+          "Sign in to PayPlus and open the API settings.",
+          "Copy the api-key and the secret-key.",
+          "Copy the payment page's uid.",
+          "Copy the terminal's uid and the cashier's uid; the monthly standing-order charge needs them.",
+          "Tap \"Connect\", paste the details and tick \"Test mode\" to try on PayPlus's test environment first.",
+          "Make a ₪1 test payment. Once it goes through, connect again without test mode."
+        ]
+      },
+      "sumit": {
+        "blurb": "SUMIT: card and standing order. SUMIT also issues the receipts.",
+        "steps": [
+          "Sign in to SUMIT and open Settings → API.",
+          "Copy the company number (CompanyID) and the API key.",
+          "Tap \"Connect\" and paste both."
+        ]
+      },
+      "tranzila": {
+        "blurb": "Tranzila: card, Bit and standing order on Tranzila's payment page.",
+        "steps": [
+          "Sign in to my.tranzila and open the API section.",
+          "Copy the terminal name, the App Key and the Secret.",
+          "Tap \"Connect\" and paste the three details."
+        ]
+      },
+      "fake": {
+        "blurb": "Demo processor for the demo environment: approves everything, no real money.",
+        "steps": []
+      }
+    },
+    "soon": {
+      "hyp": {
+        "name": "Hyp",
+        "blurb": "Coming later."
+      }
     }
   },
   "receipts": {
