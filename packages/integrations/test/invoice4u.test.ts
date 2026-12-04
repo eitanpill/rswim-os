@@ -7,6 +7,7 @@ import {
   Invoice4UGateway,
   invoice4uCallbackPaymentId,
   invoice4uVerdict,
+  parseInvoice4UMandate,
 } from '../src';
 
 const REF = '3f6c2b1e-8a4d-4c7e-9b2a-1d5e6f7a8b9c';
@@ -132,5 +133,176 @@ describe('Invoice4U', () => {
     expect(g.kind).toBe('invoice4u');
     expect(INVOICE4U_QA_URL).toContain('apiqa');
     expect(urls).toEqual([]);
+  });
+
+  describe('standing orders', () => {
+    const cardSaved = (extra: Record<string, unknown>) =>
+      `Data=${encodeURIComponent(
+        JSON.stringify({
+          Success: 'True',
+          TokenCaptureOnly: 'True',
+          TokenCaptureAndCharge: 'False',
+          OrderIdClientUsage: REF,
+          CustomerId: '88231',
+          CardSuffix: '4580',
+          PaymentId: '0',
+          ...extra,
+        }),
+      )}`;
+
+    it('saves the card alone when nothing is owed, and with the charge when something is', async () => {
+      const { calls, fetchFn } = stub({ ProcessApiRequestV2: page });
+      const g = new Invoice4UGateway({ apiKey: KEY }, { fetch: fetchFn });
+      const req = {
+        reference: REF,
+        method: 'standing_order' as const,
+        amount: agorot(0),
+        description: 'הוראת קבע',
+        customer: { name: 'דנה', phoneE164: '+972501234567' },
+        successUrl: 'https://app.test/pay/t?back=1',
+        cancelUrl: 'https://app.test/pay/t',
+        notifyUrl: 'https://app.test/api/webhooks/pay/c/k',
+        sandboxUrl: 'https://app.test/pay/t/sandbox',
+      };
+      await g.createCheckout({ organizationId: 'o', idempotencyKey: 'k' }, req);
+      const only = calls[0]!.body.request as Record<string, unknown>;
+      expect(only).toMatchObject({
+        AddToken: true,
+        IsAutoCreateCustomer: true,
+        OrderIdClientUsage: REF,
+      });
+      expect(only).not.toHaveProperty('Sum');
+      expect(only).not.toHaveProperty('AddTokenAndCharge');
+      await g.createCheckout(
+        { organizationId: 'o', idempotencyKey: 'k2' },
+        { ...req, amount: agorot(35_000) },
+      );
+      expect(calls[1]!.body.request).toMatchObject({ AddTokenAndCharge: true, Sum: 350 });
+      expect(calls[1]!.body.request).not.toHaveProperty('AddToken');
+      // A card or Bit payment with nothing to charge is still refused.
+      await expect(
+        g.createCheckout({ organizationId: 'o', idempotencyKey: 'k3' }, { ...req, method: 'card' }),
+      ).rejects.toThrow(/nothing to charge/);
+    });
+
+    it("trusts a saved card only when Invoice4U's customer record has one", async () => {
+      const { calls, fetchFn } = stub({
+        GetCustomerById: { d: { ID: 88231, HasToken: true, CreditCardNumber: '****4580' } },
+      });
+      const g = new Invoice4UGateway({ apiKey: KEY }, { fetch: fetchFn });
+      expect(await g.readWebhook(cardSaved({}))).toMatchObject({
+        type: 'checkout.paid',
+        reference: REF,
+        method: 'standing_order',
+        amountAgorot: 0,
+        mandate: { mandateId: 'i4u:88231', cardLast4: '4580' },
+      });
+      expect(calls[0]!.body).toEqual({ custId: 88231, token: KEY });
+      // No card on the customer, or a key that cannot see it: nothing is applied.
+      const bare = stub({ GetCustomerById: { d: { ID: 88231, HasToken: false } } });
+      expect(
+        await new Invoice4UGateway({ apiKey: KEY }, { fetch: bare.fetchFn }).readWebhook(
+          cardSaved({}),
+        ),
+      ).toBeNull();
+      expect(
+        await new Invoice4UGateway({ apiKey: KEY }, { fetch: stub({}).fetchFn }).readWebhook(
+          cardSaved({}),
+        ),
+      ).toBeNull();
+      // A failed capture only fails the checkout.
+      expect(await g.readWebhook(cardSaved({ Success: 'False' }))).toMatchObject({
+        type: 'checkout.failed',
+        failureReason: 'invoice4u_card_not_saved',
+      });
+    });
+
+    it('reads a card saved with a charge from the clearing log too', async () => {
+      const log = [{ PaymentId: '901', IsSuccess: true, Amount: 350, IsToken: true }];
+      const { fetchFn } = stub({
+        GetCustomerById: { d: { ID: 88231, HasToken: true } },
+        GetClearingLogByParams: { d: log },
+      });
+      const g = new Invoice4UGateway({ apiKey: KEY }, { fetch: fetchFn });
+      const body = cardSaved({
+        TokenCaptureOnly: 'False',
+        TokenCaptureAndCharge: 'True',
+        PaymentId: '901',
+      });
+      expect(await g.readWebhook(body)).toMatchObject({
+        type: 'checkout.paid',
+        method: 'standing_order',
+        amountAgorot: 35_000,
+        externalPaymentId: '901',
+        mandate: { mandateId: 'i4u:88231', cardLast4: '4580' },
+      });
+    });
+
+    it('charges the saved card by customer, and never resends an unanswered charge', async () => {
+      const ok = stub({
+        ProcessApiRequestV2: {
+          d: {
+            ClearingRedirectUrl: 'token-clearance-success',
+            OpenInfo: [
+              { Key: 'PaymentId', Value: '555' },
+              { Key: 'TokenClearanceStatus', Value: 'success' },
+            ],
+            Errors: null,
+          },
+        },
+      });
+      const ctx = { organizationId: 'o', idempotencyKey: 'so-1' };
+      const req = { mandateId: 'i4u:88231', amount: agorot(35_000), description: 'מנוי' };
+      const g = new Invoice4UGateway({ apiKey: KEY }, { fetch: ok.fetchFn });
+      expect(await g.chargeStandingOrder(ctx, req)).toEqual({
+        externalPaymentId: '555',
+        status: 'succeeded',
+      });
+      expect(ok.calls[0]!.body.request).toMatchObject({
+        ChargeWithToken: true,
+        CustomerId: 88231,
+        Sum: 350,
+      });
+      const declined = stub({
+        ProcessApiRequestV2: {
+          d: {
+            ClearingRedirectUrl: 'token-clearance-failed',
+            OpenInfo: [{ Key: 'TokenClearanceStatus', Value: 'failed' }],
+            Errors: null,
+          },
+        },
+      });
+      expect(
+        await new Invoice4UGateway(
+          { apiKey: KEY },
+          { fetch: declined.fetchFn },
+        ).chargeStandingOrder(ctx, req),
+      ).toMatchObject({ status: 'failed', failureReason: 'invoice4u_declined' });
+      const noCard = stub({
+        ProcessApiRequestV2: { d: { Errors: [{ Error: 'ApiTokenDoesntExistForThatCustomer' }] } },
+      });
+      expect(
+        await new Invoice4UGateway({ apiKey: KEY }, { fetch: noCard.fetchFn }).chargeStandingOrder(
+          ctx,
+          req,
+        ),
+      ).toMatchObject({
+        status: 'failed',
+        failureReason: 'invoice4u_ApiTokenDoesntExistForThatCustomer',
+      });
+      const dropped = stub({});
+      expect(
+        await new Invoice4UGateway({ apiKey: KEY }, { fetch: dropped.fetchFn }).chargeStandingOrder(
+          ctx,
+          req,
+        ),
+      ).toMatchObject({ status: 'pending', failureReason: 'invoice4u_unconfirmed' });
+      expect(dropped.calls).toHaveLength(1);
+      expect(await g.chargeStandingOrder(ctx, { ...req, mandateId: 'payplus:x' })).toMatchObject({
+        status: 'failed',
+        failureReason: 'bad_mandate',
+      });
+      expect(parseInvoice4UMandate('i4u:12')).toBe('12');
+    });
   });
 });

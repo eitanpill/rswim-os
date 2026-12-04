@@ -6305,9 +6305,9 @@
         ]
       },
       "invoice4u": {
-        "blurb": "Invoice4U: card and Bit on Invoice4U's payment page, through your clearing terminal there. Invoice4U issues the receipt.",
+        "blurb": "Invoice4U: card, Bit and standing orders on Invoice4U's payment page, through your clearing terminal there. Invoice4U issues the receipt.",
         "steps": [
-          "In Invoice4U, make sure the clearing terminal is active, and that Bit is enabled on it if you want Bit.",
+          "In Invoice4U, make sure the clearing terminal is active, and that Bit is enabled on it if you want Bit. For standing orders, ask Invoice4U to allow saved cards (tokens) on the terminal.",
           "Open Settings → Business settings → the API tab and press \"Generate\" to create a key. A new key cancels the old one.",
           "Copy the API key.",
           "Press \"Connect\", paste it and tick \"trial mode\" for a first ₪1 payment, refunded from here with one click."

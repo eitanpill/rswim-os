@@ -11,6 +11,13 @@
  * the sum and our reference (`OrderIdClientUsage`) from Invoice4U's log. A refund is the same page call with
  * `Refund: true`. Written from Invoice4U's docs (read 2026-12-04); not checked against a real account yet:
  * `docs/payments/INVOICE4U.md` lists what the first trial payment settles.
+ *
+ * A standing order is a card saved at Invoice4U (`AddToken`, or `AddTokenAndCharge` when something is owed now) on
+ * the customer Invoice4U keeps for the family. Invoice4U never shows the token: it keeps one card per customer and a
+ * charge names the customer (`ChargeWithToken` + `CustomerId`), so the mandate is `i4u:<CustomerId>`. A callback that
+ * says a card was saved is trusted only when Invoice4U's own customer record, read with the business's key, has a
+ * card (`GetCustomerById` → `HasToken`); a charge on it is still checked in the clearing log. Our monthly billing
+ * decides the sums and charges them itself; Invoice4U's own standing orders (fixed sums it runs alone) are not used.
  */
 import { z } from 'zod';
 import { agorot, type Agorot } from '@rswim/money';
@@ -70,11 +77,21 @@ const openInfo = (d: PageAnswer, key: string) => {
   return v == null ? null : String(v);
 };
 
-/** The callback's `Data` (form field or JSON body): only its payment id is used, and only to look the payment up. */
-export function invoice4uCallbackPaymentId(rawBody: string): {
-  paymentId: string;
+/** What a callback's `Data` claims. Nothing in it is trusted until Invoice4U answers for it with the business's key. */
+export interface Invoice4UCallback {
+  paymentId: string | null;
   reference: string | null;
-} | null {
+  /** Invoice4U's customer that a saved card belongs to. */
+  customerId: string | null;
+  cardSuffix: string | null;
+  /** A card saved without a charge (`AddToken`), or saved and charged (`AddTokenAndCharge`). */
+  tokenOnly: boolean;
+  tokenAndCharge: boolean;
+  success: boolean;
+}
+
+/** The callback's `Data` (form field or JSON body), read as claims only. */
+export function invoice4uCallback(rawBody: string): Invoice4UCallback | null {
   let data: unknown;
   const text = rawBody.trim();
   try {
@@ -91,11 +108,53 @@ export function invoice4uCallbackPaymentId(rawBody: string): {
   }
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
-  const paymentId = d.PaymentId ?? d.paymentId;
-  if (paymentId == null || !/^[A-Za-z0-9_-]{1,80}$/.test(String(paymentId))) return null;
-  const ref = d.OrderIdClientUsage ?? d.orderIdClientUsage;
-  return { paymentId: String(paymentId), reference: ref == null ? null : String(ref) };
+  const str = (...keys: string[]) => {
+    const v = keys.map((k) => d[k]).find((x) => x != null && x !== '');
+    return v == null ? null : String(v);
+  };
+  const paymentId = str('PaymentId', 'paymentId');
+  const customerId = str('CustomerId', 'customerId');
+  const suffix = str('CardSuffix', 'cardSuffix')?.replace(/\D/g, '').slice(-4) ?? '';
+  return {
+    // A page that has not charged yet carries "0" (Invoice4U's docs).
+    paymentId:
+      paymentId && paymentId !== '0' && /^[A-Za-z0-9_-]{1,80}$/.test(paymentId) ? paymentId : null,
+    reference: str('OrderIdClientUsage', 'orderIdClientUsage'),
+    customerId: customerId && /^\d{1,12}$/.test(customerId) ? customerId : null,
+    cardSuffix: suffix.length === 4 ? suffix : null,
+    tokenOnly: truthy(d.TokenCaptureOnly),
+    tokenAndCharge: truthy(d.TokenCaptureAndCharge),
+    success: truthy(d.Success ?? d.success),
+  };
 }
+
+/** The callback's payment id and reference; null when it names no payment. */
+export function invoice4uCallbackPaymentId(rawBody: string): {
+  paymentId: string;
+  reference: string | null;
+} | null {
+  const cb = invoice4uCallback(rawBody);
+  return cb?.paymentId ? { paymentId: cb.paymentId, reference: cb.reference } : null;
+}
+
+/** The mandate of a card saved on an Invoice4U customer: a charge names the customer, never the card. */
+export const invoice4uMandateId = (customerId: string) => `i4u:${customerId}`;
+export function parseInvoice4UMandate(mandateId: string): string | null {
+  return /^i4u:(\d{1,12})$/.exec(mandateId)?.[1] ?? null;
+}
+
+const CustomerAnswer = z
+  .object({
+    d: z
+      .object({
+        ID: z.unknown().optional(),
+        HasToken: z.unknown().optional(),
+        CreditCardNumber: z.unknown().optional(),
+      })
+      .passthrough()
+      .nullish(),
+  })
+  .passthrough();
 
 /** A row of Invoice4U's clearing log, as much of it as we read. */
 const LogRow = z
@@ -204,21 +263,30 @@ export class Invoice4UClient {
     customer: { name: string; phone?: string; email?: string };
     returnUrl: string;
     callbackUrl: string;
+    /** Save the card on the customer: alone (nothing owed now) or with this charge. */
+    saveCard?: 'only' | 'and_charge';
   }) {
+    const charge = req.saveCard !== 'only';
     const d = await this.process({
-      Sum: req.sum,
-      PaymentsNum: 1,
+      ...(charge
+        ? {
+            Sum: req.sum,
+            PaymentsNum: 1,
+            IsDocCreate: true,
+            DocHeadline: req.description.slice(0, 100),
+          }
+        : { AddToken: true }),
+      ...(req.saveCard === 'and_charge' ? { AddTokenAndCharge: true } : {}),
       Description: req.description.slice(0, 200),
       OrderIdClientUsage: req.reference,
       FullName: req.customer.name.slice(0, 100),
       Phone: req.customer.phone ?? '',
       Email: req.customer.email ?? '',
+      // Invoice4U finds the family's customer by phone, or opens one: the saved card lives on it.
       IsAutoCreateCustomer: true,
       ReturnUrl: req.returnUrl,
       CallBackUrl: req.callbackUrl,
-      IsDocCreate: true,
-      DocHeadline: req.description.slice(0, 100),
-      ...(req.bit ? { IsBitPayment: true } : {}),
+      ...(req.bit && !req.saveCard ? { IsBitPayment: true } : {}),
     });
     const url = d.ClearingRedirectUrl ?? '';
     // On a refusal by the terminal behind it, Invoice4U puts the error text where the address would be.
@@ -242,6 +310,44 @@ export class Invoice4UClient {
       const p = LogRow.safeParse(r);
       return p.success ? [p.data] : [];
     });
+  }
+
+  /** Invoice4U's customer record: whether a card is saved on it (the card itself is never shown). */
+  async customer(customerId: string): Promise<{ hasToken: boolean; cardLast4: string | null }> {
+    const parsed = CustomerAnswer.safeParse(
+      await this.post('GetCustomerById', { custId: Number(customerId), token: this.apiKey }),
+    );
+    const d = parsed.success ? parsed.data.d : null;
+    if (!d || String(d.ID ?? customerId) !== customerId)
+      throw new Invoice4UError('GetCustomerById', 'not_found', 'no customer');
+    const digits = String(d.CreditCardNumber ?? '').replace(/\D/g, '');
+    return {
+      hasToken: truthy(d.HasToken),
+      cardLast4: digits.length >= 4 ? digits.slice(-4) : null,
+    };
+  }
+
+  /**
+   * Charges the card saved on a customer (`ChargeWithToken`). Invoice4U issues the invoice-receipt for every charge
+   * by itself. A decline is not an error at Invoice4U: the answer says `token-clearance-failed`.
+   */
+  async chargeToken(req: {
+    customerId: string;
+    sum: number;
+    description: string;
+  }): Promise<{ approved: boolean; paymentId: string | null }> {
+    const d = await this.process({
+      ChargeWithToken: true,
+      CustomerId: Number(req.customerId),
+      Sum: req.sum,
+      Description: req.description.slice(0, 200),
+      DocHeadline: req.description.slice(0, 100),
+      IsDocCreate: true,
+    });
+    const status = openInfo(d, 'TokenClearanceStatus');
+    const approved =
+      status != null ? status === 'success' : d.ClearingRedirectUrl === 'token-clearance-success';
+    return { approved, paymentId: openInfo(d, 'PaymentId') };
   }
 
   async refund(paymentId: string, sum: number): Promise<string> {
@@ -287,11 +393,14 @@ export class Invoice4UGateway implements PaymentGateway {
     return this.client.check();
   }
 
-  /** Opens Invoice4U's page for a card or a Bit payment. Standing orders are not offered through Invoice4U yet. */
+  /**
+   * Opens Invoice4U's page for a card or a Bit payment, or for a standing order: the card saved on the family's
+   * customer at Invoice4U, and charged now when something is owed.
+   */
   async createCheckout(_ctx: ProviderContext, req: CheckoutRequest): Promise<CheckoutSession> {
-    if (req.method === 'standing_order')
-      throw new Invoice4UError('ProcessApiRequestV2', 'method_not_offered', 'standing order');
-    if (req.amount <= 0)
+    const saveCard =
+      req.method === 'standing_order' ? (req.amount > 0 ? 'and_charge' : 'only') : undefined;
+    if (req.amount <= 0 && !saveCard)
       throw new Invoice4UError('ProcessApiRequestV2', 'zero_amount', 'nothing to charge');
     const page = await this.client.openPage({
       reference: req.reference,
@@ -305,13 +414,72 @@ export class Invoice4UGateway implements PaymentGateway {
       },
       returnUrl: req.successUrl,
       callbackUrl: req.notifyUrl,
+      ...(saveCard ? { saveCard } : {}),
     });
     return { redirectUrl: page.url, externalId: page.traceId ?? `i4u:${req.reference}` };
   }
 
   async readWebhook(rawBody: string): Promise<GatewayEvent | null> {
-    const cb = invoice4uCallbackPaymentId(rawBody);
+    const cb = invoice4uCallback(rawBody);
     if (!cb) return null;
+    if (cb.tokenOnly || cb.tokenAndCharge) return this.readCardSaved(cb);
+    if (!cb.paymentId) return null;
+    return this.readPayment({ paymentId: cb.paymentId, reference: cb.reference });
+  }
+
+  /** A card saved for a standing order: trusted only when Invoice4U's customer record has a card. */
+  private async readCardSaved(cb: Invoice4UCallback): Promise<GatewayEvent | null> {
+    const reference = cb.reference ?? '';
+    if (!z.uuid().safeParse(reference).success) return null;
+    const occurredAt = new Date().toISOString();
+    if (!cb.success)
+      return {
+        eventId: `invoice4u:card:${reference}:failed`,
+        type: 'checkout.failed',
+        reference,
+        method: 'standing_order',
+        externalPaymentId: cb.paymentId ?? `i4u:card:${reference}`,
+        amountAgorot: 0,
+        failureReason: 'invoice4u_card_not_saved',
+        occurredAt,
+      };
+    if (!cb.customerId) return null;
+    let customer: { hasToken: boolean; cardLast4: string | null };
+    try {
+      customer = await this.client.customer(cb.customerId);
+    } catch {
+      return null;
+    }
+    if (!customer.hasToken) return null;
+    const mandate = {
+      mandateId: invoice4uMandateId(cb.customerId),
+      cardLast4: customer.cardLast4 ?? cb.cardSuffix ?? '0000',
+    };
+    if (cb.tokenAndCharge) {
+      // The charge itself is read from Invoice4U's clearing log, as any payment.
+      if (!cb.paymentId) return null;
+      const paid = await this.readPayment({ paymentId: cb.paymentId, reference });
+      if (!paid || paid.reference !== reference) return null;
+      return paid.type === 'checkout.paid'
+        ? { ...paid, method: 'standing_order', mandate }
+        : { ...paid, method: 'standing_order' };
+    }
+    return {
+      eventId: `invoice4u:card:${reference}`,
+      type: 'checkout.paid',
+      reference,
+      method: 'standing_order',
+      externalPaymentId: `i4u:card:${cb.customerId}`,
+      amountAgorot: 0,
+      mandate,
+      occurredAt,
+    };
+  }
+
+  private async readPayment(cb: {
+    paymentId: string;
+    reference: string | null;
+  }): Promise<GatewayEvent | null> {
     let rows: LogRow[];
     try {
       rows = await this.client.clearingLog(cb.paymentId);
@@ -337,13 +505,51 @@ export class Invoice4UGateway implements PaymentGateway {
         };
   }
 
-  /** Standing orders through Invoice4U are not offered yet, so there is no saved card to charge. */
-  async chargeStandingOrder(ctx: ProviderContext): Promise<ChargeResult> {
-    return {
-      externalPaymentId: `i4u:none:${ctx.idempotencyKey}`.slice(0, 200),
-      status: 'failed',
-      failureReason: 'invoice4u_no_standing_orders',
-    };
+  /**
+   * Charges the card saved on the family's Invoice4U customer. Invoice4U documents no idempotency key for a charge,
+   * so a call whose answer never arrived is not sent again (that could charge twice): it comes back `pending` for
+   * the office to check in Invoice4U.
+   */
+  async chargeStandingOrder(
+    ctx: ProviderContext,
+    req: { mandateId: string; amount: Agorot; description: string },
+  ): Promise<ChargeResult> {
+    const none = `i4u:none:${ctx.idempotencyKey}`.slice(0, 200);
+    const customerId = parseInvoice4UMandate(req.mandateId);
+    if (!customerId)
+      return { externalPaymentId: none, status: 'failed', failureReason: 'bad_mandate' };
+    if (req.amount <= 0)
+      return { externalPaymentId: none, status: 'failed', failureReason: 'zero_amount' };
+    try {
+      const r = await this.client.chargeToken({
+        customerId,
+        sum: invoice4uShekels(req.amount),
+        description: req.description,
+      });
+      if (r.approved)
+        return {
+          externalPaymentId: r.paymentId ?? `i4u:charged:${ctx.idempotencyKey}`.slice(0, 200),
+          status: 'succeeded',
+        };
+      return {
+        externalPaymentId: r.paymentId ?? none,
+        status: 'failed',
+        failureReason: 'invoice4u_declined',
+      };
+    } catch (e) {
+      // Invoice4U refused the call itself (no card saved, a closed terminal): nothing was charged.
+      if (e instanceof Invoice4UError && e.reason === 'refused')
+        return {
+          externalPaymentId: none,
+          status: 'failed',
+          failureReason: `invoice4u_${e.message.replace(/^invoice4u [^:]+: /, '')}`.slice(0, 200),
+        };
+      return {
+        externalPaymentId: `i4u:unconfirmed:${ctx.idempotencyKey}`.slice(0, 200),
+        status: 'pending',
+        failureReason: 'invoice4u_unconfirmed',
+      };
+    }
   }
 
   /** Links go through our own payment page (`/pay/<token>`, a checkout); a bare link is never asked of a gateway. */
@@ -351,10 +557,15 @@ export class Invoice4UGateway implements PaymentGateway {
     throw new Invoice4UError('link', 'use_checkout', 'use a checkout');
   }
 
+  /** A standing order needs the customer's card on Invoice4U's page (a `standing_order` checkout). */
   async createStandingOrder(): Promise<never> {
-    throw new Invoice4UError('standing_order', 'method_not_offered', 'standing order');
+    throw new Invoice4UError('standing_order', 'use_checkout', 'use a standing_order checkout');
   }
 
+  /**
+   * The saved card is only charged when we ask: cancelling is ours to record. Invoice4U has no call that deletes a
+   * card (a new card on the customer replaces it).
+   */
   async cancelStandingOrder(): Promise<void> {}
 
   async refund(_ctx: ProviderContext, req: { externalPaymentId: string; amount: Agorot }) {
