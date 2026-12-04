@@ -14,6 +14,8 @@ test('the owner reads the bridge', async ({ page }) => {
   await expect(
     page.getByTestId('revenue-chart').locator('svg[role="img"] path').first(),
   ).toBeVisible();
+  await expect(page.getByTestId('club-records')).toBeHidden();
+  await page.getByTestId('owner-more').locator('summary').click();
   await expect(page.getByTestId('club-records')).toBeVisible();
   // The owner can open every staff screen.
   for (const tab of ['חדר מבצעים', 'דלפק', 'במים', 'צוללים'])

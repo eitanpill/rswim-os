@@ -217,29 +217,41 @@ export default async function BrainPage() {
           <ActionForm action={saveAgentSettingsAction} testId="brain-settings">
             <input type="hidden" name="profile" value={settings.profile} />
             {settings.paused ? <input type="hidden" name="paused" value="on" /> : null}
-            <ul className="flex flex-col divide-y divide-line">
-              {AGENT_ACTION_KINDS.map((k) => {
-                const wired = AGENT_WIRED_KINDS.includes(k);
-                return (
-                  <li key={k} className="grid gap-2 py-3 sm:grid-cols-[1fr_14rem] sm:items-center">
-                    <div>
-                      <p className="flex flex-wrap items-center gap-2 font-medium">
-                        {t(`kinds.${k}.label`)}
-                        {wired ? null : <Badge tone="neutral">{t('table.soon')}</Badge>}
-                      </p>
-                      <p className="text-xs text-ink-muted">{t(`kinds.${k}.hint`)}</p>
-                    </div>
-                    <SelectField
-                      name={`level:${k}`}
-                      label={t('table.level')}
-                      options={levelOptions(AGENT_KIND_CEILING[k])}
-                      defaultValue={settings.effective[k]}
-                      data-testid={`brain-level-${k}`}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
+            {/* The ready-made levels above cover most owners: the full list waits behind one tap (item 32). */}
+            <details data-testid="brain-table-details">
+              <summary
+                className="min-h-tap cursor-pointer font-semibold"
+                data-testid="brain-table-open"
+              >
+                {t('table.open', { n: AGENT_ACTION_KINDS.length })}
+              </summary>
+              <ul className="flex flex-col divide-y divide-line">
+                {AGENT_ACTION_KINDS.map((k) => {
+                  const wired = AGENT_WIRED_KINDS.includes(k);
+                  return (
+                    <li
+                      key={k}
+                      className="grid gap-2 py-3 sm:grid-cols-[1fr_14rem] sm:items-center"
+                    >
+                      <div>
+                        <p className="flex flex-wrap items-center gap-2 font-medium">
+                          {t(`kinds.${k}.label`)}
+                          {wired ? null : <Badge tone="neutral">{t('table.soon')}</Badge>}
+                        </p>
+                        <p className="text-xs text-ink-muted">{t(`kinds.${k}.hint`)}</p>
+                      </div>
+                      <SelectField
+                        name={`level:${k}`}
+                        label={t('table.level')}
+                        options={levelOptions(AGENT_KIND_CEILING[k])}
+                        defaultValue={settings.effective[k]}
+                        data-testid={`brain-level-${k}`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field
                 name="maxAutoPerDay"

@@ -2181,7 +2181,8 @@
     "nowhere": "default",
     "inherited": "Inherited: {value} ({source})",
     "botMoved": "The bot (off / suggests only / answers alone) and whom it answers are now set on one screen:",
-    "botMovedLink": "The bot and WhatsApp"
+    "botMovedLink": "The bot and WhatsApp",
+    "olderVersions": "{n, plural, one {One older version} other {# older versions}}"
   },
   "staff": {
     "title": "Staff",
@@ -4641,7 +4642,8 @@
       "toPayments": "Payment processor",
       "toPlan": "Our Aqua Swim subscription",
       "toConnections": "Connections",
-      "toBot": "The bot and WhatsApp"
+      "toBot": "The bot and WhatsApp",
+      "moreNumbers": "More numbers: funnel, crew, programs and records"
     },
     "stream": {
       "courses": "Courses",
@@ -5714,7 +5716,8 @@
       "hint": "Pick a level for each kind of action. A level can't go above what that action allows.",
       "level": "Level",
       "soon": "Soon",
-      "alwaysHuman": "Leaving the school, refunds or credits, and sensitive topics (health, complaints, safety) always go to a person, whatever the settings."
+      "alwaysHuman": "Leaving the school, refunds or credits, and sensitive topics (health, complaints, safety) always go to a person, whatever the settings.",
+      "open": "Set each action on its own ({n})"
     },
     "levels": {
       "off": {

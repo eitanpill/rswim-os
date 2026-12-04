@@ -21,6 +21,7 @@ const ask = async (page: Page, prompt: string) => {
 
 const setPaymentLevel = async (page: Page, level: 'approve' | 'auto') => {
   await page.goto('/admin/brain');
+  await page.getByTestId('brain-table-open').click();
   await page.getByTestId('brain-level-payment_link').selectOption(level);
   await page.getByTestId('brain-save').click();
   await expect(page.getByTestId('brain-settings').getByRole('status')).toContainText('נשמרו');
