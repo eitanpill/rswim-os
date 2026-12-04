@@ -126,7 +126,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
             <EmptyState title={isOrg ? t('noVersionsOrg') : t('noVersions')} />
           ) : (
             <ul className="flex flex-col gap-2">
-              {versions.map((v) => (
+              {versions.slice(0, RECENT_VERSIONS).map((v) => (
                 <li key={v.id} className="rounded-2xl border border-line/70 bg-surface/50 p-3">
                   <p className="font-medium">
                     {t('versionFrom', { date: dmy(v.effectiveFrom) })}
@@ -144,6 +144,22 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
               ))}
             </ul>
           )}
+          {versions.length > RECENT_VERSIONS ? (
+            <details className="mt-2" data-testid="policy-older-versions">
+              <summary className="min-h-tap cursor-pointer text-sm text-brand-ink">
+                {t('olderVersions', { n: versions.length - RECENT_VERSIONS })}
+              </summary>
+              <ul className="mt-2 flex flex-col gap-1 text-sm text-ink-muted">
+                {versions.slice(RECENT_VERSIONS).map((v) => (
+                  <li key={v.id}>
+                    {t('versionFrom', { date: dmy(v.effectiveFrom) })} ·{' '}
+                    {t('changes', { count: countLeaves(v.rules as PolicyRules) })}
+                    {v.notes ? ` · ${v.notes}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </Card>
 
         <Card>
@@ -162,11 +178,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
               <Field name="notes" label={t('notes')} />
             </div>
             {sections.map((s) => (
-              <details
-                key={s.key}
-                className="rounded-2xl border border-line/70 bg-surface/50 p-3"
-                open={s.key === 'absence' || s.key === 'makeup'}
-              >
+              <details key={s.key} className="rounded-2xl border border-line/70 bg-surface/50 p-3">
                 <summary className="min-h-tap cursor-pointer font-semibold">
                   {tp(`sections.${s.key}`)}
                 </summary>
@@ -232,6 +244,9 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
     </>
   );
 }
+
+/** The versions shown in full; older ones wait behind one tap (fix plan, item 32). */
+const RECENT_VERSIONS = 3;
 
 function countLeaves(rules: PolicyRules): number {
   const walk = (o: unknown): number =>

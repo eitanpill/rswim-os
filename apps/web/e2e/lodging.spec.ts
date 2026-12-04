@@ -213,6 +213,7 @@ test('a room the WhatsApp bot chose for a new customer waits on the brain, and t
 }) => {
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/brain');
+  await page.getByTestId('brain-table-open').click();
   await expect(page.getByTestId('brain-level-book_lodging')).toBeVisible();
   const waiting = page.getByTestId('brain-waiting');
   await expect(waiting).toContainText('להחזיק למשפחת רוזן את משפחתי 3');

@@ -304,91 +304,102 @@ export default async function OwnerBridge() {
         </Panel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Panel title={t('owner.funnelTitle')} icon={di.arrow}>
-          <DepthLadder
-            rows={b.funnel.map((f) => ({
-              label: t(`levelShort.${f.level}`),
-              divers: f.divers,
-              depthM: levelMax[f.level] ?? 0,
-            }))}
-            depthLabel={(m) => t('owner.ladderDepth', { m })}
-            stepLabel={(pct) => t('owner.ladderStep', { pct })}
-          />
-          <p className="mt-3 text-xs text-ink-muted">{t('owner.funnelNote')}</p>
-        </Panel>
-        <Panel title={t('owner.crewTitle')} icon={di.divers} flush>
-          <table className="w-full text-sm">
-            <thead className="text-xs text-ink-muted">
-              <tr>
-                <th className="px-4 py-2 text-start font-medium">{t('owner.crew.name')}</th>
-                <th className="py-2 text-end font-medium">{t('owner.crew.sessions')}</th>
-                <th className="py-2 text-end font-medium">{t('owner.crew.divers')}</th>
-                <th className="px-4 py-2 text-end font-medium">{t('owner.crew.deepest')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {b.instructors.map((i) => (
-                <tr key={i.name}>
-                  <td className="px-4 py-2">
-                    <PersonLine name={i.name} sub={shekels(i.revenue, locale, { compact: true })} />
-                  </td>
-                  <td className="py-2 text-end tabular-nums">{i.sessions}</td>
-                  <td className="py-2 text-end tabular-nums">{i.divers}</td>
-                  <td className="px-4 py-2 text-end tabular-nums">
-                    {i.deepest ? `${i.deepest}m` : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
-        <Panel title={t('owner.programsTitle')} icon={di.spark}>
-          <HBars
-            rows={b.programs.map((p) => ({
-              label: p.name,
-              value: p.revenue,
-              note: t('owner.sold', { count: p.sold }),
-            }))}
-            format={(v) => shekels(v, locale, { compact: true })}
-          />
-        </Panel>
-      </div>
-
-      <section
-        className="bg-ocean relative grid grid-cols-2 gap-px overflow-hidden rounded-3xl text-white sm:grid-cols-4"
-        data-testid="club-records"
-      >
-        <Bubbles count={8} />
-        {[
-          {
-            label: t('owner.records.deepest'),
-            value: rec.deepest ? `${rec.deepest}m` : '—',
-            sub: rec.deepestBy ?? '',
-          },
-          {
-            label: t('owner.records.sta'),
-            value: rec.longestSta ? mmss(rec.longestSta) : '—',
-            sub: t('owner.records.staSub'),
-          },
-          {
-            label: t('owner.records.dives'),
-            value: rec.dives.toLocaleString(),
-            sub: t('owner.records.divesSub'),
-          },
-          {
-            label: t('owner.records.certified'),
-            value: rec.certified90d,
-            sub: t('owner.records.certifiedSub'),
-          },
-        ].map((r) => (
-          <div key={r.label} className="relative bg-white/5 px-5 py-5">
-            <p className="text-xs text-white/70">{r.label}</p>
-            <p className="mt-1 text-3xl font-bold tabular-nums">{r.value}</p>
-            <p className="text-xs text-white/60">{r.sub}</p>
+      {/* The longer-range numbers wait behind one tap, so the phone screen ends at today's (fix plan, item 32). */}
+      <details className="group" data-testid="owner-more">
+        <summary className="min-h-tap flex cursor-pointer items-center justify-center rounded-2xl border border-line bg-surface-raised px-4 py-3 text-sm font-semibold text-[var(--dive-sea-ink)]">
+          {t('owner.moreNumbers')}
+        </summary>
+        <div className="mt-4 flex flex-col gap-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Panel title={t('owner.funnelTitle')} icon={di.arrow}>
+              <DepthLadder
+                rows={b.funnel.map((f) => ({
+                  label: t(`levelShort.${f.level}`),
+                  divers: f.divers,
+                  depthM: levelMax[f.level] ?? 0,
+                }))}
+                depthLabel={(m) => t('owner.ladderDepth', { m })}
+                stepLabel={(pct) => t('owner.ladderStep', { pct })}
+              />
+              <p className="mt-3 text-xs text-ink-muted">{t('owner.funnelNote')}</p>
+            </Panel>
+            <Panel title={t('owner.crewTitle')} icon={di.divers} flush>
+              <table className="w-full text-sm">
+                <thead className="text-xs text-ink-muted">
+                  <tr>
+                    <th className="px-4 py-2 text-start font-medium">{t('owner.crew.name')}</th>
+                    <th className="py-2 text-end font-medium">{t('owner.crew.sessions')}</th>
+                    <th className="py-2 text-end font-medium">{t('owner.crew.divers')}</th>
+                    <th className="px-4 py-2 text-end font-medium">{t('owner.crew.deepest')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {b.instructors.map((i) => (
+                    <tr key={i.name}>
+                      <td className="px-4 py-2">
+                        <PersonLine
+                          name={i.name}
+                          sub={shekels(i.revenue, locale, { compact: true })}
+                        />
+                      </td>
+                      <td className="py-2 text-end tabular-nums">{i.sessions}</td>
+                      <td className="py-2 text-end tabular-nums">{i.divers}</td>
+                      <td className="px-4 py-2 text-end tabular-nums">
+                        {i.deepest ? `${i.deepest}m` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Panel>
+            <Panel title={t('owner.programsTitle')} icon={di.spark}>
+              <HBars
+                rows={b.programs.map((p) => ({
+                  label: p.name,
+                  value: p.revenue,
+                  note: t('owner.sold', { count: p.sold }),
+                }))}
+                format={(v) => shekels(v, locale, { compact: true })}
+              />
+            </Panel>
           </div>
-        ))}
-      </section>
+
+          <section
+            className="bg-ocean relative grid grid-cols-2 gap-px overflow-hidden rounded-3xl text-white sm:grid-cols-4"
+            data-testid="club-records"
+          >
+            <Bubbles count={8} />
+            {[
+              {
+                label: t('owner.records.deepest'),
+                value: rec.deepest ? `${rec.deepest}m` : '—',
+                sub: rec.deepestBy ?? '',
+              },
+              {
+                label: t('owner.records.sta'),
+                value: rec.longestSta ? mmss(rec.longestSta) : '—',
+                sub: t('owner.records.staSub'),
+              },
+              {
+                label: t('owner.records.dives'),
+                value: rec.dives.toLocaleString(),
+                sub: t('owner.records.divesSub'),
+              },
+              {
+                label: t('owner.records.certified'),
+                value: rec.certified90d,
+                sub: t('owner.records.certifiedSub'),
+              },
+            ].map((r) => (
+              <div key={r.label} className="relative bg-white/5 px-5 py-5">
+                <p className="text-xs text-white/70">{r.label}</p>
+                <p className="mt-1 text-3xl font-bold tabular-nums">{r.value}</p>
+                <p className="text-xs text-white/60">{r.sub}</p>
+              </div>
+            ))}
+          </section>
+        </div>
+      </details>
     </div>
   );
 }
