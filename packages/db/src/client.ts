@@ -12,7 +12,29 @@ export function createPool(connectionString: string, max = 10): pg.Pool {
   // An idle connection the server dropped (a restart, the pooler, the live demo's nightly reset) must not crash the
   // process: the pool discards it and the next query opens a fresh one.
   pool.on('error', (err) => console.error('idle database connection lost:', err.message));
+  pool.on('connect', serializeQueries);
   return pool;
+}
+
+/**
+ * One connection runs one query at a time. A page that reads several things at once in one transaction
+ * (`Promise.all` over the same `tx`) used to lean on pg's own queue, which pg 9 removes; this queue keeps the order
+ * the queries were asked in, so those pages stay as they are.
+ */
+function serializeQueries(client: pg.PoolClient): void {
+  const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+  let tail: Promise<unknown> = Promise.resolve();
+  (client as unknown as { query: (...args: unknown[]) => unknown }).query = (
+    ...args: unknown[]
+  ) => {
+    const first = args[0] as { submit?: unknown } | undefined;
+    // Callback calls (the pool's own) and submittables (cursors, streams) go straight through.
+    if (typeof args[args.length - 1] === 'function' || typeof first?.submit === 'function')
+      return query(...args);
+    const run = tail.then(() => query(...args));
+    tail = run.catch(() => undefined);
+    return run;
+  };
 }
 
 export function createDb(pool: pg.Pool | pg.PoolClient): Db {
