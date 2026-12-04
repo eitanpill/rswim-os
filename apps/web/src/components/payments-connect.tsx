@@ -209,7 +209,9 @@ export async function PaymentsConnect({
                     >
                       {!ready ? (
                         <p className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm">
-                          {spec.testMode ? t('notLiveYetTest', { name: nameOf(k) }) : t('notLiveYet')}
+                          {spec.testMode
+                            ? t('notLiveYetTest', { name: nameOf(k) })
+                            : t('notLiveYet')}
                         </p>
                       ) : null}
                       <ActionForm action={connectPaymentsAction} testId={`payments-form-${k}`}>
