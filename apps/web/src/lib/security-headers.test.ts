@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, securityHeaders } from './security-headers';
+import {
+  contentSecurityPolicy,
+  enforcedContentSecurityPolicy,
+  securityHeaders,
+} from './security-headers';
 
 const production = { NODE_ENV: 'production' };
 const directive = (policy: string, name: string) =>
@@ -10,7 +14,7 @@ const directive = (policy: string, name: string) =>
     .slice(1);
 
 describe('securityHeaders', () => {
-  it('sends the three plain rules and the content policy as a report only', () => {
+  it('sends the three plain rules, the enforced content policy and the whole policy as a report', () => {
     const headers = Object.fromEntries(securityHeaders(production).map((h) => [h.key, h.value]));
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
     expect(headers['Referrer-Policy']).toBe('strict-origin-when-cross-origin');
@@ -18,8 +22,8 @@ describe('securityHeaders', () => {
       'camera=(), microphone=(), geolocation=(), browsing-topics=()',
     );
     expect(headers['Content-Security-Policy-Report-Only']).toBe(contentSecurityPolicy(production));
-    // Nothing is blocked yet: no enforced policy and no frame rule of its own.
-    expect(headers).not.toHaveProperty('Content-Security-Policy');
+    expect(headers['Content-Security-Policy']).toBe(enforcedContentSecurityPolicy(production));
+    // Being shown inside another site's frame is reported, not blocked: no frame rule of its own.
     expect(headers).not.toHaveProperty('X-Frame-Options');
   });
 });
@@ -35,6 +39,15 @@ describe('contentSecurityPolicy', () => {
     expect(directive(policy, 'object-src')).toEqual(["'none'"]);
     expect(directive(policy, 'report-uri')).toEqual(['/api/csp-report']);
     expect(policy.endsWith('report-uri /api/csp-report')).toBe(true);
+  });
+
+  it('enforces all of it but the frame and form rules, which stay reported only', () => {
+    const enforced = enforcedContentSecurityPolicy(production);
+    expect(directive(enforced, 'script-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(directive(enforced, 'object-src')).toEqual(["'none'"]);
+    expect(directive(enforced, 'frame-ancestors')).toBeUndefined();
+    expect(directive(enforced, 'form-action')).toBeUndefined();
+    expect(directive(enforced, 'report-uri')).toEqual(['/api/csp-report']);
   });
 
   it('lets the browser reach the error tracker, without the key from its address', () => {

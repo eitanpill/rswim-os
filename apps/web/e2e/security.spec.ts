@@ -1,11 +1,11 @@
 /**
  * What every response tells the browser (lib/security-headers.ts), and where the browser reports back. The content
- * policy is report-only for now, and the last test holds it to what the app really does: the day the policy is
- * enforced, nothing that works today may stop working.
+ * policy is enforced but for its frame and form rules, which are only reported; the last test holds the whole policy
+ * to what the app really does.
  */
 import { expect, test, type Page } from '@playwright/test';
 
-test('every response carries the security headers, and nothing is blocked yet', async ({
+test('every response carries the security headers: the policy enforced, its frame and form rules reported only', async ({
   request,
 }) => {
   for (const path of ['/login', '/manifest.webmanifest', '/api/health']) {
@@ -18,7 +18,11 @@ test('every response carries the security headers, and nothing is blocked yet', 
     expect(policy, path).toContain("frame-ancestors 'self'");
     expect(policy, path).toContain('report-uri /api/csp-report');
     expect(policy, path).not.toContain('unsafe-eval');
-    expect(headers['content-security-policy'], path).toBeUndefined();
+    const enforced = headers['content-security-policy'];
+    expect(enforced, path).toContain("default-src 'self'");
+    expect(enforced, path).toContain("object-src 'none'");
+    expect(enforced, path).not.toContain('frame-ancestors');
+    expect(enforced, path).not.toContain('form-action');
     expect(headers['x-frame-options'], path).toBeUndefined();
   }
 });
