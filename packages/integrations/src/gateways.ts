@@ -137,7 +137,8 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     kind: 'invoice4u',
     name: 'Invoice4U',
     fields: [{ key: 'apiKey', secret: true, pattern: /^[A-Za-z0-9-]{16,64}$/ }],
-    methods: ['card', 'bit'],
+    // A standing order is a card saved on the family's customer at Invoice4U, charged by our monthly billing.
+    methods: ['card', 'bit', 'standing_order'],
     live: false,
     testMode: true,
   },
