@@ -132,6 +132,8 @@ export * from './grow-gateway';
 export * from './sumit';
 export * from './payplus';
 export * from './tranzila';
+export * from './invoice4u';
+export * from './morning-gateway';
 export * from './morning';
 export * from './cards';
 export * from './fakes';

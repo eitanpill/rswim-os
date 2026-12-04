@@ -25,7 +25,7 @@ import {
 import { Modal } from './modal';
 
 /** Processors we plan to support but cannot connect yet: shown greyed out as "coming soon". */
-const COMING_SOON = ['hyp'] as const;
+const COMING_SOON = ['icount', 'hyp'] as const;
 
 /**
  * The owner connects the business's own processor (the swim school's admin and the dive club's owner screen): the

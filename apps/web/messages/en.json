@@ -6102,7 +6102,8 @@
     },
     "fieldHint": {
       "bitPageCode": "Optional: only if Grow opened Bit for you, with its own page code",
-      "apiKey": "Optional: only if Grow gave your business its own API key. Secret: only its last 4 characters will show"
+      "apiKey": "Optional: only if Grow gave your business its own API key. Secret: only its last 4 characters will show",
+      "pluginId": "Optional: only when the Morning account has more than one clearing plugin"
     },
     "field": {
       "userId": "User ID",
@@ -6119,7 +6120,10 @@
       "merchantId": "Merchant ID (demo)",
       "companyId": "SUMIT company number",
       "terminalUid": "Terminal UID",
-      "cashierUid": "Cashier UID"
+      "cashierUid": "Cashier UID",
+      "apiKeyId": "API key ID",
+      "apiKeySecret": "API key secret",
+      "pluginId": "Clearing plugin ID"
     },
     "errors": {
       "notConnected": "Online payment isn't available right now. Contact the business.",
@@ -6289,12 +6293,35 @@
       "fake": {
         "blurb": "Demo processor for the demo environment: approves everything, no real money.",
         "steps": []
+      },
+      "morning": {
+        "blurb": "Morning (Green Invoice): card and Bit on Morning's payment form, through the clearing plugin you activated there. Morning issues the invoice-receipt.",
+        "steps": [
+          "In Morning, make sure a clearing plugin is active (Grow or Cardcom, for example) and the site is approved for online sales.",
+          "Open \"My user\" → \"Developer tools\" → \"API Keys\" and create a key on the Production tab.",
+          "Copy the ID and the secret. The secret is shown only once.",
+          "Press \"Connect\", paste both and tick \"trial mode\" for a first ₪1 payment.",
+          "After the trial payment, refund the ₪1 inside Morning (cancelling the payment issues a credit invoice)."
+        ]
+      },
+      "invoice4u": {
+        "blurb": "Invoice4U: card and Bit on Invoice4U's payment page, through your clearing terminal there. Invoice4U issues the receipt.",
+        "steps": [
+          "In Invoice4U, make sure the clearing terminal is active, and that Bit is enabled on it if you want Bit.",
+          "Open Settings → Business settings → the API tab and press \"Generate\" to create a key. A new key cancels the old one.",
+          "Copy the API key.",
+          "Press \"Connect\", paste it and tick \"trial mode\" for a first ₪1 payment, refunded from here with one click."
+        ]
       }
     },
     "soon": {
       "hyp": {
         "name": "Hyp",
         "blurb": "Coming later."
+      },
+      "icount": {
+        "name": "iCount",
+        "blurb": "We'll connect it once iCount sends the documentation of its payment page."
       }
     },
     "testModeHintReal": "The processor is in trial mode. Customers see no pay buttons and the monthly charge does not run. The test payment is a real ₪1 on your card, refunded here with one click.",

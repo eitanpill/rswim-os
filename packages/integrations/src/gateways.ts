@@ -13,6 +13,9 @@ import type { Agorot } from '@rswim/money';
 import { CardcomGateway, type CardcomOptions } from './cardcom';
 import { FakePaymentProvider } from './fakes';
 import { GROW_SANDBOX_URL, GrowGateway, type GrowOptions } from './grow-gateway';
+import { INVOICE4U_QA_URL, Invoice4UGateway, type Invoice4UOptions } from './invoice4u';
+import type { MorningOptions } from './morning';
+import { MorningGateway } from './morning-gateway';
 import type { PaymentProvider, ProviderContext } from './index';
 import { PAYPLUS_STAGING_URL, PayPlusGateway, type PayPlusOptions } from './payplus';
 import { SumitGateway, type SumitOptions } from './sumit';
@@ -113,6 +116,28 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
       { key: 'cashierUid', secret: false, pattern: id },
     ],
     methods: ['card', 'bit', 'standing_order'],
+    live: false,
+    testMode: true,
+  },
+  morning: {
+    kind: 'morning',
+    name: 'Morning (חשבונית ירוקה)',
+    fields: [
+      { key: 'apiKeyId', secret: false, pattern: id },
+      { key: 'apiKeySecret', secret: true, pattern: secret },
+      // Only when the account has more than one clearing plugin.
+      { key: 'pluginId', secret: false, pattern: id, optional: true },
+    ],
+    // Morning's form takes what its clearing plugin offers; standing orders through Morning are not offered yet.
+    methods: ['card', 'bit'],
+    live: false,
+    testMode: true,
+  },
+  invoice4u: {
+    kind: 'invoice4u',
+    name: 'Invoice4U',
+    fields: [{ key: 'apiKey', secret: true, pattern: /^[A-Za-z0-9-]{16,64}$/ }],
+    methods: ['card', 'bit'],
     live: false,
     testMode: true,
   },
@@ -283,6 +308,8 @@ export function createGateway(
     sumit?: SumitOptions;
     payplus?: PayPlusOptions;
     tranzila?: TranzilaOptions;
+    morning?: MorningOptions;
+    invoice4u?: Invoice4UOptions;
   },
 ): PaymentGateway {
   if (opts.sandbox) return new SandboxGateway(kind, creds, opts.webhookSecret);
@@ -303,6 +330,13 @@ export function createGateway(
   }
   if (kind === 'sumit') return new SumitGateway(creds, opts.sumit);
   if (kind === 'tranzila') return new TranzilaGateway(creds, opts.tranzila);
+  if (kind === 'morning')
+    return new MorningGateway(creds, { sandbox: env.MORNING_SANDBOX === '1', ...opts.morning });
+  if (kind === 'invoice4u')
+    return new Invoice4UGateway(creds, {
+      ...(env.INVOICE4U_QA === '1' ? { baseUrl: INVOICE4U_QA_URL } : {}),
+      ...opts.invoice4u,
+    });
   if (kind === 'payplus')
     return new PayPlusGateway(creds, {
       ...(env.PAYPLUS_STAGING === '1' ? { baseUrl: PAYPLUS_STAGING_URL } : {}),
@@ -322,6 +356,8 @@ export function testModeOnSandbox(
 ): boolean {
   if (kind === 'grow') return Boolean(env.GROW_SANDBOX_API_KEY) || env.GROW_SANDBOX === '1';
   if (kind === 'payplus') return env.PAYPLUS_STAGING === '1';
+  if (kind === 'morning') return env.MORNING_SANDBOX === '1';
+  if (kind === 'invoice4u') return env.INVOICE4U_QA === '1';
   return false;
 }
 
@@ -376,7 +412,8 @@ export function redactWebhookBody(raw: string): string {
  * recorded answers, and runs only once `RSWIM_CARDCOM_LIVE=1` is set (after a test in Cardcom's test terminal).
  * Grow's the same with `RSWIM_GROW_LIVE=1` (`GROW_SANDBOX=1` points it at Grow's sandbox), SUMIT's with
  * `RSWIM_SUMIT_LIVE=1`, PayPlus's with `RSWIM_PAYPLUS_LIVE=1` (`PAYPLUS_STAGING=1` points it at PayPlus's staging),
- * Tranzila's with `RSWIM_TRANZILA_LIVE=1`.
+ * Tranzila's with `RSWIM_TRANZILA_LIVE=1`, Morning's payment form with `RSWIM_MORNING_PAY_LIVE=1` (`MORNING_SANDBOX=1` for
+ * its sandbox), Invoice4U's with `RSWIM_INVOICE4U_LIVE=1` (`INVOICE4U_QA=1` for its QA host).
  */
 export function gatewayLive(
   kind: PaymentGatewayKind,
@@ -387,6 +424,8 @@ export function gatewayLive(
   if (kind === 'sumit') return env.RSWIM_SUMIT_LIVE === '1';
   if (kind === 'payplus') return env.RSWIM_PAYPLUS_LIVE === '1';
   if (kind === 'tranzila') return env.RSWIM_TRANZILA_LIVE === '1';
+  if (kind === 'morning') return env.RSWIM_MORNING_PAY_LIVE === '1';
+  if (kind === 'invoice4u') return env.RSWIM_INVOICE4U_LIVE === '1';
   return PAYMENT_GATEWAYS[kind].live;
 }
 

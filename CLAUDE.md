@@ -102,7 +102,10 @@ through `billing/payments/get`, refunds made in SUMIT. PayPlus (`payplus.ts`, `d
 live only with `RSWIM_PAYPLUS_LIVE=1` (`PAYPLUS_STAGING=1`), card, Bit and token standing orders, its callback signed
 with the business's secret key (`hash` header). Tranzila (`tranzila.ts`, `docs/payments/TRANZILA.md`) is the fifth: live only with
 `RSWIM_TRANZILA_LIVE=1`, card, Bit and token standing orders on the DirectNG page with a handshake that binds the sum,
-its unsigned notify trusted only through the reports API, refunds made in Tranzila.
+its unsigned notify trusted only through the reports API, refunds made in Tranzila. Morning's payment form
+(`morning-gateway.ts`, `docs/payments/MORNING-PAY.md`, `RSWIM_MORNING_PAY_LIVE=1`) and Invoice4U (`invoice4u.ts`,
+`docs/payments/INVOICE4U.md`, `RSWIM_INVOICE4U_LIVE=1`) take card and Bit, each callback trusted only through the
+business's own document or clearing log; iCount waits for its payment-page docs.
 
 WhatsApp goes through the business's own connection (its number on Meta's Cloud API, or its GHL sub-account once the
 owner turned that on; both below), or to an in-memory fake with `RSWIM_MESSAGING_FAKE=1` (a phone containing 0000000
