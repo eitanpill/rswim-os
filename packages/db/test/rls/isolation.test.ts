@@ -171,6 +171,7 @@ const TENANT_TABLES = [
   'dive_form_signatures',
   'dive_certifications',
   'payment_connections',
+  'payment_webhook_log',
   'checkouts',
   'whatsapp_connections',
   'ghl_connections',

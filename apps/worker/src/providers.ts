@@ -90,6 +90,9 @@ async function loadTenantGateway(orgId: string): Promise<PaymentGateway | null |
     );
     if (!loaded) return 'none';
     if (!loaded.gateway) log.warn({ orgId, reason: loaded.reason }, 'payment gateway not usable');
+    // In test mode the processor runs on its sandbox for the owner's test payments only: the worker charges
+    // nothing through it and opens no customer links on it.
+    if (loaded.testMode) return null;
     return loaded.gateway;
   } catch (e) {
     log.error({ orgId, err: e }, 'payment gateway could not be opened');

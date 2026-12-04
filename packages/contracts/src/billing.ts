@@ -233,7 +233,8 @@ export type PaymentConnectionStatus = z.infer<typeof PaymentConnectionStatus>;
 
 /**
  * What a checkout pays for: a family's balance or link (`household`), only a standing order for future months
- * (`mandate`), a dive booking, or a dive pass.
+ * (`mandate`), a dive booking, a dive pass, a lodging stay, or the owner's own test payment while the processor is in
+ * test mode (`test`: settles nothing).
  */
 export const CHECKOUT_PURPOSES = [
   'household',
@@ -241,7 +242,27 @@ export const CHECKOUT_PURPOSES = [
   'dive_booking',
   'dive_pass',
   'lodging_stay',
+  'test',
 ] as const;
+
+/** The owner's test payment in test mode: ₪1, on the processor's sandbox (no real money). */
+export const TEST_CHECKOUT_AGOROT = 100;
+
+/** What a processor callback came to, as the owner's callback log shows it. */
+export const PAYMENT_WEBHOOK_OUTCOMES = [
+  'paid',
+  'already',
+  'failed',
+  'mismatch',
+  'unknown',
+  'duplicate',
+  'rejected',
+  'bad_key',
+  'not_configured',
+  'error',
+] as const;
+export const PaymentWebhookOutcome = z.enum(PAYMENT_WEBHOOK_OUTCOMES);
+export type PaymentWebhookOutcome = z.infer<typeof PaymentWebhookOutcome>;
 export const CheckoutPurpose = z.enum(CHECKOUT_PURPOSES);
 export type CheckoutPurpose = z.infer<typeof CheckoutPurpose>;
 

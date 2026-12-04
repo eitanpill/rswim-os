@@ -86,7 +86,9 @@ Grow (payments) and Green Invoice (receipts) run on fakes only until Pit's accou
 
 Each business can connect its own processor in-app (`docs/PAYMENTS.md`, `/admin/integrations/payments`,
 `/dive/payments`): keys sealed with the org's data key, customers pay on `/pay/<token>` by card, Bit or a standing order,
-and the processor's callback lands on `/api/webhooks/pay/<connectionId>`. With `RSWIM_GROW_FAKE=1`,
+and the processor's callback lands on `/api/webhooks/pay/<connectionId>/<key>` (the owner sees each one, redacted, in
+`payment_webhook_log`). A processor with a sandbox (Grow, PayPlus) can be connected in test mode
+(`payment_connections.test_mode`): customers see nothing and only the owner's ₪1 test payment runs, settling nothing. With `RSWIM_GROW_FAKE=1`,
 `RSWIM_PAYMENTS_SANDBOX=1` or demo mode every processor runs as the demo processor (`/pay/<token>/sandbox`); real
 adapters are not live until tested against a processor's sandbox account. The worker builds links from `RSWIM_PUBLIC_URL`.
 Cardcom (`cardcom.ts`, `docs/payments/CARDCOM.md`) is the first real adapter: a business's Cardcom runs only with

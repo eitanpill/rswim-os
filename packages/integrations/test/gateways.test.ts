@@ -5,9 +5,13 @@ import {
   credentialHints,
   gatewaySandbox,
   GatewayNotLiveError,
+  GROW_SANDBOX_URL,
   invalidCredentialField,
+  PAYPLUS_STAGING_URL,
+  redactWebhookBody,
   SANDBOX_SIGNATURE_HEADER,
   signSandboxEvent,
+  webhookUrlKey,
 } from '../src';
 
 const GROW = { userId: 'demo-user-1', pageCode: 'demo-page-1', apiKey: 'demo-key-123456' };
@@ -89,5 +93,87 @@ describe('payment gateways', () => {
         new Headers({ [SANDBOX_SIGNATURE_HEADER]: signSandboxEvent(notJson, 'secret-1') }),
       ),
     ).toBeNull();
+  });
+
+  it("runs a business's test mode on the processor's own sandbox only", async () => {
+    const urls: string[] = [];
+    const fetchSpy = (async (url: string | URL | Request) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ status: 0, err: { id: 2, message: 'x' } }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+    const grow = createGateway('grow', GROW, {
+      webhookSecret: 's',
+      sandbox: false,
+      testMode: true,
+      env: {},
+      grow: { fetch: fetchSpy, baseUrl: 'https://secure.example.test' },
+    });
+    await grow.testConnection();
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.every((u) => u.startsWith(GROW_SANDBOX_URL))).toBe(true);
+    const payplus = createGateway(
+      'payplus',
+      {
+        apiKey: 'demo-key-123456',
+        secretKey: 'demo-secret-1',
+        paymentPageUid: 'page-1',
+        terminalUid: 'term-1',
+        cashierUid: 'cash-1',
+      },
+      { webhookSecret: 's', sandbox: false, testMode: true, env: {}, payplus: { fetch: fetchSpy } },
+    );
+    urls.length = 0;
+    await payplus.testConnection().catch(() => undefined);
+    expect(urls.every((u) => u.startsWith(PAYPLUS_STAGING_URL))).toBe(true);
+    // No sandbox of its own: test mode is refused rather than run on real money.
+    expect(() =>
+      createGateway(
+        'cardcom',
+        { terminalNumber: '1000', apiName: 'demo-api', apiPassword: 'demo-pass-1' },
+        { webhookSecret: 's', sandbox: false, testMode: true, env: { RSWIM_CARDCOM_LIVE: '1' } },
+      ),
+    ).toThrow(GatewayNotLiveError);
+  });
+
+  it('derives a stable callback address key from the webhook secret', () => {
+    expect(webhookUrlKey('secret-a')).toHaveLength(32);
+    expect(webhookUrlKey('secret-a')).toBe(webhookUrlKey('secret-a'));
+    expect(webhookUrlKey('secret-a')).not.toBe(webhookUrlKey('secret-b'));
+    expect(webhookUrlKey('secret-a')).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  it('masks cards, tokens, keys and contact details in the callback log', () => {
+    const json = redactWebhookBody(
+      JSON.stringify({
+        status: '1',
+        data: {
+          cardSuffix: '4242',
+          token: 'tok_abcdef',
+          fullName: 'ישראל ישראלי',
+          phone: '0501234567',
+          sum: '450',
+          asmachta: '123456789012',
+          processId: '42',
+        },
+      }),
+    );
+    expect(JSON.parse(json)).toEqual({
+      status: '1',
+      data: {
+        cardSuffix: '•••',
+        token: '•••',
+        fullName: '•••',
+        phone: '•••',
+        sum: '450',
+        asmachta: '•••12',
+        processId: '42',
+      },
+    });
+    const form = redactWebhookBody('index=17&ccno=4580000000000000&Response=000&email=a@b.test');
+    expect(form).toBe('index=17&ccno=•••00&Response=000&email=•••');
+    expect(redactWebhookBody('card 4580000000000000 ok')).toBe('card •••00 ok');
+    expect(redactWebhookBody('x'.repeat(5000))).toHaveLength(4001);
   });
 });

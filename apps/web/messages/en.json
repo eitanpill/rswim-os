@@ -6078,7 +6078,6 @@
     "disconnect": "Disconnect the processor",
     "disconnectConfirm": "Disconnect the processor? Customers can't pay online until you reconnect.",
     "checkedAt": "Last checked",
-    "webhookUrl": "Payment updates URL (paste it in the processor's dashboard if it asks)",
     "howTitle": "How it works",
     "how1": "A payment link sent on WhatsApp opens your payment page: card, Bit or a standing order, in one tap.",
     "how2": "Money is processed by your processor and lands in your account. We never store card numbers.",
@@ -6129,7 +6128,8 @@
       "demoOnly": "The demo processor is available in demo environments only.",
       "noMasterKey": "The system's encryption key isn't set, so keys can't be saved. Contact support.",
       "ownerOnly": "Only the owner changes the processor connection.",
-      "nothingToPay": "There is nothing to pay right now."
+      "nothingToPay": "There is nothing to pay right now.",
+      "noTestMode": "This processor has no test environment with us yet. Connect it without test mode."
     },
     "page": {
       "title": "Payment",
@@ -6202,6 +6202,28 @@
       "setupMandate": "Set up a standing order by card",
       "replaceCard": "Replace the standing order's card",
       "mandateHint": "The monthly charge comes off automatically, no links or reminders."
+    },
+    "testMode": "Test mode",
+    "testModeField": "Test mode: connect to the processor's test environment (no real money)",
+    "testModeHint": "The processor is on its test environment. Customers see no pay buttons and the monthly charge does not run. Make a ₪1 test payment to see it all works.",
+    "testPayment": "₪1 test payment",
+    "testPaymentDescription": "Test payment",
+    "testPaid": "Paid",
+    "testFailed": "Failed",
+    "testOpen": "Waiting",
+    "logTitle": "Updates from the processor",
+    "logEmpty": "No updates yet.",
+    "logOutcome": {
+      "paid": "Payment recorded",
+      "already": "Already recorded",
+      "failed": "Payment failed",
+      "mismatch": "Amount does not match",
+      "unknown": "Unknown payment",
+      "duplicate": "Duplicate update",
+      "rejected": "Not verified with the processor",
+      "bad_key": "Wrong address",
+      "not_configured": "Connection not active",
+      "error": "Error on our side (the processor retries)"
     }
   },
   "receipts": {

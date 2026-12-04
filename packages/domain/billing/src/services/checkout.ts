@@ -6,11 +6,12 @@
  * the hook the dive module passes in).
  */
 import { randomBytes } from 'node:crypto';
-import type {
-  CheckoutMethod,
-  CheckoutPurpose,
-  PaymentGatewayKind,
-  PaymentMethod,
+import {
+  TEST_CHECKOUT_AGOROT,
+  type CheckoutMethod,
+  type CheckoutPurpose,
+  type PaymentGatewayKind,
+  type PaymentMethod,
 } from '@rswim/contracts';
 import { and, desc, eq, inArray, schema, sql, type Tx } from '@rswim/db';
 import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
@@ -49,10 +50,16 @@ export interface OpenCheckoutInput {
  */
 export async function openCheckout(tx: Tx, ctx: ServiceContext, input: OpenCheckoutInput) {
   const [conn] = await tx
-    .select({ provider: paymentConnections.provider, methods: paymentConnections.methods })
+    .select({
+      provider: paymentConnections.provider,
+      methods: paymentConnections.methods,
+      testMode: paymentConnections.testMode,
+    })
     .from(paymentConnections)
     .where(eq(paymentConnections.status, 'connected'));
-  if (!conn) throw new DomainError('payments.errors.notConnected');
+  // In test mode the processor takes only the owner's test payments; customers see no processor at all.
+  if (!conn || conn.testMode !== (input.purpose === 'test'))
+    throw new DomainError('payments.errors.notConnected');
   const methods = methodsFor(input.purpose, conn.methods as CheckoutMethod[]);
   if (methods.length === 0) throw new DomainError('payments.errors.noMethod');
   const token = randomBytes(24).toString('base64url');
@@ -263,7 +270,9 @@ export async function applyGatewayEvent(
   let standingOrderId: string | null = null;
   let paymentId: string | null = null;
 
-  if (c.purpose === 'household' || c.purpose === 'mandate') {
+  if (c.purpose === 'test') {
+    // The owner's test payment on the processor's sandbox: it proves the round trip and settles nothing.
+  } else if (c.purpose === 'household' || c.purpose === 'mandate') {
     const householdId = c.householdId as string;
     if (event.mandate) {
       const { rules } = await orgBillingRules(tx, await todayIL(tx));
@@ -331,6 +340,36 @@ export async function applyGatewayEvent(
     })
     .where(eq(checkouts.id, c.id));
   return 'paid';
+}
+
+/** The owner's test payment while the processor is in test mode (it opens on the payment page like any other). */
+export async function openTestCheckout(tx: Tx, ctx: ServiceContext, description: string) {
+  const r = await tx.execute<{ owner: boolean }>(sql`select app.is_owner() as owner`);
+  if (!r.rows[0]?.owner) throw new DomainError('payments.errors.ownerOnly');
+  return openCheckout(tx, ctx, {
+    purpose: 'test',
+    amountAgorot: TEST_CHECKOUT_AGOROT,
+    description,
+    expiresAt: new Date(Date.now() + DAY),
+  });
+}
+
+/** The newest test payments, for the owner's connection screen. */
+export async function testCheckouts(tx: Tx, limit = 5) {
+  return tx
+    .select({
+      id: checkouts.id,
+      token: checkouts.token,
+      status: checkouts.status,
+      method: checkouts.method,
+      failureReason: checkouts.failureReason,
+      createdAt: checkouts.createdAt,
+      paidAt: checkouts.paidAt,
+    })
+    .from(checkouts)
+    .where(eq(checkouts.purpose, 'test'))
+    .orderBy(desc(checkouts.createdAt))
+    .limit(limit);
 }
 
 /** Checkouts of a family, newest first (the office's and the family's view). */

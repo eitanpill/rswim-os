@@ -26,18 +26,33 @@ through the business's processor into the business's account; the platform never
    standing order) + `readWebhook` (verify, then normalize the callback). `PAYMENT_GATEWAYS` lists Grow, Cardcom,
    SUMIT, Tranzila and PayPlus with the fields each asks for. Adding a processor = one adapter class + its spec entry.
 3. **Checkouts** (`checkouts`): one amount and what it pays for (`household`, `mandate`, `dive_booking`, `dive_pass`,
-   `lodging_stay`),
+   `lodging_stay`, or the owner's `test` payment in test mode),
    with a long random token that is the customer's only key. Tapping a method opens the processor's page
    (idempotency key `checkout:<id>:<method>`).
-4. **Callback** `POST /api/webhooks/pay/<connectionId>`: the connection names the business; its own gateway verifies
-   the callback; it is stored once by the processor's event id (`webhook_events`, provider `gateway:<connectionId>`)
+4. **Callback** `POST /api/webhooks/pay/<connectionId>/<key>` (sent as each checkout's notify address; nothing is
+   pasted at the processor): the connection names the business and `<key>` must be its own (`webhookUrlKey`, an HMAC
+   of the connection's sealed webhook secret, else 404); its own gateway verifies the callback; it is stored once by the processor's event id (`webhook_events`, provider `gateway:<connectionId>`)
    and applied at once in the business's scope. A family checkout records a provider payment (ledger, link, dunning,
    receipt as for any payment); a saved card becomes the family's standing order (an older one is cancelled) on the
    regulations' run day; a dive checkout confirms the booking or issues the pass, and a lodging checkout records the
    booking's payment (both through the module hook `onModulePaid`). A wrong amount is refused
    (`amount_mismatch`); a forged callback gets 401; a failed apply is forgotten so the processor's retry applies it.
+   Every callback of a known connection lands in the owner's log (`payment_webhook_log`, shown on the payments
+   screen): its outcome and the body redacted by `redactWebhookBody` (cards, tokens, keys, names, contacts masked),
+   kept 30 days.
 5. **Worker**: billing runs, dunning retries, refunds, mandate cancels and payment links resolve the business's own
    gateway (`tenantPaymentProvider`). A link becomes `RSWIM_PUBLIC_URL/pay/<token>`.
+
+## Test mode (per business, in production too)
+
+The owner ticks "test mode" when connecting a processor that has a sandbox of its own (`testMode` in
+`PAYMENT_GATEWAYS`: Grow → `sandbox.meshulam.co.il` with `GROW_SANDBOX_API_KEY` or the business's own key, PayPlus →
+its staging API). The connection (`payment_connections.test_mode`) then runs on that sandbox whether or not the adapter
+is live, and: customers see no pay buttons (`paymentsOfferFor` is null), no customer checkout opens, the worker charges
+nothing and opens no link through it (`loadTenantGateway`), and only the owner's ₪1 test payment opens (purpose
+`test`, `openTestCheckout`). A paid test checkout settles nothing (no payment, no ledger entry). This is how a
+business's adapter is checked end to end before `RSWIM_<X>_LIVE=1`; reconnecting without the box takes it out of test
+mode. Cardcom, SUMIT and Tranzila have no separate sandbox here, so the box is not offered for them.
 
 ## Sandbox (local, CI, the live demo)
 

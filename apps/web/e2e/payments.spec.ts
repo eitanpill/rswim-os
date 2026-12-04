@@ -1,7 +1,7 @@
 /**
  * The business's own processor (docs/PAYMENTS.md), on a phone: the owner sees the connected processor with its keys
  * masked; a family sets up a standing order in one tap on the school's processor (a decline first, then approval);
- * and processor callbacks it did not sign, or for no connection, are refused. The processor runs as the demo processor (RSWIM_GROW_FAKE=1).
+ * the owner sees the processor's callbacks in the log; and a callback for no connection is refused. The processor runs as the demo processor (RSWIM_GROW_FAKE=1).
  * Every person, key and card is fake.
  */
 import { expect, test } from '@playwright/test';
@@ -16,12 +16,6 @@ test('the owner sees the processor connected, with its secret key masked', async
   await expect(status).toContainText('מחובר');
   await expect(status).toContainText('••••7731');
   await expect(status).not.toContainText('demo-key-not-real-7731');
-  // A callback to its address that the processor did not sign is refused.
-  const hook = new URL((await page.getByTestId('payments-webhook').innerText()).trim());
-  const forged = await page.request.post(hook.pathname, {
-    data: { type: 'checkout.paid', amountAgorot: 100 },
-  });
-  expect(forged.status()).toBe(401);
   // Choosing another processor shows its own fields.
   await page.getByTestId('payments-provider-cardcom').click();
   await expect(page.getByTestId('payments-form').getByLabel('מספר מסוף')).toBeVisible();
@@ -41,11 +35,18 @@ test('a family sets up a standing order in one tap', async ({ page }) => {
   await expect(page.getByTestId('pay-paid')).toContainText('4242');
   await page.goto('/parent/payments');
   await expect(page.getByTestId('parent-balance')).toContainText('4242');
+  // The owner sees the processor's callbacks in the log.
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/integrations/payments');
+  await expect(page.getByTestId('payments-log')).toContainText('תשלום נקלט');
 });
 
 test('a callback for an unknown connection is refused', async ({ request }) => {
-  const res = await request.post('/api/webhooks/pay/00000000-0000-4000-8000-000000000000', {
-    data: { type: 'checkout.paid' },
-  });
+  const res = await request.post(
+    `/api/webhooks/pay/00000000-0000-4000-8000-000000000000/${'k'.repeat(32)}`,
+    {
+      data: { type: 'checkout.paid' },
+    },
+  );
   expect(res.status()).toBe(404);
 });
