@@ -7,14 +7,9 @@ import { requireDivePage } from '../_ui/access';
 import { Hero } from '../_ui/kit';
 
 /** The club owner connects the club's own processor: divers then pay bookings and passes by card or Bit. */
-export default async function DivePaymentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ p?: string }>;
-}) {
+export default async function DivePaymentsPage() {
   await requireDivePage('payments');
   const t = await getTranslations('payments');
-  const { p } = await searchParams;
   const { connection, tests, log } = await withSession(async (tx) => ({
     connection: await paymentConnection(tx),
     tests: await testCheckouts(tx),
@@ -25,9 +20,7 @@ export default async function DivePaymentsPage({
       <Hero kicker={t('kicker')} title={t('title')} sub={t('subtitleDive')} />
       <PaymentsConnect
         connection={connection}
-        chosen={p}
         sandbox={paymentsSandbox()}
-        basePath="/dive/payments"
         tests={tests}
         log={log}
       />

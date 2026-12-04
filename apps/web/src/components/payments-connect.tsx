@@ -6,7 +6,7 @@ import type {
   testCheckouts,
 } from '@rswim/domain-billing';
 import { gatewayLive, PAYMENT_GATEWAYS } from '@rswim/integrations';
-import { Badge, Card, CardTitle } from '@rswim/ui';
+import { Badge, buttonVariants, Card, CardTitle } from '@rswim/ui';
 import {
   connectPaymentsAction,
   disconnectPaymentsAction,
@@ -21,23 +21,25 @@ import {
   Field,
   SubmitButton,
 } from './form';
+import { Modal } from './modal';
+
+/** Processors we plan to support but cannot connect yet: shown greyed out as "coming soon". */
+const COMING_SOON = ['hyp'] as const;
 
 /**
- * The owner connects the business's own processor (the swim school's admin and the dive club's owner screen): which
- * processor, its API keys (sealed on save, never shown again), and which ways customers may pay.
+ * The owner connects the business's own processor (the swim school's admin and the dive club's owner screen): the
+ * connected processor on top (its masked keys, the ways customers pay, test payments in test mode), then every
+ * processor as a card with a window to connect it and a window explaining where its details come from, then the
+ * processor's callbacks as they arrived.
  */
 export async function PaymentsConnect({
   connection,
-  chosen,
   sandbox,
-  basePath,
   tests,
   log,
 }: {
   connection: PaymentConnectionView | null;
-  chosen: string | undefined;
   sandbox: boolean;
-  basePath: string;
   /** The owner's newest test payments (test mode). */
   tests: Awaited<ReturnType<typeof testCheckouts>>;
   /** What the processor's callbacks came to, newest first. */
@@ -46,13 +48,11 @@ export async function PaymentsConnect({
   const t = await getTranslations('payments');
   const format = await getFormatter();
   const kinds = PAYMENT_GATEWAY_KINDS.filter((k) => k !== 'fake' || sandbox);
-  const selected: PaymentGatewayKind = (kinds as readonly string[]).includes(chosen ?? '')
-    ? (chosen as PaymentGatewayKind)
-    : (connection?.provider ?? 'grow');
-  const spec = PAYMENT_GATEWAYS[selected];
   const methodOptions = (methods: readonly string[]) =>
     methods.map((m) => ({ value: m, label: t(`methodName.${m}`) }));
   const tone = { connected: 'ok', failed: 'warn', disconnected: 'neutral' } as const;
+  const nameOf = (k: PaymentGatewayKind) =>
+    k === 'fake' ? t('demoProcessor') : PAYMENT_GATEWAYS[k].name;
 
   return (
     <div className="flex flex-col gap-4">
@@ -72,7 +72,7 @@ export async function PaymentsConnect({
               </span>
             }
           >
-            {PAYMENT_GATEWAYS[connection.provider].name}
+            {nameOf(connection.provider)}
           </CardTitle>
           {connection.testMode ? (
             <p className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm">{t('testModeHint')}</p>
@@ -166,59 +166,131 @@ export async function PaymentsConnect({
         </Card>
       )}
 
-      <Card data-testid="payments-connect">
-        <CardTitle>{connection ? t('replace') : t('connect')}</CardTitle>
-        <p className="mb-3 text-sm text-ink-muted">{t('chooseHint')}</p>
-        <nav className="mb-4 flex flex-wrap gap-2" aria-label={t('choose')}>
-          {kinds.map((k) => (
-            <a
-              key={k}
-              href={`${basePath}?p=${k}`}
-              aria-current={k === selected ? 'true' : undefined}
-              data-testid={`payments-provider-${k}`}
-              className="flex min-h-tap items-center gap-2 rounded-xl border border-line px-3 text-sm aria-[current=true]:border-brand-500 aria-[current=true]:bg-brand-50"
-            >
-              {k === 'fake' ? t('demoProcessor') : PAYMENT_GATEWAYS[k].name}
-            </a>
+      <section aria-labelledby="payments-providers" className="flex flex-col gap-3">
+        <div>
+          <h2 id="payments-providers" className="text-lg font-semibold">
+            {connection ? t('replace') : t('connect')}
+          </h2>
+          <p className="text-sm text-ink-muted">{t('chooseHint')}</p>
+        </div>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {kinds.map((k) => {
+            const spec = PAYMENT_GATEWAYS[k];
+            const mine = connection?.provider === k && connection.status !== 'disconnected';
+            const ready = gatewayLive(k) || sandbox;
+            return (
+              <li key={k}>
+                <Card className="flex h-full flex-col gap-3" data-testid={`payments-provider-${k}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-semibold">{nameOf(k)}</p>
+                    {mine ? (
+                      <Badge tone={connection.testMode ? 'warn' : 'ok'}>
+                        {connection.testMode ? t('testMode') : t(`status.${connection.status}`)}
+                      </Badge>
+                    ) : (
+                      <Badge>{t('notConnectedTag')}</Badge>
+                    )}
+                  </div>
+                  <p className="text-sm text-ink-muted">{t(`provider.${k}.blurb`)}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {spec.methods.map((m) => (
+                      <Badge key={m}>{t(`methodName.${m}`)}</Badge>
+                    ))}
+                    {spec.testMode ? <Badge tone="ok">{t('hasTestModeTag')}</Badge> : null}
+                    {!ready ? <Badge tone="warn">{t('notLiveTag')}</Badge> : null}
+                  </div>
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    <Modal
+                      title={t('connectTitle', { name: nameOf(k) })}
+                      closeLabel={t('close')}
+                      trigger={mine ? t('replaceButton') : t('connectButton')}
+                      triggerClassName={buttonVariants({ variant: 'primary', size: 'sm' })}
+                      testId={`payments-connect-${k}`}
+                    >
+                      {!ready ? (
+                        <p className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm">
+                          {spec.testMode
+                            ? t('notLiveYetTest', { name: nameOf(k) })
+                            : t('notLiveYet')}
+                        </p>
+                      ) : null}
+                      <ActionForm action={connectPaymentsAction} testId={`payments-form-${k}`}>
+                        <input type="hidden" name="provider" value={k} />
+                        {spec.fields.map((f) => (
+                          <Field
+                            key={f.key}
+                            name={`cred.${f.key}`}
+                            label={t(`field.${f.key}`)}
+                            hint={
+                              f.optional
+                                ? t(`fieldHint.${f.key}`)
+                                : f.secret
+                                  ? t('secretHint')
+                                  : undefined
+                            }
+                            type={f.secret ? 'password' : 'text'}
+                            dir="ltr"
+                            autoComplete="off"
+                            required={!f.optional}
+                          />
+                        ))}
+                        <CheckboxGroup
+                          name="methods"
+                          legend={t('methods')}
+                          options={methodOptions(spec.methods)}
+                          defaultValues={spec.methods}
+                        />
+                        {spec.testMode || sandbox ? (
+                          <CheckboxField
+                            name="testMode"
+                            label={t('testModeField')}
+                            defaultChecked={mine ? connection.testMode : !gatewayLive(k)}
+                          />
+                        ) : null}
+                        <div>
+                          <SubmitButton data-testid={`payments-save-${k}`}>
+                            {t('save')}
+                          </SubmitButton>
+                        </div>
+                      </ActionForm>
+                    </Modal>
+                    {k === 'fake' ? null : (
+                      <Modal
+                        title={t('guideTitle', { name: nameOf(k) })}
+                        closeLabel={t('close')}
+                        trigger={t('guideButton')}
+                        triggerClassName={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                        testId={`payments-guide-${k}`}
+                      >
+                        <ol className="list-decimal space-y-2 ps-5 text-sm">
+                          {(t.raw(`provider.${k}.steps`) as string[]).map((step, i) => (
+                            <li key={i}>{step}</li>
+                          ))}
+                        </ol>
+                      </Modal>
+                    )}
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+          {COMING_SOON.map((k) => (
+            <li key={k}>
+              <Card
+                className="flex h-full flex-col gap-3 opacity-60"
+                data-testid={`payments-provider-${k}`}
+                aria-disabled="true"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold">{t(`soon.${k}.name`)}</p>
+                  <Badge>{t('soonTag')}</Badge>
+                </div>
+                <p className="text-sm text-ink-muted">{t(`soon.${k}.blurb`)}</p>
+              </Card>
+            </li>
           ))}
-        </nav>
-        {!gatewayLive(selected) && !sandbox ? (
-          <p className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm">{t('notLiveYet')}</p>
-        ) : null}
-        <ActionForm action={connectPaymentsAction} testId="payments-form">
-          <input type="hidden" name="provider" value={selected} />
-          {spec.fields.map((f) => (
-            <Field
-              key={`${selected}.${f.key}`}
-              name={`cred.${f.key}`}
-              label={t(`field.${f.key}`)}
-              hint={f.optional ? t(`fieldHint.${f.key}`) : f.secret ? t('secretHint') : undefined}
-              type={f.secret ? 'password' : 'text'}
-              dir="ltr"
-              autoComplete="off"
-              required={!f.optional}
-            />
-          ))}
-          <CheckboxGroup
-            name="methods"
-            legend={t('methods')}
-            options={methodOptions(spec.methods)}
-            defaultValues={spec.methods}
-          />
-          {spec.testMode || sandbox ? (
-            <CheckboxField
-              name="testMode"
-              label={t('testModeField')}
-              defaultChecked={
-                connection?.provider === selected ? connection.testMode : !gatewayLive(selected)
-              }
-            />
-          ) : null}
-          <div>
-            <SubmitButton data-testid="payments-save">{t('save')}</SubmitButton>
-          </div>
-        </ActionForm>
-      </Card>
+        </ul>
+      </section>
 
       {connection ? (
         <Card data-testid="payments-log">
@@ -237,12 +309,15 @@ export async function PaymentsConnect({
                           : l.outcome}
                       </span>
                       <span className="text-ink-muted">
-                        {format.dateTime(l.receivedAt, { dateStyle: 'short', timeStyle: 'medium' })}
+                        {format.dateTime(l.receivedAt, {
+                          dateStyle: 'short',
+                          timeStyle: 'medium',
+                        })}
                       </span>
                     </summary>
                     <pre
                       dir="ltr"
-                      className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
+                      className="mt-1 max-h-48 overflow-auto rounded-lg bg-surface px-2 py-1 font-mono text-xs break-all whitespace-pre-wrap"
                     >
                       {l.body}
                     </pre>

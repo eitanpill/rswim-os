@@ -8,14 +8,9 @@ import { paymentsSandbox } from '@/lib/payments';
 import { icons } from '@/components/icons';
 
 /** The owner connects the school's own processor; the office sees whether one is connected. */
-export default async function PaymentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ p?: string }>;
-}) {
+export default async function PaymentsPage() {
   const session = await requireSurface('admin');
   const t = await getTranslations('payments');
-  const { p } = await searchParams;
   const { connection, tests, log } = await withSession(async (tx) => ({
     connection: await paymentConnection(tx),
     tests: await testCheckouts(tx),
@@ -27,9 +22,7 @@ export default async function PaymentsPage({
       {session.role === 'owner' ? (
         <PaymentsConnect
           connection={connection}
-          chosen={p}
           sandbox={paymentsSandbox()}
-          basePath="/admin/integrations/payments"
           tests={tests}
           log={log}
         />
