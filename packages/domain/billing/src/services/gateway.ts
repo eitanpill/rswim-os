@@ -26,6 +26,7 @@ import {
   PAYMENT_GATEWAYS,
   type GatewayCredentials,
   type PaymentGateway,
+  webhookUrlKey,
 } from '@rswim/integrations';
 
 const { paymentConnections } = schema;
@@ -34,13 +35,15 @@ const { paymentConnections } = schema;
 export type GatewayFactory = (
   kind: Kind,
   creds: GatewayCredentials,
-  opts: { webhookSecret: string },
+  opts: { webhookSecret: string; testMode: boolean },
 ) => PaymentGateway;
 
 export const ConnectionInput = z.object({
   provider: PaymentGatewayKind,
   methods: z.array(CheckoutMethod).min(1, 'payments.errors.noMethod'),
   credentials: z.record(z.string(), z.string().trim()),
+  /** Run on the processor's own sandbox: customers see nothing, only the owner's test payments go through. */
+  testMode: z.boolean().default(false),
 });
 export type ConnectionInput = z.input<typeof ConnectionInput>;
 
@@ -55,6 +58,7 @@ export async function paymentConnection(tx: Tx) {
       status: paymentConnections.status,
       methods: paymentConnections.methods,
       credentialHints: paymentConnections.credentialHints,
+      testMode: paymentConnections.testMode,
       lastCheckedAt: paymentConnections.lastCheckedAt,
       lastCheckError: paymentConnections.lastCheckError,
       updatedAt: paymentConnections.updatedAt,
@@ -84,6 +88,8 @@ export async function connectPaymentGateway(
   const input = ConnectionInput.parse(raw);
   const spec = PAYMENT_GATEWAYS[input.provider];
   if (input.provider === 'fake' && !opts.sandbox) throw new DomainError('payments.errors.demoOnly');
+  if (input.testMode && !spec.testMode && !opts.sandbox)
+    throw new DomainError('payments.errors.noTestMode');
   if (input.methods.some((m) => !spec.methods.includes(m)))
     throw new DomainError('payments.errors.methodNotSupported');
   const creds: GatewayCredentials = {};
@@ -98,7 +104,9 @@ export async function connectPaymentGateway(
   let status: 'connected' | 'failed' = 'connected';
   let error: string | null = null;
   try {
-    const check = await opts.build(input.provider, creds, { webhookSecret }).testConnection();
+    const check = await opts
+      .build(input.provider, creds, { webhookSecret, testMode: input.testMode })
+      .testConnection();
     if (!check.ok) {
       status = 'failed';
       error = check.reason;
@@ -118,6 +126,7 @@ export async function connectPaymentGateway(
     provider: input.provider,
     status,
     methods: input.methods,
+    testMode: input.testMode,
     encCredentials: encryptField(
       dek,
       JSON.stringify(creds),
@@ -172,6 +181,10 @@ export interface LoadedGateway {
   gateway: PaymentGateway | null;
   /** Why there is no gateway: disconnected, a failed check, or an adapter that is not live. */
   reason: 'disconnected' | 'failed' | 'adapter_not_live' | null;
+  /** On the processor's sandbox: only the owner's test checkouts, never customers or the monthly run. */
+  testMode: boolean;
+  /** The secret part of this connection's callback address (`webhookUrlKey`); empty without a gateway. */
+  urlKey: string;
 }
 
 /**
@@ -188,15 +201,22 @@ export async function loadGateway(
     provider: Kind;
     status: string;
     methods: Method[];
+    test_mode: boolean;
     c: Buffer;
     w: Buffer;
   }>(
-    sql`select id, provider, status, methods, enc_credentials as c, enc_webhook_secret as w
+    sql`select id, provider, status, methods, test_mode, enc_credentials as c, enc_webhook_secret as w
         from payment_connections where organization_id = ${orgId}`,
   );
   const row = r.rows[0];
   if (!row) return null;
-  const base = { connectionId: row.id, provider: row.provider, methods: row.methods };
+  const base = {
+    connectionId: row.id,
+    provider: row.provider,
+    methods: row.methods,
+    testMode: row.test_mode,
+    urlKey: '',
+  };
   if (row.status !== 'connected')
     return { ...base, gateway: null, reason: row.status === 'failed' ? 'failed' : 'disconnected' };
   const dek = await orgDataKey(tx, orgId);
@@ -209,8 +229,13 @@ export async function loadGateway(
     row.w,
     enc('payment_connections', 'enc_webhook_secret', row.id),
   );
+  base.urlKey = webhookUrlKey(webhookSecret);
   try {
-    return { ...base, gateway: opts.build(row.provider, creds, { webhookSecret }), reason: null };
+    return {
+      ...base,
+      gateway: opts.build(row.provider, creds, { webhookSecret, testMode: row.test_mode }),
+      reason: null,
+    };
   } catch (e) {
     if (e instanceof GatewayNotLiveError)
       return { ...base, gateway: null, reason: 'adapter_not_live' };

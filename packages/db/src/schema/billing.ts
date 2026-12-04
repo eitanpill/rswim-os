@@ -22,6 +22,7 @@ import {
   CHECKOUT_PURPOSES,
   CHECKOUT_STATUSES,
   PAYMENT_CONNECTION_STATUSES,
+  PAYMENT_WEBHOOK_OUTCOMES,
   INVOICING_PROVIDERS,
   PAYMENT_GATEWAY_KINDS,
   CANCELLATION_STATUSES,
@@ -619,6 +620,11 @@ export const paymentConnections = pgTable(
     encCredentials: bytea('enc_credentials').notNull(),
     encWebhookSecret: bytea('enc_webhook_secret').notNull(),
     credentialHints: jsonb('credential_hints').notNull().default({}),
+    /**
+     * Test mode: the processor runs on its own sandbox, customers see no pay buttons, nothing is charged by the
+     * monthly run, and only the owner's test checkouts (purpose `test`, settling nothing) are opened.
+     */
+    testMode: boolean('test_mode').notNull().default(false),
     lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
     lastCheckError: text('last_check_error'),
     connectedBy: uuid('connected_by'),
@@ -639,6 +645,32 @@ export const paymentConnections = pgTable(
     check(
       'payment_connections_methods_check',
       sql.raw(`methods <@ array[${inList(CHECKOUT_METHODS)}]::text[] and cardinality(methods) > 0`),
+    ),
+  ],
+);
+
+/**
+ * Every callback a business's processor sent (/api/webhooks/pay/<connectionId>/<key>), for the owner to see what
+ * arrived and what it came to. The body is kept redacted (card numbers, tokens, keys, contact details masked) and
+ * short; rows older than 30 days are dropped as new ones arrive. Written by the intake only (platform plumbing).
+ */
+export const paymentWebhookLog = pgTable(
+  'payment_webhook_log',
+  {
+    id: id(),
+    organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    outcome: text('outcome').notNull(),
+    eventId: text('event_id'),
+    reference: uuid('reference'),
+    body: text('body').notNull(),
+  },
+  (t) => [
+    index('payment_webhook_log_org_received').on(t.organizationId, t.receivedAt),
+    check(
+      'payment_webhook_log_outcome_check',
+      sql.raw(`outcome in (${inList(PAYMENT_WEBHOOK_OUTCOMES)})`),
     ),
   ],
 );

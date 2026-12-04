@@ -6,7 +6,9 @@
  *    receipt request; a redelivery or a forged callback changes nothing;
  * 3. a family sets up a standing order (הוראת קבע) from the payment page and the monthly runs charge it;
  * 4. an office payment link becomes a checkout on the business's processor;
- * 5. a processor whose adapter is not live is saved as not working, and nothing is charged through it.
+ * 5. a processor whose adapter is not live is saved as not working, and nothing is charged through it;
+ * 6. in test mode customers see no processor, only the owner's ₪1 test payment goes through and settles nothing, and
+ *    every callback lands in the owner's log, redacted.
  * Every person, card and amount is fake.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -31,7 +33,11 @@ import {
   ingestGatewayWebhook,
   loadGateway,
   openCheckout,
+  openTestCheckout,
   paymentConnection,
+  paymentsOfferFor,
+  paymentWebhookLogFor,
+  testCheckouts,
   postAdjustment,
   requestPaymentLink,
   setPaymentMethods,
@@ -75,7 +81,11 @@ const URLS = {
 const GROW = { userId: 'demo-user-1', pageCode: 'demo-page-1', apiKey: 'demo-key-123456' };
 
 /** The demo processor's callback, signed with the connection's secret as the sandbox page signs it. */
-async function callback(event: Partial<GatewayEvent> & { reference: string }, secret?: string) {
+async function callback(
+  event: Partial<GatewayEvent> & { reference: string },
+  secret?: string,
+  key?: string,
+) {
   const conn = await system((tx) => loadGateway(tx, ctx.orgId, { build: sandbox }));
   const body: GatewayEvent = {
     eventId: `evt_${Math.random().toString(36).slice(2)}`,
@@ -93,10 +103,18 @@ async function callback(event: Partial<GatewayEvent> & { reference: string }, se
   });
   return {
     body,
-    outcome: await ingestGatewayWebhook(t.db, conn!.connectionId, raw, headers, {
-      build: sandbox,
-    }),
-    again: () => ingestGatewayWebhook(t.db, conn!.connectionId, raw, headers, { build: sandbox }),
+    outcome: await ingestGatewayWebhook(
+      t.db,
+      conn!.connectionId,
+      key ?? conn!.urlKey,
+      raw,
+      headers,
+      { build: sandbox },
+    ),
+    again: () =>
+      ingestGatewayWebhook(t.db, conn!.connectionId, conn!.urlKey, raw, headers, {
+        build: sandbox,
+      }),
   };
 }
 
@@ -310,6 +328,12 @@ describe('the family pays in one click', () => {
       'not-the-secret',
     );
     expect(forged.outcome).toBe('rejected');
+    const guessed = await callback(
+      { reference: c.id, method: 'bit', amountAgorot: before },
+      undefined,
+      'x'.repeat(32),
+    );
+    expect(guessed.outcome).toBe('bad_key');
     const wrong = await callback({ reference: c.id, method: 'bit', amountAgorot: before - 1 });
     expect(wrong.outcome).toBe('mismatch');
     expect(await balance(household)).toBe(before);
@@ -443,5 +467,91 @@ describe('the family pays in one click', () => {
       gateway: null,
       reason: 'disconnected',
     });
+  });
+});
+
+describe('test mode', () => {
+  it("takes only the owner's test payment, settles nothing, and logs every callback for the owner", async () => {
+    const r = await owner((tx) =>
+      connectPaymentGateway(
+        tx,
+        ctx,
+        { provider: 'grow', methods: ['card', 'bit'], credentials: GROW, testMode: true },
+        { build: sandbox, sandbox: true },
+      ),
+    );
+    expect(r.status).toBe('connected');
+    expect(await owner((tx) => paymentConnection(tx))).toMatchObject({ testMode: true });
+    // Customers see no processor and nothing opens for them.
+    expect(await paymentsOfferFor(t.db, ctx.orgId)).toBeNull();
+    expect(
+      await codeOf(
+        system((tx) =>
+          openCheckout(tx, sys(), {
+            purpose: 'household',
+            householdId: household,
+            amountAgorot: 100,
+            description: 'x',
+          }),
+        ),
+      ),
+    ).toBe('payments.errors.notConnected');
+    expect(await system((tx) => loadGateway(tx, ctx.orgId, { build: sandbox }))).toMatchObject({
+      testMode: true,
+    });
+    // The office cannot open a test payment; the owner can.
+    expect(await codeOf(as(admin, (tx) => openTestCheckout(tx, ctx, 'בדיקה')))).toBe(
+      'payments.errors.ownerOnly',
+    );
+    const c = await owner((tx) => openTestCheckout(tx, ctx, 'בדיקה'));
+    const before = await balance(household);
+    const payments = Number((await q(`select count(*)::int as n from payments`))[0].n);
+    const paid = await callback({ reference: c.id, method: 'card', amountAgorot: 100 });
+    expect(paid.outcome).toBe('paid');
+    expect(await balance(household)).toBe(before);
+    expect(Number((await q(`select count(*)::int as n from payments`))[0].n)).toBe(payments);
+    expect((await owner((tx) => testCheckouts(tx)))[0]).toMatchObject({ id: c.id, status: 'paid' });
+
+    // The owner reads the callback log (redacted); the office and a family do not.
+    const log = await owner((tx) => paymentWebhookLogFor(tx));
+    expect(log[0]).toMatchObject({ outcome: 'paid', reference: c.id });
+    expect(log.map((l) => l.outcome)).toEqual(
+      expect.arrayContaining(['paid', 'bad_key', 'rejected', 'duplicate', 'mismatch']),
+    );
+    expect(log[0]!.body).toContain('"type":"checkout.paid"');
+    expect(await as(admin, (tx) => paymentWebhookLogFor(tx))).toEqual([]);
+    expect(await as(parent, (tx) => paymentWebhookLogFor(tx))).toEqual([]);
+    // A signed-in user never writes into it.
+    const err = await owner((tx) =>
+      tx.execute(
+        sql`insert into payment_webhook_log (organization_id, connection_id, outcome, body)
+            values (${ctx.orgId}, ${ctx.orgId}, 'paid', 'x')`,
+      ),
+    ).catch((e: Error) => e);
+    expect(String((err as Error).cause ?? err)).toMatch(/permission denied/);
+  });
+
+  it('refuses test mode for a processor without a sandbox outside the demo', async () => {
+    expect(
+      await codeOf(
+        owner((tx) =>
+          connectPaymentGateway(
+            tx,
+            ctx,
+            {
+              provider: 'cardcom',
+              methods: ['card'],
+              credentials: {
+                terminalNumber: '1000',
+                apiName: 'demo-api',
+                apiPassword: 'demo-pass-1',
+              },
+              testMode: true,
+            },
+            { build: live, sandbox: false },
+          ),
+        ),
+      ),
+    ).toBe('payments.errors.noTestMode');
   });
 });

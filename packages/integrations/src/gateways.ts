@@ -38,6 +38,11 @@ export interface GatewaySpec {
    * adapter is checked against the processor's sandbox with the business's own account.
    */
   live: boolean;
+  /**
+   * Whether the processor has a sandbox of its own (separate addresses, no real money) that a business can try its
+   * connection on in test mode, before its adapter is live for real payments.
+   */
+  testMode: boolean;
 }
 
 const id = /^[A-Za-z0-9._-]{2,80}$/;
@@ -58,6 +63,7 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     ],
     methods: ['card', 'bit', 'standing_order'],
     live: false,
+    testMode: true,
   },
   cardcom: {
     kind: 'cardcom',
@@ -69,6 +75,7 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     ],
     methods: ['card', 'bit', 'standing_order'],
     live: false,
+    testMode: false,
   },
   sumit: {
     kind: 'sumit',
@@ -80,6 +87,7 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     // Bit on SUMIT's hosted page is not documented: card and standing order until it is checked.
     methods: ['card', 'standing_order'],
     live: false,
+    testMode: false,
   },
   tranzila: {
     kind: 'tranzila',
@@ -91,6 +99,7 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     ],
     methods: ['card', 'bit', 'standing_order'],
     live: false,
+    testMode: false,
   },
   payplus: {
     kind: 'payplus',
@@ -105,6 +114,7 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     ],
     methods: ['card', 'bit', 'standing_order'],
     live: false,
+    testMode: true,
   },
   fake: {
     kind: 'fake',
@@ -112,6 +122,7 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     fields: [{ key: 'merchantId', secret: false, pattern: id }],
     methods: ['card', 'bit', 'standing_order'],
     live: true,
+    testMode: false,
   },
 };
 
@@ -252,8 +263,9 @@ export class GatewayNotLiveError extends Error {
 
 /**
  * Builds the gateway for a business's connection. With `sandbox` (local, CI, the live demo) every processor runs as
- * the demo processor, so a demo can show "Grow connected" without a real account. Without it, a processor whose
- * adapter is not live yet (and the demo processor itself) throws `GatewayNotLiveError`, and nothing is charged.
+ * the demo processor, so a demo can show "Grow connected" without a real account. With `testMode` (the business's own
+ * choice) a processor that has a sandbox runs on it, live or not: no real money moves there. Otherwise a processor
+ * whose adapter is not live yet (and the demo processor itself) throws `GatewayNotLiveError`, and nothing is charged.
  */
 export function createGateway(
   kind: PaymentGatewayKind,
@@ -261,6 +273,7 @@ export function createGateway(
   opts: {
     webhookSecret: string;
     sandbox: boolean;
+    testMode?: boolean;
     env?: Record<string, string | undefined>;
     cardcom?: CardcomOptions;
     grow?: GrowOptions;
@@ -270,6 +283,7 @@ export function createGateway(
   },
 ): PaymentGateway {
   if (opts.sandbox) return new SandboxGateway(kind, creds, opts.webhookSecret);
+  if (opts.testMode) return testModeGateway(kind, creds, opts);
   // The demo processor approves everything: it never runs outside a sandboxed process.
   if (kind === 'fake' || !gatewayLive(kind, opts.env)) throw new GatewayNotLiveError(kind);
   if (kind === 'cardcom') return new CardcomGateway(creds, opts.cardcom);
@@ -292,6 +306,77 @@ export function createGateway(
       ...opts.payplus,
     });
   throw new GatewayNotLiveError(kind);
+}
+
+/**
+ * A business's processor in test mode: on the processor's own sandbox only. Grow's sandbox takes the platform's
+ * sandbox key (`GROW_SANDBOX_API_KEY`, never the production one), or the business's own key when it saved one.
+ */
+function testModeGateway(
+  kind: PaymentGatewayKind,
+  creds: GatewayCredentials,
+  opts: {
+    env?: Record<string, string | undefined>;
+    grow?: GrowOptions;
+    payplus?: PayPlusOptions;
+  },
+): PaymentGateway {
+  if (!PAYMENT_GATEWAYS[kind].testMode) throw new GatewayNotLiveError(kind);
+  const env = opts.env ?? process.env;
+  if (kind === 'grow')
+    return new GrowGateway(creds, {
+      platformApiKey: env.GROW_SANDBOX_API_KEY || undefined,
+      publicUrl: env.RSWIM_PUBLIC_URL || undefined,
+      ...opts.grow,
+      baseUrl: GROW_SANDBOX_URL,
+    });
+  return new PayPlusGateway(creds, { ...opts.payplus, baseUrl: PAYPLUS_STAGING_URL });
+}
+
+/**
+ * The secret part of a connection's callback address (/api/webhooks/pay/<connectionId>/<key>), derived from its
+ * sealed webhook secret, so a callback to a guessed or old address is refused before anything is read.
+ */
+export function webhookUrlKey(webhookSecret: string): string {
+  return createHmac('sha256', webhookSecret)
+    .update('notify-url', 'utf8')
+    .digest('base64url')
+    .slice(0, 32);
+}
+
+const REDACTED_KEY =
+  /card|cc_?num|cvv|cvc|pan\b|token|pass|secret|key|hash|sign|holder|id_?num|teudat|tz\b|mail|phone|mobile|name/i;
+
+/**
+ * A processor callback as the owner's log keeps it: values of sensitive fields (cards, tokens, keys, signatures,
+ * names and contact details) masked, any other run of 9+ digits masked too, and at most 4000 characters.
+ */
+export function redactWebhookBody(raw: string): string {
+  const digits = (v: string) => v.replace(/\d{9,}/g, (d) => `•••${d.slice(-2)}`);
+  const walk = (v: unknown, key = ''): unknown => {
+    if (key && REDACTED_KEY.test(key) && v !== null && typeof v !== 'object') return '•••';
+    if (Array.isArray(v)) return v.map((x) => walk(x));
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
+    return typeof v === 'string' ? digits(v) : v;
+  };
+  let out: string;
+  const text = raw.trim();
+  if (text.startsWith('{') || text.startsWith('[')) {
+    try {
+      out = JSON.stringify(walk(JSON.parse(text)));
+    } catch {
+      out = digits(text);
+    }
+  } else if (/^[^=&\s]+=[^&]*(&[^=&\s]+=[^&]*)*$/.test(text)) {
+    const form = new URLSearchParams(text);
+    const kept = new URLSearchParams();
+    for (const [k, v] of form) kept.append(k, REDACTED_KEY.test(k) ? '•••' : digits(v));
+    out = decodeURIComponent(kept.toString().replace(/\+/g, ' '));
+  } else {
+    out = digits(text);
+  }
+  return out.length > 4000 ? `${out.slice(0, 4000)}…` : out;
 }
 
 /**

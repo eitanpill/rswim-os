@@ -29,6 +29,9 @@ describe('scrubSecrets', () => {
     expect(scrubSecrets(`https://app.example/api/webhooks/ghl/bridge/c-17/${KEY}?x=1`)).toBe(
       'https://app.example/api/webhooks/ghl/bridge/c-17/[token]?x=1',
     );
+    expect(scrubSecrets(`POST /api/webhooks/pay/c-18/${KEY} 200`)).toBe(
+      'POST /api/webhooks/pay/c-18/[token] 200',
+    );
   });
 
   it('removes the keys a sign-in link carries in its query or fragment', () => {

@@ -75,9 +75,11 @@ async function Body({
   const home =
     v.purpose === 'lodging_stay'
       ? null
-      : v.purpose === 'dive_booking' || v.purpose === 'dive_pass'
-        ? '/dive/me'
-        : '/parent/payments';
+      : v.purpose === 'test'
+        ? '/admin/integrations/payments'
+        : v.purpose === 'dive_booking' || v.purpose === 'dive_pass'
+          ? '/dive/me'
+          : '/parent/payments';
   if (v.status === 'paid') {
     return (
       <Notice tone="ok" testId="pay-paid">

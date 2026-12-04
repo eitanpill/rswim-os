@@ -1,8 +1,8 @@
 import { getTranslations } from 'next-intl/server';
-import { paymentConnection } from '@rswim/domain-billing';
+import { paymentConnection, paymentWebhookLogFor, testCheckouts } from '@rswim/domain-billing';
 import { PaymentsConnect } from '@/components/payments-connect';
 import { withSession } from '@/lib/db';
-import { paymentsSandbox, requestOrigin } from '@/lib/payments';
+import { paymentsSandbox } from '@/lib/payments';
 import { requireDivePage } from '../_ui/access';
 import { Hero } from '../_ui/kit';
 
@@ -15,8 +15,11 @@ export default async function DivePaymentsPage({
   await requireDivePage('payments');
   const t = await getTranslations('payments');
   const { p } = await searchParams;
-  const connection = await withSession((tx) => paymentConnection(tx));
-  const origin = await requestOrigin();
+  const { connection, tests, log } = await withSession(async (tx) => ({
+    connection: await paymentConnection(tx),
+    tests: await testCheckouts(tx),
+    log: await paymentWebhookLogFor(tx),
+  }));
   return (
     <div className="flex flex-col gap-5" data-testid="dive-payments">
       <Hero kicker={t('kicker')} title={t('title')} sub={t('subtitleDive')} />
@@ -25,7 +28,8 @@ export default async function DivePaymentsPage({
         chosen={p}
         sandbox={paymentsSandbox()}
         basePath="/dive/payments"
-        webhookUrl={connection ? `${origin}/api/webhooks/pay/${connection.id}` : null}
+        tests={tests}
+        log={log}
       />
     </div>
   );

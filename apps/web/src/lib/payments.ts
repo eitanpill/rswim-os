@@ -45,11 +45,11 @@ export async function requestOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-export function checkoutUrls(origin: string, token: string, connectionId: string) {
+export function checkoutUrls(origin: string, token: string, connectionId: string, urlKey: string) {
   return {
     successUrl: `${origin}/pay/${token}?back=1`,
     cancelUrl: `${origin}/pay/${token}`,
-    notifyUrl: `${origin}/api/webhooks/pay/${connectionId}`,
+    notifyUrl: `${origin}/api/webhooks/pay/${connectionId}/${urlKey}`,
     sandboxUrl: `${origin}/pay/${token}/sandbox`,
   };
 }
@@ -68,7 +68,7 @@ export async function payNow(
   const origin = await requestOrigin();
   return payNowAs(await dbFor(p.orgId), p, input, method, {
     build: gatewayFactory,
-    urls: (token, connectionId) => checkoutUrls(origin, token, connectionId),
+    urls: (token, connectionId, urlKey) => checkoutUrls(origin, token, connectionId, urlKey),
   });
 }
 

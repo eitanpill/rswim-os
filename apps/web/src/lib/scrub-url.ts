@@ -19,6 +19,8 @@ const BRIDGE_HOOK = new RegExp(
   `(${SEP}api${SEP}webhooks${SEP}ghl${SEP}bridge${SEP}${PART}${SEP})${PART}`,
   'g',
 );
+// /api/webhooks/pay/<connection>/<key>
+const PAY_HOOK = new RegExp(`(${SEP}api${SEP}webhooks${SEP}pay${SEP}${PART}${SEP})${PART}`, 'g');
 // ?token_hash=…, ?code=…, ?invite=…, #access_token=…&refresh_token=…
 const KEY_PARAM =
   /([?&#](?:access_token|refresh_token|token_hash|token|code|invite|hub\.verify_token)=)[^&#\s"'<>]+/g;
@@ -30,6 +32,7 @@ export function scrubSecrets(text: string): string {
   return text
     .replace(KEY_PAGE, `$1$2${SCRUBBED}`)
     .replace(BRIDGE_HOOK, `$1${SCRUBBED}`)
+    .replace(PAY_HOOK, `$1${SCRUBBED}`)
     .replace(KEY_PARAM, `$1${SCRUBBED}`);
 }
 

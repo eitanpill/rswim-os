@@ -36,7 +36,7 @@ export async function startPayAction(_: FormState, fd: FormData): Promise<FormSt
   try {
     to = await startCheckoutForToken(await payTokenDb(token.data), token.data, method.data, {
       build: gatewayFactory,
-      urls: (connectionId) => checkoutUrls(origin, token.data, connectionId),
+      urls: (connectionId, urlKey) => checkoutUrls(origin, token.data, connectionId, urlKey),
     });
   } catch (e) {
     const de = toDomainError(e);

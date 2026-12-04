@@ -1,14 +1,26 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { PAYMENT_GATEWAY_KINDS, type PaymentGatewayKind } from '@rswim/contracts';
-import type { PaymentConnectionView } from '@rswim/domain-billing';
+import type {
+  PaymentConnectionView,
+  paymentWebhookLogFor,
+  testCheckouts,
+} from '@rswim/domain-billing';
 import { gatewayLive, PAYMENT_GATEWAYS } from '@rswim/integrations';
 import { Badge, Card, CardTitle } from '@rswim/ui';
 import {
   connectPaymentsAction,
   disconnectPaymentsAction,
   paymentMethodsAction,
+  testPaymentAction,
 } from '@/app/admin/integrations/payments/actions';
-import { ActionButton, ActionForm, CheckboxGroup, Field, SubmitButton } from './form';
+import {
+  ActionButton,
+  ActionForm,
+  CheckboxField,
+  CheckboxGroup,
+  Field,
+  SubmitButton,
+} from './form';
 
 /**
  * The owner connects the business's own processor (the swim school's admin and the dive club's owner screen): which
@@ -19,13 +31,17 @@ export async function PaymentsConnect({
   chosen,
   sandbox,
   basePath,
-  webhookUrl,
+  tests,
+  log,
 }: {
   connection: PaymentConnectionView | null;
   chosen: string | undefined;
   sandbox: boolean;
   basePath: string;
-  webhookUrl: string | null;
+  /** The owner's newest test payments (test mode). */
+  tests: Awaited<ReturnType<typeof testCheckouts>>;
+  /** What the processor's callbacks came to, newest first. */
+  log: Awaited<ReturnType<typeof paymentWebhookLogFor>>;
 }) {
   const t = await getTranslations('payments');
   const format = await getFormatter();
@@ -44,13 +60,23 @@ export async function PaymentsConnect({
         <Card data-testid="payments-status">
           <CardTitle
             aside={
-              <Badge tone={tone[connection.status as keyof typeof tone] ?? 'neutral'}>
-                {t(`status.${connection.status}`)}
-              </Badge>
+              <span className="flex gap-2">
+                {connection.testMode ? (
+                  <Badge tone="warn" data-testid="payments-test-mode">
+                    {t('testMode')}
+                  </Badge>
+                ) : null}
+                <Badge tone={tone[connection.status as keyof typeof tone] ?? 'neutral'}>
+                  {t(`status.${connection.status}`)}
+                </Badge>
+              </span>
             }
           >
             {PAYMENT_GATEWAYS[connection.provider].name}
           </CardTitle>
+          {connection.testMode ? (
+            <p className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm">{t('testModeHint')}</p>
+          ) : null}
           {connection.lastCheckError ? (
             <p
               className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm"
@@ -95,16 +121,32 @@ export async function PaymentsConnect({
                   <SubmitButton variant="secondary">{t('saveMethods')}</SubmitButton>
                 </div>
               </ActionForm>
-              {webhookUrl ? (
-                <div className="mb-3 text-sm">
-                  <p className="text-ink-muted">{t('webhookUrl')}</p>
-                  <p
-                    dir="ltr"
-                    className="break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
-                    data-testid="payments-webhook"
-                  >
-                    {webhookUrl}
-                  </p>
+              {connection.testMode ? (
+                <div className="mb-3 flex flex-col gap-2" data-testid="payments-tests">
+                  <ActionButton action={testPaymentAction} variant="secondary">
+                    {t('testPayment')}
+                  </ActionButton>
+                  {tests.length > 0 ? (
+                    <ul className="text-sm">
+                      {tests.map((c) => (
+                        <li key={c.id} className="flex justify-between gap-3">
+                          <span className="text-ink-muted">
+                            {format.dateTime(c.createdAt, {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })}
+                          </span>
+                          <span>
+                            {c.status === 'paid'
+                              ? t('testPaid')
+                              : c.failureReason
+                                ? t('testFailed')
+                                : t('testOpen')}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
               ) : null}
               <ActionButton
@@ -163,11 +205,54 @@ export async function PaymentsConnect({
             options={methodOptions(spec.methods)}
             defaultValues={spec.methods}
           />
+          {spec.testMode || sandbox ? (
+            <CheckboxField
+              name="testMode"
+              label={t('testModeField')}
+              defaultChecked={
+                connection?.provider === selected ? connection.testMode : !gatewayLive(selected)
+              }
+            />
+          ) : null}
           <div>
             <SubmitButton data-testid="payments-save">{t('save')}</SubmitButton>
           </div>
         </ActionForm>
       </Card>
+
+      {connection ? (
+        <Card data-testid="payments-log">
+          <CardTitle>{t('logTitle')}</CardTitle>
+          {log.length === 0 ? (
+            <p className="text-sm text-ink-muted">{t('logEmpty')}</p>
+          ) : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {log.map((l) => (
+                <li key={l.id}>
+                  <details>
+                    <summary className="flex cursor-pointer justify-between gap-3">
+                      <span>
+                        {t.has(`logOutcome.${l.outcome}`)
+                          ? t(`logOutcome.${l.outcome}`)
+                          : l.outcome}
+                      </span>
+                      <span className="text-ink-muted">
+                        {format.dateTime(l.receivedAt, { dateStyle: 'short', timeStyle: 'medium' })}
+                      </span>
+                    </summary>
+                    <pre
+                      dir="ltr"
+                      className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
+                    >
+                      {l.body}
+                    </pre>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ) : null}
 
       <Card>
         <CardTitle>{t('howTitle')}</CardTitle>
