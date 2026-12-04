@@ -1,10 +1,10 @@
 /**
  * The security headers every response carries (next.config.ts sets them on all paths).
  *
- * Three are rules the browser follows at once. The content policy is sent report-only: the browser blocks nothing
- * and tells /api/csp-report what the policy would have blocked, so it can be tightened and switched on once the
- * reports are quiet. Showing the site inside another site's frame is part of that policy, so it is reported, not
- * blocked, until we know nobody opens it that way (docs/DECISIONS.md, 2026-11-30).
+ * Three are rules the browser follows at once. The content policy is enforced (fix plan, item 14), except two of its
+ * rules that are only reported to /api/csp-report: showing the site inside another site's frame (a business may open
+ * the app inside its CRM) and where a form may send its answer (a payment page). Each will be enforced once its
+ * reports show nobody relies on it (docs/DECISIONS.md, 2026-11-30 and 2026-12-04).
  */
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -29,7 +29,10 @@ const PREVIEW_TOOLBAR: Record<string, string[]> = {
   'frame-src': ['https://vercel.live'],
 };
 
-export function contentSecurityPolicy(env: Env): string {
+/** The rules still only reported, not enforced. */
+const REPORTED_ONLY = ['frame-ancestors', 'form-action'];
+
+function policyDirectives(env: Env): Record<string, string[]> {
   const dev = env.NODE_ENV !== 'production';
   const preview = env.VERCEL_ENV === 'preview';
   const directives: Record<string, string[]> = {
@@ -51,10 +54,27 @@ export function contentSecurityPolicy(env: Env): string {
     for (const [name, sources] of Object.entries(PREVIEW_TOOLBAR))
       directives[name]?.push(...sources);
   }
-  directives['report-uri'] = [CSP_REPORT_PATH];
-  return Object.entries(directives)
+  return directives;
+}
+
+function serialize(directives: Record<string, string[]>): string {
+  return Object.entries({ ...directives, 'report-uri': [CSP_REPORT_PATH] })
     .map(([name, sources]) => `${name} ${sources.join(' ')}`)
     .join('; ');
+}
+
+/** The whole policy, sent report-only: what it would block, the enforced part included, goes to the report. */
+export function contentSecurityPolicy(env: Env): string {
+  return serialize(policyDirectives(env));
+}
+
+/** The part the browser enforces: the whole policy without the rules still only reported. */
+export function enforcedContentSecurityPolicy(env: Env): string {
+  return serialize(
+    Object.fromEntries(
+      Object.entries(policyDirectives(env)).filter(([name]) => !REPORTED_ONLY.includes(name)),
+    ),
+  );
 }
 
 export function securityHeaders(env: Env): { key: string; value: string }[] {
@@ -68,6 +88,7 @@ export function securityHeaders(env: Env): { key: string; value: string }[] {
       key: 'Permissions-Policy',
       value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()',
     },
+    { key: 'Content-Security-Policy', value: enforcedContentSecurityPolicy(env) },
     { key: 'Content-Security-Policy-Report-Only', value: contentSecurityPolicy(env) },
   ];
 }
