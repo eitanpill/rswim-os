@@ -525,7 +525,9 @@ describe('opening the groups the files name', () => {
     await owner((tx) =>
       setupChoice(tx, SetupChoiceInput.parse({ importId: id, key, choice: 'off' })),
     );
-    let { setup, plan } = await owner((tx) => previewSmartImport(tx, id));
+    const closed = await owner((tx) => previewSmartImport(tx, id));
+    let { setup } = closed;
+    const { plan } = closed;
     expect(setup?.groups[1]?.off).toBe(true);
     expect(setup?.venues).toEqual([]);
     expect(plan.issues.filter((i) => i.code === 'unknownGroup')).toHaveLength(2);
