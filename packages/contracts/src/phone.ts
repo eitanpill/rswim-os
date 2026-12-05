@@ -6,6 +6,8 @@ export function toE164IL(input: string): string | null {
   if (/^\+972[2-9]\d{7,8}$/.test(digits)) return digits;
   if (/^972[2-9]\d{7,8}$/.test(digits)) return `+${digits}`;
   if (/^0[2-9]\d{7,8}$/.test(digits)) return `+972${digits.slice(1)}`;
+  // A spreadsheet drops the leading 0 of a number it took for a figure: 9 digits from 5 are a mobile.
+  if (/^5\d{8}$/.test(digits)) return `+972${digits}`;
   return null;
 }
 

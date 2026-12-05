@@ -120,6 +120,51 @@ afterAll(async () => {
 });
 
 describe('reading a workbook', () => {
+  it('reads a sheet kept the way schools keep it: a title, shifted headers, sections and no header row', async () => {
+    // Invented people; the layout is the one a school's Google sheet really had.
+    const book = new ExcelJS.Workbook();
+    book.addWorksheet('רשימה 2026-2027').addRows([
+      ['', '', 'רשימת שחייה 2026-2027'],
+      ['שולם', 'שם הילד', 'שם ההורה', 'טלפון', 'גיל', 'מין', 'סוג מנוי', 'יום ראשון'],
+      ['', '', '', '', '', '', 'קבוצת מתחילים - בנות', '16:20'],
+      [true, 'נועה כהן', 'דנה כהן', 'dana@example.com', '0507100001', 'נקבה', 'שנתי', 1],
+      [false, '', '', '', '', '', '', 2],
+      ['', '', '', '', '', '', 'סוג מנוי', 'יום שני'],
+      ['', '', '', '', '', '', 'קבוצת מתקדמים', '17:00'],
+      [true, 'יואב בר', 'שירה בר', 'shira@example.com', 507100002, 'זכר', 'שנתי', 1],
+    ]);
+    book.addWorksheet('גיליון3').addRows([
+      ['רון לוי', 'מיכל לוי', 'michal@example.com', '0507100003', 'זכר', 7, 'מתחיל'],
+      ['גל לוי', 'מיכל לוי', 'michal@example.com', '0507100003', 'נקבה', 5, 'מתחיל'],
+    ]);
+    const sheets = await readSheets('g.xlsx', new Uint8Array(await book.xlsx.writeBuffer()));
+    const kinds = SMART_KINDS_BY_VERTICAL.swim;
+    const [roster, plain] = sheets.map((s) =>
+      readSheetByRules(kinds, s.table.headers, s.sheetName, s.table.rows),
+    );
+    expect(roster?.kind).toBe('families');
+    expect(roster?.mapping).toMatchObject({
+      '1': 'childFullName',
+      '2': 'parentFullName',
+      '3': 'email',
+      '4': 'phone',
+      '5': 'childGender',
+      '8': 'group',
+    });
+    expect(sheets[0]?.table.rows.map((r) => r[8])).toEqual([
+      'יום ראשון 16:20 קבוצת מתחילים - בנות',
+      'יום שני 17:00 קבוצת מתקדמים',
+    ]);
+    expect(sheets[0]?.rowNumbers).toEqual([4, 8]);
+    expect(plain?.kind).toBe('families');
+    expect(plain?.mapping).toMatchObject({
+      '0': 'childFullName',
+      '1': 'parentFullName',
+      '2': 'email',
+      '3': 'phone',
+      '4': 'childGender',
+    });
+  });
   it('reads every visible sheet with its name and leaves empty sheets out', async () => {
     const sheets = await readSheets('old-system.xlsx', await workbook());
     expect(sheets.map((s) => s.sheetName)).toEqual([
@@ -133,7 +178,11 @@ describe('reading a workbook', () => {
       new TextEncoder().encode('שם הילד,טלפון\nדנה,0501234567\n'),
     );
     expect(csv).toEqual([
-      { sheetName: null, table: { headers: ['שם הילד', 'טלפון'], rows: [['דנה', '0501234567']] } },
+      {
+        sheetName: null,
+        table: { headers: ['שם הילד', 'טלפון'], rows: [['דנה', '0501234567']] },
+        rowNumbers: [2],
+      },
     ]);
     expect(await code(readSheets('a.xls', new Uint8Array([1])))).toBe('imports.errors.format');
     expect(await code(readSheets('a.csv', new TextEncoder().encode('\n\n')))).toBe(

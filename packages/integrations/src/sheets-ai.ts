@@ -52,7 +52,10 @@ name, certLevel = freediving certification level, employmentType = employee or s
 list of standing orders (הוראות קבע) a payment processor already charges each month: amount = the monthly sum,
 chargeDay = the day of the month, cardLast4 = the card's last digits, reference = the processor's number for the
 standing order, status = whether it is still active. A sheet named after a group or a weekday and hour (for example
-"ג' 17:00") usually lists that group's children.
+"ג' 17:00") usually lists that group's children. Headers "#1", "#2", … mean the sheet had no header row: read those
+columns by their samples (a Hebrew sign-up list usually goes child's name, parent's name, email, phone). A column
+headed "קבוצה" may have been filled from the section rows of a roster (a day, an hour and the group's name): it is
+the group. A sheet of names by weekday and hour without phones or emails is a timetable: skip it.
 
 "why" is one short Hebrew sentence for the business owner, in plain words, saying what the sheet looks like and what
 gave it away (for example: "רשימת ילדים והורים: יש עמודות של שם ילד, שם הורה וטלפון."). Never repeat sample values in it.`;

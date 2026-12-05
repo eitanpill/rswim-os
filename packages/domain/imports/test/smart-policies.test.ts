@@ -5,8 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ImportMapping } from '@rswim/contracts';
 import {
+  columnShare,
   combineSheets,
   familyPhones,
+  fitToContent,
+  guessMapping,
   correctSheet,
   planSmart,
   readSheetByRules,
@@ -386,5 +389,90 @@ describe('standing orders in the smart import', () => {
       { families: { ...CTX, families: new Map() } },
     );
     expect([...familyPhones(plan.plans.families)]).toEqual(['+972507300001', '+972507300003']);
+  });
+});
+
+describe('what the cells say (fitToContent)', () => {
+  // A roster whose phone header stands over the emails and whose phones sit under "גיל".
+  const shifted = {
+    headers: ['שם הילד', 'שם ההורה', 'טלפון', 'גיל', '#5'],
+    rows: [
+      ['נועה כהן', 'דנה כהן', 'dana@example.com', '0501111111', 'נקבה'],
+      ['יואב בר', 'שירה בר', 'shira@example.com', '503333333', 'זכר'],
+    ],
+  };
+  it('moves the phone and email to the columns that hold them, and finds the gender', () => {
+    const r = readSheetByRules(['families', 'staff'], shifted.headers, null, shifted.rows);
+    expect(r.kind).toBe('families');
+    expect(r.mapping).toEqual({
+      '0': 'childFullName',
+      '1': 'parentFullName',
+      '2': 'email',
+      '3': 'phone',
+      '4': 'childGender',
+    });
+  });
+  it('keeps a header that its column agrees with, and changes nothing without rows', () => {
+    const m = guessMapping('families', ['טלפון', 'שם ההורה']);
+    expect(fitToContent('families', ['טלפון', 'שם ההורה'], [['0501111111', 'דנה']], m)).toEqual(m);
+    expect(fitToContent('families', ['טלפון'], [], { '0': 'phone' })).toEqual({ '0': 'phone' });
+  });
+  it('leaves a wrong header alone when no column holds better', () => {
+    expect(fitToContent('families', ['טלפון'], [['שלום']], { '0': 'phone' })).toEqual({
+      '0': 'phone',
+    });
+  });
+  it('takes a bare full name for the child where the parent is named', () => {
+    const headers = ['שם מלא', 'שם ההורה', 'טלפון'];
+    const m = fitToContent(
+      'families',
+      headers,
+      [['נועה כהן', 'דנה כהן', '0501111111']],
+      guessMapping('families', headers),
+    );
+    expect(m['0']).toBe('childFullName');
+    expect(m['1']).toBe('parentFullName');
+  });
+  it('reads a list with no headers as child, then parent; one name column is the parent', () => {
+    const rows = [
+      ['נועה כהן', 'דנה כהן', '0501111111', 'יום שלישי 16:20'],
+      ['יואב בר', 'שירה בר', '0503333333', 'מתקדמים, 18:00'],
+    ];
+    const empty = { '0': '', '1': '', '2': '', '3': '' } as ImportMapping;
+    expect(fitToContent('families', ['#1', '#2', '#3', '#4'], rows, empty)).toEqual({
+      '0': 'childFullName',
+      '1': 'parentFullName',
+      '2': 'phone',
+      '3': '',
+    });
+    const one = fitToContent('families', ['#1', '#2'], [['דנה כהן', '0501111111']], {
+      '0': '',
+      '1': '',
+    } as ImportMapping);
+    expect(one).toEqual({ '0': 'parentFullName', '1': 'phone' });
+    const none = fitToContent('families', ['#1'], [['0501111111']], { '0': '' } as ImportMapping);
+    expect(none).toEqual({ '0': 'phone' });
+  });
+  it('fits only the fields a kind has', () => {
+    const m = fitToContent('staff', ['#1', '#2'], [['רון', 'זכר']], {
+      '0': 'fullName',
+      '1': '',
+    } as ImportMapping);
+    expect(m).toEqual({ '0': 'fullName', '1': '' });
+  });
+  it('counts a column of empty cells as holding nothing', () => {
+    expect(columnShare([['', 'x']], 0, () => true)).toBe(0);
+    expect(columnShare([['a']], 1, () => true)).toBe(0);
+    expect(columnShare([['a'], ['b']], 0, (c) => c === 'a')).toBe(0.5);
+  });
+  it('places rows by their number in the sheet when the sheet keeps them', () => {
+    const s = sheet({
+      kind: 'families',
+      headers: ['שם', 'טלפון'],
+      rows: [['דנה', '0502222222']],
+      rowNumbers: [7],
+      mapping: { '0': 'parentFullName', '1': 'phone' },
+    });
+    expect(combineSheets('families', [s]).refs).toEqual([{ sheet: 's1', row: 7 }]);
   });
 });

@@ -146,6 +146,10 @@ describe('phones', () => {
     expect(toE164IL('02-6123456')).toBe('+97226123456');
     expect(toE164IL('12345')).toBeNull();
   });
+  it('reads a mobile a spreadsheet stripped of its leading 0', () => {
+    expect(toE164IL('501234567')).toBe('+972501234567');
+    expect(toE164IL('401234567')).toBeNull();
+  });
   it('validates with a Hebrew error', () => {
     expect(PhoneE164.parse('0501234567')).toBe('+972501234567');
     const r = PhoneE164.safeParse('abc');

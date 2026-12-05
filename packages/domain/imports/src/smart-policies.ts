@@ -5,6 +5,7 @@
  * sheets (two children in two groups' lists) is one family. Nothing here touches the database.
  */
 import { sheetGroupText } from './setup-policies';
+import { isContact } from './layout-policies';
 import {
   IMPORT_FIELDS,
   SHEET_NAME_HINTS,
@@ -19,6 +20,8 @@ import {
   guessMapping,
   headerScore,
   missingFields,
+  parseGender,
+  readEmail,
   planImport,
   type ImportContext,
   type ImportPlan,
@@ -35,6 +38,8 @@ export interface SmartSheet {
   sheetName: string | null;
   headers: string[];
   rows: string[][];
+  /** Each row's number in the sheet, when it is not simply the row after the header (see `shapeSheet`). */
+  rowNumbers?: number[];
   /** How many rows it had, kept once the rows are dropped (after saving). */
   rowCount?: number;
   kind: SmartSheetKind;
@@ -82,14 +87,16 @@ export function sheetFit(
   kind: ImportKind,
   headers: readonly string[],
   sheetName: string | null,
+  rows: readonly (readonly string[])[] = [],
 ): SheetFit {
-  const mapping = guessMapping(kind, headers);
+  const mapping = fitToContent(kind, headers, rows, guessMapping(kind, headers));
   let score = 0;
   const matched: string[] = [];
   for (const [col, field] of Object.entries(mapping)) {
     if (!field) continue;
     const header = headers[Number(col)] as string;
-    score += headerScore(kind, header, field) >= 1000 ? 2 : 1;
+    const exact = headerScore(kind, header, field);
+    score += exact >= 1000 ? 2 : exact > 0 ? 1 : 0;
     if (TELLING[kind].includes(field)) score += 2;
     matched.push(header);
   }
@@ -98,14 +105,93 @@ export function sheetFit(
   return { kind, score, mapping, valid: missingFields(kind, mapping).length === 0, matched };
 }
 
+// ─── What the cells say, where the headers do not ───────────────────────────
+
+/** The share of a column's filled cells (of the first 50 rows) that pass a test; 0 for an empty column. */
+export function columnShare(
+  rows: readonly (readonly string[])[],
+  col: number,
+  test: (cell: string) => boolean,
+): number {
+  const cells = rows
+    .slice(0, 50)
+    .map((r) => r[col] ?? '')
+    .filter(Boolean);
+  return cells.length === 0 ? 0 : cells.filter(test).length / cells.length;
+}
+
+const isPhone = (c: string) => isContact(c) && !readEmail(c);
+const isEmail = (c: string) => readEmail(c) !== null;
+const isGender = (c: string) => parseGender(c) !== null;
+/** A person's name: words only, one to four of them. */
+const isName = (c: string) => /^[\p{L}'׳"״ .-]+$/u.test(c) && c.trim().split(/\s+/).length <= 4;
+
+/** Headers that are a name and say no more: in a sheet that names the parent elsewhere, the child's. */
+const BARE_NAME = new Set(['שם', 'שם מלא', 'שם פרטי ומשפחה', 'name', 'full name']);
+
+/**
+ * Corrects a mapping by what the columns hold, for a sheet whose headers are shifted, missing or absent: a phone, email
+ * or gender field on a column that does not hold them moves to the column that does; a families sheet that names the
+ * parent takes a bare "שם מלא" for the child; and a families sheet with no name header at all reads its first name
+ * columns as the child's, then the parent's (the order of the usual sign-up form).
+ */
+export function fitToContent(
+  kind: ImportKind,
+  headers: readonly string[],
+  rows: readonly (readonly string[])[],
+  mapping: ImportMapping,
+): ImportMapping {
+  if (rows.length === 0) return mapping;
+  const out = { ...mapping };
+  const fields = IMPORT_FIELDS[kind] as readonly string[];
+  const colOf = (f: string) => Object.keys(out).find((c) => out[c] === f);
+  const free = (c: number) => !out[String(c)];
+  const fit = (field: ImportField, test: (cell: string) => boolean) => {
+    if (!fields.includes(field)) return;
+    const shares = headers.map((_, i) => columnShare(rows, i, test));
+    const at = colOf(field);
+    if (at !== undefined && (shares[Number(at)] as number) >= 0.3) return;
+    const better = shares.findIndex((v, i) => v >= 0.6 && free(i));
+    if (better < 0) return;
+    if (at !== undefined) out[at] = '';
+    out[String(better)] = field;
+  };
+  // Twice: a phone header over the emails frees that column for the email only once the phone has moved.
+  for (let pass = 0; pass < 2; pass++) {
+    fit('phone', isPhone);
+    fit('email', isEmail);
+    fit('childGender', isGender);
+  }
+  if (kind !== 'families') return out;
+  const named = (...f: string[]) => f.some((x) => colOf(x) !== undefined);
+  if (named('parentFullName', 'parentFirstName') && !named('childFullName', 'childFirstName')) {
+    const bare = headers.findIndex((h, i) => free(i) && BARE_NAME.has(normalizeHeader(h)));
+    if (bare >= 0) out[String(bare)] = 'childFullName';
+  }
+  if (!named('parentFullName', 'parentFirstName', 'childFullName', 'childFirstName')) {
+    const names = headers
+      .map((_, i) => i)
+      .filter((i) => free(i) && columnShare(rows, i, isName) >= 0.8);
+    const [child, parent] = names;
+    if (parent !== undefined) {
+      out[String(child)] = 'childFullName';
+      out[String(parent)] = 'parentFullName';
+    } else if (child !== undefined) {
+      out[String(child)] = 'parentFullName';
+    }
+  }
+  return out;
+}
+
 /** The rules' reading of a sheet: the best-fitting kind, and whether it is clear enough to stand without Claude. */
 export function readSheetByRules(
   kinds: readonly ImportKind[],
   headers: readonly string[],
   sheetName: string | null,
+  rows: readonly (readonly string[])[] = [],
 ): { kind: SmartSheetKind; mapping: ImportMapping; sure: boolean; matched: string[] } {
   const fits = kinds
-    .map((k) => sheetFit(k, headers, sheetName))
+    .map((k) => sheetFit(k, headers, sheetName, rows))
     .filter((f) => f.valid)
     .sort((a, b) => b.score - a.score);
   const [best, second] = fits;
@@ -153,7 +239,7 @@ export function withVerdict(
   }
   const kind = verdict.kind as SmartSheetKind;
   if (kind === 'skip') return { ...sheet, kind, by: 'ai', why, matched: [] };
-  const base = guessMapping(kind, sheet.headers);
+  const base = fitToContent(kind, sheet.headers, sheet.rows, guessMapping(kind, sheet.headers));
   return {
     ...sheet,
     kind,
@@ -191,7 +277,7 @@ export function correctSheet(
   }
   const mapping =
     kind !== sheet.kind
-      ? guessMapping(kind, sheet.headers)
+      ? fitToContent(kind, sheet.headers, sheet.rows, guessMapping(kind, sheet.headers))
       : columns === null
         ? sheet.mapping
         : cleanMapping(kind, width, columns);
@@ -249,7 +335,7 @@ export function combineSheets(
           return r[col] ?? '';
         }),
       );
-      refs.push({ sheet: sheet.key, row: i + 2 });
+      refs.push({ sheet: sheet.key, row: sheet.rowNumbers?.[i] ?? i + 2 });
     });
   }
   return { rows, mapping, refs };

@@ -5,7 +5,8 @@
  */
 import ExcelJS from 'exceljs';
 import { IMPORT_MAX_ROWS, UPLOAD_MAX_BYTES } from '@rswim/contracts';
-import { DomainError, toDomainError } from '@rswim/domain-core';
+import { DomainError } from '@rswim/domain-core';
+import { shapeSheet } from './layout-policies';
 
 export interface Table {
   headers: string[];
@@ -160,12 +161,15 @@ export interface NamedTable {
   /** The worksheet's name in a workbook; null for a CSV file or a Google sheet. */
   sheetName: string | null;
   table: Table;
+  /** Each row's number in the sheet (a title above the header and empty seats are not rows of the table). */
+  rowNumbers?: number[];
 }
 
 /**
  * Reads every sheet of an uploaded file for the smart import: each worksheet of an .xlsx file, or the one table of a
- * CSV. Empty sheets are left out; a file with nothing in any sheet is refused. Row limits are checked by the caller
- * across the whole upload.
+ * CSV, shaped as people keep them (`shapeSheet`: a title above the header, no header row, a roster in sections).
+ * Empty sheets are left out; a file with nothing in any sheet is refused. Row limits are checked by the caller across
+ * the whole upload.
  */
 export async function readSheets(fileName: string, bytes: Uint8Array): Promise<NamedTable[]> {
   if (/\.(xls|numbers|ods)$/i.test(fileName)) throw new DomainError('imports.errors.format');
@@ -174,12 +178,14 @@ export async function readSheets(fileName: string, bytes: Uint8Array): Promise<N
     : [{ name: null as string | null, rows: parseCsv(decodeText(bytes)) }];
   const out: NamedTable[] = [];
   for (const sheet of raw) {
-    try {
-      out.push({ sheetName: sheet.name, table: toTable(sheet.rows, Infinity) });
-    } catch (e) {
-      // An empty sheet (a cover page, a blank tab) is simply not offered.
-      if (toDomainError(e)?.code !== 'imports.errors.empty') throw e;
-    }
+    const shaped = shapeSheet(sheet.rows);
+    // An empty sheet (a cover page, a blank tab) is simply not offered.
+    if (!shaped) continue;
+    out.push({
+      sheetName: sheet.name,
+      table: { headers: shaped.headers, rows: shaped.rows },
+      rowNumbers: shaped.rowNumbers,
+    });
   }
   if (out.length === 0) throw new DomainError('imports.errors.empty');
   return out;
