@@ -252,7 +252,8 @@ test('AC: the smart import joins two parents and a row without a phone, and the 
   await expect(questions).toContainText('שקדי');
   await questions.getByRole('button', { name: 'לא' }).click();
   await expect(questions).toContainText('ענית לא');
-  await expect(page.getByTestId('smart-summary')).toContainText('2 משפחות');
+  // Apart, the row has no phone to reach the family by: it is left out, with its child.
+  await expect(page.getByTestId('smart-summary')).toContainText('משפחה אחת, ילד אחד');
 
   await page.getByTestId('smart-discard').click();
   await expect(page.getByTestId('smart-upload')).toBeVisible();
