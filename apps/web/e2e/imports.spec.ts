@@ -17,7 +17,13 @@ function csv(rows: string[][]): Buffer {
   return Buffer.from(`\uFEFF${rows.map((r) => r.join(',')).join('\r\n')}\r\n`, 'utf8');
 }
 
+/** The one-file-by-kind upload sits in a closed section under the smart upload. */
+async function openByKind(page: Page) {
+  await page.getByTestId('import-by-kind').locator('summary').click();
+}
+
 async function upload(page: Page, kind: string, name: string, body: Buffer) {
+  await openByKind(page);
   const form = page.getByTestId('import-upload');
   await form.getByLabel('מה יש בקובץ?').selectOption({ label: kind });
   await form
@@ -32,6 +38,7 @@ test('a file over the size limit is turned down in the browser, with the reason'
 }) => {
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/import');
+  await openByKind(page);
   const form = page.getByTestId('import-upload');
   const file = form.getByLabel('קובץ אקסל או CSV');
   await file.setInputFiles({
@@ -130,4 +137,74 @@ test('AC: a freediving club imports its divers and takes them back', async ({ pa
 
   await page.getByTestId('import-undo').click();
   await expect(page.getByTestId('import-result')).toContainText('2 נמחקו');
+});
+
+test('AC: the smart import reads several files and brings everyone in together', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  page.on('dialog', (d) => void d.accept());
+  const [p1, p2, p3] = phones() as [string, string, string];
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/import');
+  await page
+    .getByTestId('smart-upload')
+    .locator('input[type=file]')
+    .setInputFiles([
+      {
+        name: 'tuesday.csv',
+        mimeType: 'text/csv',
+        buffer: csv([
+          ['שם הילד', 'שם הורה', 'טלפון'],
+          ['נועה חכמה', 'רותם חכמה', p1],
+          ['עומר חכם', 'שירן חכם', p2],
+        ]),
+      },
+      {
+        name: 'wednesday.csv',
+        mimeType: 'text/csv',
+        buffer: csv([
+          ['טלפון', 'שם הילד'],
+          [p1, 'יואב חכמה'],
+        ]),
+      },
+      {
+        name: 'team.csv',
+        mimeType: 'text/csv',
+        buffer: csv([
+          ['שם מלא', 'נייד'],
+          ['דנה חכמה', p3],
+        ]),
+      },
+      {
+        name: 'prices.csv',
+        mimeType: 'text/csv',
+        buffer: csv([
+          ['מסלול', 'מחיר'],
+          ['פעם בשבוע', '320'],
+        ]),
+      },
+    ]);
+  await page.getByTestId('smart-upload-submit').click();
+  await expect(page.getByTestId('smart-draft')).toBeVisible();
+  // One family with a child in each group's file, one more family, the team, and the price list left out.
+  await expect(page.getByTestId('smart-summary')).toContainText('2 משפחות');
+  await expect(page.getByTestId('smart-summary')).toContainText('3 ילדים');
+  await expect(page.getByTestId('smart-summary')).toContainText('איש צוות אחד');
+  await expect(page.getByTestId('smart-kind-select-s4')).toHaveValue('skip');
+
+  // The owner decides the team file is not for now.
+  await page.getByTestId('smart-kind-select-s3').selectOption('skip');
+  await page.getByTestId('smart-kind-save-s3').click();
+  await expect(page.getByTestId('smart-summary')).not.toContainText('צוות');
+
+  await page.getByTestId('smart-commit-submit').click();
+  await expect(page.getByTestId('smart-done')).toBeVisible();
+  await expect(page.getByTestId('smart-result')).toContainText('2 משפחות');
+  await expect(page.getByTestId('import-mandates-summary')).toContainText('עוד לא: 2');
+
+  await page.getByTestId('smart-undo').click();
+  await expect(page.getByTestId('smart-result')).toContainText('2 נמחקו');
+  await page.goto('/admin/import');
+  await expect(page.getByTestId('smart-history').locator('li').first()).toContainText('בוטל');
 });

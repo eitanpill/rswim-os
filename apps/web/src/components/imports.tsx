@@ -13,6 +13,7 @@ import {
   importMandates,
   listImports,
   previewImport,
+  getSmartImport,
   type ImportRun,
   type Issue,
 } from '@rswim/domain-imports';
@@ -22,7 +23,6 @@ import { withSession } from '@/lib/db';
 import {
   commitImportAction,
   discardImportAction,
-  requestMandatesAction,
   saveMappingAction,
   undoImportAction,
   uploadImportAction,
@@ -36,8 +36,9 @@ import {
   SelectField,
   SubmitButton,
 } from './form';
+import { SmartDone, SmartDraft, SmartHistory, SmartUpload } from './smart-import';
 
-type Base = '/admin/import' | '/dive/import';
+import { MandatesCard, type Base } from './import-mandates';
 
 const STATUS_TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = {
   draft: 'warn',
@@ -55,37 +56,43 @@ export async function ImportHome({ base, kinds }: { base: Base; kinds: readonly 
     <>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4" data-testid="import-home">
-        <Card>
-          <CardTitle>{t('upload.title')}</CardTitle>
-          <ActionForm action={uploadImportAction} testId="import-upload">
-            <input type="hidden" name="base" value={base} />
-            <SelectField
-              name="kind"
-              label={t('upload.kind')}
-              options={kinds.map((k) => ({ value: k, label: t(`kinds.${k}`) }))}
-            />
-            <FileField
-              name="file"
-              accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              label={t('upload.file')}
-              hint={t('upload.fileHint', { max: IMPORT_MAX_ROWS })}
-              maxBytes={UPLOAD_MAX_BYTES}
-              tooBig={t('errors.tooLarge')}
-              className="py-2 text-sm"
-            />
-            <Field
-              name="sheetUrl"
-              label={t('upload.sheet')}
-              hint={t('upload.sheetHint')}
-              dir="ltr"
-              placeholder="https://docs.google.com/spreadsheets/d/…"
-            />
-            <p className="text-xs text-ink-muted">{t('upload.privacy')}</p>
-            <div>
-              <SubmitButton data-testid="import-upload-submit">{t('upload.submit')}</SubmitButton>
-            </div>
-          </ActionForm>
-        </Card>
+        <SmartUpload base={base} />
+        <SmartHistory base={base} />
+        <details className="rounded-3xl border border-line/70 p-4" data-testid="import-by-kind">
+          <summary className="cursor-pointer font-medium">{t('upload.byKind')}</summary>
+          <p className="mt-1 text-sm text-ink-muted">{t('upload.byKindHint')}</p>
+          <Card className="mt-3">
+            <CardTitle>{t('upload.title')}</CardTitle>
+            <ActionForm action={uploadImportAction} testId="import-upload">
+              <input type="hidden" name="base" value={base} />
+              <SelectField
+                name="kind"
+                label={t('upload.kind')}
+                options={kinds.map((k) => ({ value: k, label: t(`kinds.${k}`) }))}
+              />
+              <FileField
+                name="file"
+                accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                label={t('upload.file')}
+                hint={t('upload.fileHint', { max: IMPORT_MAX_ROWS })}
+                maxBytes={UPLOAD_MAX_BYTES}
+                tooBig={t('errors.tooLarge')}
+                className="py-2 text-sm"
+              />
+              <Field
+                name="sheetUrl"
+                label={t('upload.sheet')}
+                hint={t('upload.sheetHint')}
+                dir="ltr"
+                placeholder="https://docs.google.com/spreadsheets/d/…"
+              />
+              <p className="text-xs text-ink-muted">{t('upload.privacy')}</p>
+              <div>
+                <SubmitButton data-testid="import-upload-submit">{t('upload.submit')}</SubmitButton>
+              </div>
+            </ActionForm>
+          </Card>
+        </details>
 
         <Card>
           <CardTitle>{t('history')}</CardTitle>
@@ -127,7 +134,16 @@ export async function ImportHome({ base, kinds }: { base: Base; kinds: readonly 
 export async function ImportRunView({ base, id }: { base: Base; id: string }) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const run = await withSession((tx) => getImport(tx, id));
-  if (!run || !['draft', 'succeeded', 'undone'].includes(run.status)) notFound();
+  if (!run) {
+    const smart = await withSession((tx) => getSmartImport(tx, id));
+    if (!smart || !['draft', 'succeeded', 'undone'].includes(smart.status)) notFound();
+    return smart.status === 'draft' ? (
+      <SmartDraft base={base} id={id} />
+    ) : (
+      <SmartDone base={base} run={smart} />
+    );
+  }
+  if (!['draft', 'succeeded', 'undone'].includes(run.status)) notFound();
   return run.status === 'draft' ? <Draft base={base} id={id} /> : <Done base={base} run={run} />;
 }
 
@@ -360,7 +376,6 @@ async function Done({ base, run }: { base: Base; run: ImportRun }) {
   const undoBy = run.committedAt
     ? new Date(run.committedAt.getTime() + IMPORT_UNDO_HOURS * 3_600_000)
     : null;
-  const byState = (state: string) => mandates.filter((m) => m.state === state).length;
   return (
     <>
       <PageHeader
@@ -427,47 +442,7 @@ async function Done({ base, run }: { base: Base; run: ImportRun }) {
           </Card>
         ) : null}
 
-        {mandates.length ? (
-          <Card>
-            <CardTitle>{t('mandates.title')}</CardTitle>
-            <p className="mb-3 text-sm text-ink-muted">{t('mandates.hint')}</p>
-            <p className="mb-3 text-sm" data-testid="import-mandates-summary">
-              {t('mandates.summary', {
-                signed: byState('signed'),
-                sent: byState('sent'),
-                none: byState('none'),
-              })}
-            </p>
-            {byState('none') ? (
-              <ActionButton
-                action={requestMandatesAction}
-                fields={{ base, importId: run.id }}
-                data-testid="import-mandates-send"
-              >
-                {t('mandates.send', { count: byState('none') })}
-              </ActionButton>
-            ) : null}
-            <ul className="mt-3 divide-y divide-line text-sm" data-testid="import-mandates">
-              {mandates.map((m) => (
-                <li key={m.householdId} className="flex items-center justify-between gap-2 py-2">
-                  <span className="min-w-0 truncate" dir="auto">
-                    {m.name}
-                    {m.phone ? (
-                      <span className="ms-2 text-ink-muted" dir="ltr">
-                        {m.phone}
-                      </span>
-                    ) : null}
-                  </span>
-                  <Badge
-                    tone={m.state === 'signed' ? 'ok' : m.state === 'sent' ? 'warn' : 'neutral'}
-                  >
-                    {t(`mandates.state.${m.state}`)}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        ) : null}
+        <MandatesCard base={base} importId={run.id} mandates={mandates} />
 
         <div>
           <Link href={base} className="text-sm font-medium text-brand-ink">

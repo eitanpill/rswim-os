@@ -7,25 +7,41 @@
  */
 import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
-import { IMPORT_KINDS_BY_VERTICAL, ImportKind, UPLOAD_MAX_BYTES } from '@rswim/contracts';
+import {
+  IMPORT_KINDS_BY_VERTICAL,
+  ImportKind,
+  SMART_MAX_FILES,
+  SMART_MAX_ROWS,
+  UPLOAD_MAX_BYTES,
+} from '@rswim/contracts';
 import { DomainError, toDomainError } from '@rswim/domain-core';
 import {
   CommitInput,
   commitImport,
+  commitSmartImport,
   createImportDraft,
+  createSmartDraft,
   discardImport,
+  discardSmartImport,
   fetchSheet,
   MappingInput,
+  readSheets,
   readTable,
   requestMandates,
   saveMapping,
+  saveSmartSheet,
+  SmartCommitInput,
+  SmartSheetInput,
   undoImport,
+  undoSmartImport,
+  type NamedTable,
+  type SmartSheet,
   type Table,
 } from '@rswim/domain-imports';
 import { chosenFile } from './dive-files';
 import type { FormState } from './form-state';
 import { runForm } from './forms';
-import { suggestMapping } from './imports';
+import { readSmartUpload, suggestMapping } from './imports';
 import { requestOrigin } from './payments';
 import { getSession } from './auth/session';
 
@@ -144,6 +160,96 @@ export async function requestMandatesAction(_: FormState, fd: FormData) {
     {
       revalidate: `${to}/${String(fd.get('importId'))}`,
       success: (n, tr) => tr('imports.mandates.sent', { count: n }),
+    },
+  );
+}
+
+// ─── The smart import ───────────────────────────────────────────────────────
+
+/** Every chosen file and the sheet link, read into sheets before any database work. */
+async function readSmartSources(fd: FormData) {
+  const files = fd.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
+  const link = String(fd.get('sheetUrl') ?? '').trim();
+  if (files.length === 0 && !link) throw new DomainError('imports.errors.noFile');
+  if (files.length > SMART_MAX_FILES) {
+    throw new DomainError('imports.errors.tooManyFiles', { max: SMART_MAX_FILES });
+  }
+  const total = files.reduce((a, f) => a + f.size, 0);
+  if (total > UPLOAD_MAX_BYTES) throw new DomainError('imports.errors.tooLarge');
+  const out: { fileName: string; sheets: NamedTable[] }[] = [];
+  for (const file of files) {
+    out.push({
+      fileName: file.name,
+      sheets: await readSheets(file.name, new Uint8Array(await file.arrayBuffer())),
+    });
+  }
+  if (link) {
+    out.push({
+      fileName: 'Google Sheets',
+      sheets: [{ sheetName: null, table: await fetchSheet(link, fetch, SMART_MAX_ROWS) }],
+    });
+  }
+  return out;
+}
+
+export async function uploadSmartImportAction(_: FormState, fd: FormData): Promise<FormState> {
+  const t = await getTranslations();
+  const session = await getSession();
+  let sheets: SmartSheet[];
+  let fileNames: string[];
+  try {
+    const sources = await readSmartSources(fd);
+    fileNames = sources.map((s) => s.fileName);
+    sheets = await readSmartUpload(session?.vertical ?? 'swim', sources);
+  } catch (e) {
+    const de = toDomainError(e);
+    if (!de) throw e;
+    return { ok: false, errors: {}, message: t(de.code, de.params) };
+  }
+  const to = base(fd);
+  return runForm(fd, z.object({}), (tx, ctx) => createSmartDraft(tx, ctx, { fileNames, sheets }), {
+    redirectTo: (id) => `${to}/${id}`,
+  });
+}
+
+export async function saveSmartSheetAction(_: FormState, fd: FormData) {
+  const to = base(fd);
+  return runForm(fd, SmartSheetInput, (tx, _ctx, input) => saveSmartSheet(tx, input), {
+    revalidate: `${to}/${String(fd.get('importId'))}`,
+  });
+}
+
+export async function discardSmartImportAction(_: FormState, fd: FormData) {
+  const to = base(fd);
+  return runForm(
+    fd,
+    z.object({ importId: z.uuid() }),
+    (tx, _ctx, { importId }) => discardSmartImport(tx, importId),
+    { redirectTo: () => to },
+  );
+}
+
+export async function commitSmartImportAction(_: FormState, fd: FormData) {
+  const to = base(fd);
+  const t = await getTranslations('imports');
+  return runForm(
+    fd,
+    SmartCommitInput,
+    (tx, ctx, input) =>
+      commitSmartImport(tx, ctx, input, { balanceDescription: t('balanceEntry') }),
+    { revalidate: [to, `${to}/${String(fd.get('importId'))}`], success: 'imports.saved' },
+  );
+}
+
+export async function undoSmartImportAction(_: FormState, fd: FormData) {
+  const to = base(fd);
+  return runForm(
+    fd,
+    z.object({ importId: z.uuid() }),
+    (tx, _ctx, { importId }) => undoSmartImport(tx, importId),
+    {
+      revalidate: [to, `${to}/${String(fd.get('importId'))}`],
+      success: (r, tr) => tr('imports.undone', { removed: r.removed, kept: r.kept }),
     },
   );
 }
