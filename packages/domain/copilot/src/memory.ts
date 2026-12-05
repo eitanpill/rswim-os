@@ -10,6 +10,7 @@
  * The chat reads all three through its tools; the owner archives a memory that is wrong or no longer true.
  */
 import {
+  IMPORT_UNDO_HOURS,
   RememberInput,
   type MemoryKind,
   type MemorySource,
@@ -138,7 +139,8 @@ export async function monthReport(tx: Tx, period: string): Promise<MonthReport> 
 /**
  * Records what happened in the business since the last sweep, each event once (`source_ref`): lessons cancelled by a
  * closure, a substitute search once it ended, a published price list, and a group that opened or closed (a group moved
- * to another venue is neither). Groups that existed from the school's first day are not news.
+ * to another venue is neither), and a saved import from the previous system. Groups that existed from the school's
+ * first day are not news.
  */
 export async function sweepEvents(tx: Tx, ctx: ServiceContext, today: string): Promise<number> {
   const since = sql`(${today}::date - ${SWEEP_DAYS}::int)`;
@@ -205,6 +207,20 @@ export async function sweepEvents(tx: Tx, ctx: ServiceContext, today: string): P
         from class_templates t join venues v on v.id = t.venue_id
         where t.cohort_id is null and t.effective_to between ${since} and ${today}::date
           and not exists (select 1 from class_templates o where ${sameGroup} and o.effective_from = t.effective_to)`,
+  );
+  // A saved import from the previous system (the smart import, or one file), once it can no longer be taken back.
+  n += await insert(
+    sql`select 'school' subject_type, null::uuid subject_id, null subject_label,
+               (r.committed_at at time zone 'Asia/Jerusalem')::date happened_on, 'import:' || r.id source_ref,
+               jsonb_build_object('code', ${code('import')}, 'params', jsonb_build_object(
+                 'families', coalesce((r.stats ->> 'families')::int, 0),
+                 'children', coalesce((r.stats ->> 'children')::int, 0),
+                 'staff', coalesce((r.stats ->> 'staff')::int, 0),
+                 'groups', coalesce((r.stats ->> 'groupsOpened')::int, 0))) summary
+        from import_runs r
+        where r.provider in ('file', 'files') and r.status = 'succeeded'
+          and r.committed_at < now() - ${`${IMPORT_UNDO_HOURS} hours`}::interval
+          and (r.committed_at at time zone 'Asia/Jerusalem')::date between ${since} and ${today}::date`,
   );
   return n;
 }

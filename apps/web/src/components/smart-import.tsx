@@ -44,6 +44,7 @@ import {
   SelectField,
   SubmitButton,
 } from './form';
+import { ImportNext, ImportQuestions } from './import-brain';
 import { MandatesCard, type Base } from './import-mandates';
 
 /** "Upload everything": one or several files, or a shared sheet, and the system tells what each holds. */
@@ -526,6 +527,8 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
           <p className="mt-3 text-sm text-ink-muted">{t('smart.reviewHint')}</p>
         </Card>
 
+        <ImportQuestions base={base} importId={run.id} />
+
         {run.sheets.map((s) => (
           <SheetCard
             key={s.key}
@@ -669,6 +672,10 @@ export async function SmartDone({ base, run }: { base: Base; run: SmartRun }) {
             <CardTitle>{t('result.issues')}</CardTitle>
             <SmartIssues issues={run.report} sheets={run.sheets} />
           </Card>
+        ) : null}
+
+        {run.status === 'succeeded' ? (
+          <ImportNext base={base} importId={run.id} created={run.created} />
         ) : null}
 
         <MandatesCard base={base} importId={run.id} mandates={mandates} />

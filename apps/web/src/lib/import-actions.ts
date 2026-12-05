@@ -6,6 +6,7 @@
  * to sign a new standing order.
  */
 import { getTranslations } from 'next-intl/server';
+import '@/lib/brain-modules';
 import { z } from 'zod';
 import {
   IMPORT_KINDS_BY_VERTICAL,
@@ -15,9 +16,14 @@ import {
   UPLOAD_MAX_BYTES,
 } from '@rswim/contracts';
 import { DomainError, toDomainError } from '@rswim/domain-core';
+import { confirmCopilotAction, dismissCopilotAction } from '@rswim/domain-copilot';
 import {
+  askImportQuestions,
+  closeImportQuestions,
   CommitInput,
   commitImport,
+  getSmartImport,
+  proposeImportFollowups,
   commitSmartImport,
   createImportDraft,
   createSmartDraft,
@@ -211,16 +217,30 @@ export async function uploadSmartImportAction(_: FormState, fd: FormData): Promi
     return { ok: false, errors: {}, message: t(de.code, de.params) };
   }
   const to = base(fd);
-  return runForm(fd, z.object({}), (tx, ctx) => createSmartDraft(tx, ctx, { fileNames, sheets }), {
-    redirectTo: (id) => `${to}/${id}`,
-  });
+  return runForm(
+    fd,
+    z.object({}),
+    async (tx, ctx) => {
+      const id = await createSmartDraft(tx, ctx, { fileNames, sheets });
+      // What the plan guessed goes to the owner as questions (here and on her WhatsApp).
+      await askImportQuestions(tx, ctx, id);
+      return id;
+    },
+    { redirectTo: (id) => `${to}/${id}` },
+  );
 }
 
 export async function saveSmartSheetAction(_: FormState, fd: FormData) {
   const to = base(fd);
-  return runForm(fd, SmartSheetInput, (tx, _ctx, input) => saveSmartSheet(tx, input), {
-    revalidate: `${to}/${String(fd.get('importId'))}`,
-  });
+  return runForm(
+    fd,
+    SmartSheetInput,
+    async (tx, ctx, input) => {
+      await saveSmartSheet(tx, input);
+      await askImportQuestions(tx, ctx, input.importId);
+    },
+    { revalidate: `${to}/${String(fd.get('importId'))}` },
+  );
 }
 
 export async function discardSmartImportAction(_: FormState, fd: FormData) {
@@ -228,7 +248,10 @@ export async function discardSmartImportAction(_: FormState, fd: FormData) {
   return runForm(
     fd,
     z.object({ importId: z.uuid() }),
-    (tx, _ctx, { importId }) => discardSmartImport(tx, importId),
+    async (tx, _ctx, { importId }) => {
+      await discardSmartImport(tx, importId);
+      await closeImportQuestions(tx, importId);
+    },
     { redirectTo: () => to },
   );
 }
@@ -239,8 +262,14 @@ export async function commitSmartImportAction(_: FormState, fd: FormData) {
   return runForm(
     fd,
     SmartCommitInput,
-    (tx, ctx, input) =>
-      commitSmartImport(tx, ctx, input, { balanceDescription: t('balanceEntry') }),
+    async (tx, ctx, input) => {
+      const r = await commitSmartImport(tx, ctx, input, { balanceDescription: t('balanceEntry') });
+      // The questions nobody answered close with the guess standing; the brain proposes what comes next.
+      await closeImportQuestions(tx, input.importId);
+      const run = await getSmartImport(tx, input.importId);
+      if (run) await proposeImportFollowups(tx, ctx, run);
+      return r;
+    },
     { revalidate: [to, `${to}/${String(fd.get('importId'))}`], success: 'imports.saved' },
   );
 }
@@ -270,4 +299,19 @@ export async function setupChoiceAction(_: FormState, fd: FormData) {
   return runForm(fd, SetupChoiceInput, (tx, _ctx, input) => setupChoice(tx, input), {
     revalidate: `${to}/${String(fd.get('importId'))}`,
   });
+}
+
+/** The owner answers one of the brain's questions about a draft, or decides a follow-up of a saved import. */
+export async function importBrainAction(_: FormState, fd: FormData) {
+  const to = base(fd);
+  return runForm(
+    fd,
+    z.object({ importId: z.uuid(), actionId: z.uuid(), answer: z.enum(['yes', 'no']) }),
+    async (tx, ctx, { actionId, answer }) => {
+      if (answer === 'no') return dismissCopilotAction(tx, ctx, actionId);
+      const r = await confirmCopilotAction(tx, ctx, actionId);
+      if (r.status === 'failed') throw new DomainError(r.code, r.params);
+    },
+    { revalidate: [`${to}/${String(fd.get('importId'))}`, '/admin/brain'] },
+  );
 }

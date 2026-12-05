@@ -262,6 +262,9 @@ importers:
       '@rswim/domain-enrollment':
         specifier: workspace:*
         version: link:../../packages/domain/enrollment
+      '@rswim/domain-imports':
+        specifier: workspace:*
+        version: link:../../packages/domain/imports
       '@rswim/domain-institutions':
         specifier: workspace:*
         version: link:../../packages/domain/institutions
@@ -853,6 +856,9 @@ importers:
       '@rswim/domain-billing':
         specifier: workspace:*
         version: link:../billing
+      '@rswim/domain-copilot':
+        specifier: workspace:*
+        version: link:../copilot
       '@rswim/domain-core':
         specifier: workspace:*
         version: link:../core

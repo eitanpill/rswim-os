@@ -35,6 +35,7 @@ describe('readGroupText', () => {
       staffId: null,
       levelName: 'מתקדמים',
       staffName: null,
+      staffWord: null,
     });
   });
 
@@ -44,10 +45,15 @@ describe('readGroupText', () => {
       startsAt: '09:30',
       staffId: 's1',
       staffName: 'דנה לוי',
+      // Read from the first name alone: the brain asks the owner.
+      staffWord: 'דנה',
       venueId: null,
       venueName: null,
     });
-    expect(readGroupText('שבת 10:00 יוסי כהן', KNOWN).staffId).toBe('s2');
+    expect(readGroupText('שבת 10:00 יוסי כהן', KNOWN)).toMatchObject({
+      staffId: 's2',
+      staffWord: null,
+    });
     // Two instructors called יוסי: the first name alone names nobody, and is left as the place's words.
     expect(readGroupText('ראשון 10:00 יוסי', KNOWN)).toMatchObject({
       staffId: null,
@@ -153,5 +159,17 @@ describe('sheetGroupText', () => {
     expect(sheetGroupText('17.00')).toBe('17.00');
     expect(sheetGroupText('הורים')).toBeNull();
     expect(sheetGroupText(null)).toBeNull();
+  });
+});
+
+describe('the instructor the owner said is someone else', () => {
+  it('opens the group without the instructor read from a first name', () => {
+    const text = "ד' 16:00 גבעת זאב דנה";
+    const guessed = planSetup([{ text, children: 2 }], KNOWN);
+    expect(guessed.groups[0]).toMatchObject({ staffId: 's1', staffWord: 'דנה' });
+    const no = planSetup([{ text, children: 2 }], KNOWN, new Set(), new Set([groupKey(text)]));
+    expect(no.groups[0]).toMatchObject({ staffId: null, staffName: null, staffWord: null });
+    // The rest of the reading stands.
+    expect(no.groups[0]).toMatchObject({ weekday: 3, startsAt: '16:00', venueId: 'v1' });
   });
 });

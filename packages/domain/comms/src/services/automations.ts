@@ -260,6 +260,11 @@ export const RESOLVERS: Record<string, Resolver> = {
       },
     ];
   },
+  // The families an import brought in hear that the app is theirs (the smart import's stage 4).
+  'people.app_invited': async (_tx, raw) => {
+    const p = z.looseObject({ householdId: uuid, url: z.string() }).parse(raw);
+    return [{ key: p.householdId, householdId: p.householdId, vars: () => ({ url: p.url }) }];
+  },
   'billing.mandate_requested': async (_tx, raw) => {
     const p = z.looseObject({ householdId: uuid, url: z.string() }).parse(raw);
     return [{ key: p.householdId, householdId: p.householdId, vars: () => ({ url: p.url }) }];

@@ -16,9 +16,13 @@ import {
   sendMonthlyReport,
   sendWeeklyCoach,
 } from '@rswim/domain-copilot';
+import { registerImportActions } from '@rswim/domain-imports';
 import { todayIL } from '@rswim/domain-scheduling';
 import { getDb, inngest } from '../client';
-import { ownerCopilotModel } from '../providers';
+import { ownerCopilotModel, publicUrl } from '../providers';
+
+// The smart import's questions and follow-ups are answered from the owner's WhatsApp too ("כן 12").
+registerImportActions(publicUrl);
 
 const allOrgs = () =>
   asPlatform(getDb(), async (tx) =>

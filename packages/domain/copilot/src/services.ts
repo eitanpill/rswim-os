@@ -54,7 +54,12 @@ import {
   type CopilotTool,
   type CopilotTraceStep,
 } from '@rswim/integrations';
-import { actionHandler, type ModuleResults } from './action-handlers';
+import {
+  actionHandler,
+  isModuleKind,
+  type ModuleKind,
+  type ModuleResults,
+} from './action-handlers';
 import { gateFor, getAgentSettings } from './agent';
 import { approvalText, type GateDecision } from './agent-policies';
 import { sendLeadFollowUp } from './lead-followup';
@@ -1167,7 +1172,9 @@ async function apply(tx: Tx, ctx: ServiceContext, a: typeof copilotActions.$infe
     case 'lead_followup':
       return sendLeadFollowUp(tx, ctx, a.params as ProposalParams['lead_followup']);
     case 'book_lodging':
-      return actionHandler('book_lodging').execute(
+    case 'import_question':
+    case 'import_followup':
+      return actionHandler(a.kind as ModuleKind).execute(
         tx,
         ctx,
         a.params as ProposalParams['book_lodging'],
@@ -1244,7 +1251,8 @@ export async function dismissCopilotAction(
   id: string,
   reason: DismissReason | null = null,
 ) {
-  await loadAction(tx, id, 'dismiss');
+  const a = await loadAction(tx, id, 'dismiss');
+  if (isModuleKind(a.kind)) await actionHandler(a.kind).dismissed?.(tx, ctx, a.params as never);
   await tx
     .update(copilotActions)
     .set({

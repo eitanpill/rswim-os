@@ -118,6 +118,8 @@ const EVENT_TEXT: Record<Locale, Record<MemoryEventKind, string>> = {
     price_list: 'מחירון חדש "{name}" מ-{from}',
     group_opened: 'נפתחה קבוצה חדשה: {group} ב{venue}, מ-{from}',
     group_closed: 'הקבוצה {group} ב{venue} נסגרה ב-{until}',
+    import:
+      'ייבוא מהמערכת הקודמת: {families} משפחות, {children} ילדים, {staff} אנשי צוות, {groups} קבוצות חדשות',
   },
   en: {
     closure: 'Lessons cancelled {from}–{until} at {venue}: {reason} ({sessions} lessons)',
@@ -125,6 +127,8 @@ const EVENT_TEXT: Record<Locale, Record<MemoryEventKind, string>> = {
     price_list: 'New price list "{name}" from {from}',
     group_opened: 'New group opened: {group} at {venue}, from {from}',
     group_closed: 'Group {group} at {venue} closed on {until}',
+    import:
+      'Import from the previous system: {families} families, {children} children, {staff} staff, {groups} new groups',
   },
 };
 

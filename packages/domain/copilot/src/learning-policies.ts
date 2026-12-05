@@ -187,6 +187,8 @@ const KIND_TEXT: Record<Locale, Record<AgentActionKind, string>> = {
     book_trial: 'קביעת שיעורי ניסיון ללקוחות חדשים',
     lead_followup: 'הודעות מעקב ללקוחות חדשים',
     book_lodging: 'החזקת חדרים ללקוחות חדשים',
+    import_question: 'שאלות על ייבוא',
+    import_followup: 'הודעות למשפחות אחרי ייבוא',
   },
   en: {
     report_absence: 'recording absences',
@@ -202,6 +204,8 @@ const KIND_TEXT: Record<Locale, Record<AgentActionKind, string>> = {
     book_trial: 'booking trials for new customers',
     lead_followup: 'follow-ups to new customers',
     book_lodging: 'holding rooms for new customers',
+    import_question: 'questions about an import',
+    import_followup: 'messages to families after an import',
   },
 };
 

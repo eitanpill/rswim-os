@@ -156,6 +156,24 @@ export const LeadFollowUpProposal = z
   })
   .strict();
 
+/**
+ * A question about an import the brain is not sure of (the smart import's stage 4): two rows joined by the parent's
+ * name alone (`about` join, `key` the joining's key), or an instructor read from a first name in a group's name
+ * (`about` staff, `key` the group's key). Yes keeps the guess, no undoes it in the draft.
+ */
+export const ImportQuestionProposal = z
+  .object({
+    importId: z.uuid(),
+    about: z.enum(['join', 'staff']),
+    key: z.string().min(1).max(300),
+  })
+  .strict();
+
+/** After an import: the families it brought in get the app's link, or a link to sign a new standing order. */
+export const ImportFollowupProposal = z
+  .object({ importId: z.uuid(), what: z.enum(['invite', 'mandate']) })
+  .strict();
+
 export const PROPOSALS = {
   move_student: MoveProposal,
   message_family: MessageProposal,
@@ -169,6 +187,8 @@ export const PROPOSALS = {
   book_trial: TrialProposal,
   lead_followup: LeadFollowUpProposal,
   book_lodging: LodgingProposal,
+  import_question: ImportQuestionProposal,
+  import_followup: ImportFollowupProposal,
 } as const;
 
 export type ProposalParams = {
@@ -184,6 +204,8 @@ export type ProposalParams = {
   book_trial: z.infer<typeof TrialProposal>;
   lead_followup: z.infer<typeof LeadFollowUpProposal>;
   book_lodging: z.infer<typeof LodgingProposal>;
+  import_question: z.infer<typeof ImportQuestionProposal>;
+  import_followup: z.infer<typeof ImportFollowupProposal>;
 };
 
 /** Validates what the model proposed; anything off-shape is refused rather than repaired. */

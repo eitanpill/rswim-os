@@ -50,6 +50,8 @@ export interface SmartRun {
   keepApart: string[];
   /** Groups the owner said not to open (`PlannedGroup.key`). */
   setupOff: string[];
+  /** Groups whose instructor, read from a first name, the owner said is someone else (`PlannedGroup.key`). */
+  noStaff: string[];
   stats: Record<string, number>;
   report: SmartIssue[];
   created: ImportCreated;
@@ -63,7 +65,12 @@ interface SmartRow {
   id: string;
   status: string;
   fileName: string | null;
-  source: { sheets?: SmartSheet[]; keepApart?: string[]; setupOff?: string[] } | null;
+  source: {
+    sheets?: SmartSheet[];
+    keepApart?: string[];
+    setupOff?: string[];
+    noStaff?: string[];
+  } | null;
   stats: Record<string, number>;
   report: SmartIssue[];
   created: ImportCreated;
@@ -84,6 +91,7 @@ function toSmart(r: SmartRow): SmartRun {
     sheets: r.source?.sheets ?? [],
     keepApart: r.source?.keepApart ?? [],
     setupOff: r.source?.setupOff ?? [],
+    noStaff: r.source?.noStaff ?? [],
     stats: r.stats ?? {},
     report: Array.isArray(r.report) ? r.report : [],
     created: r.created ?? {},
@@ -150,7 +158,7 @@ async function planDraft(tx: Tx, run: SmartRun) {
   const families = contexts.families;
   if (!families || counts.size === 0) return { plan, setup: null, today: families?.today ?? '' };
   const texts = [...counts].map(([text, children]) => ({ text, children }));
-  const setup = planSetup(texts, await setupKnown(tx), new Set(run.setupOff));
+  const setup = planSetup(texts, await setupKnown(tx), new Set(run.setupOff), new Set(run.noStaff));
   if (setup.placement.size) {
     contexts.families = { ...families, groups: new Map([...families.groups, ...setup.placement]) };
     plan = planSmart(run.sheets, contexts);
@@ -328,6 +336,7 @@ export async function commitSmartImport(
         setup.groups.map((g) => ({ text: g.text, children: g.children })),
         known,
         new Set(run.setupOff),
+        new Set(run.noStaff),
       );
       const opened = await openSetup(tx, ctx, fresh.groups, known, today);
       for (const fam of p.families) {

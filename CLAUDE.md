@@ -171,7 +171,13 @@ files (a group column, or a sheet or file named like "שלישי 17.00") are rea
 (stage 3, `setup-policies.ts` + `setup.ts`): a group the school has at that day and hour places the children; the rest
 are opened on saving (a new place gets a pool and opening hours, an existing one gets hours when none cover the group;
 defaults `IMPORT_GROUP_DEFAULTS`), each on its own savepoint, and the owner can leave any closed (`setupChoice`,
-`import_runs.source.setupOff`). Undo removes what was opened while nobody uses it.
+`import_runs.source.setupOff`). Undo removes what was opened while nobody uses it. The brain follows the import (stage 4,
+`brain.ts` + `brain-policies.ts`): what the plan only guessed (a join by the parent's name alone, an instructor read
+from a first name) becomes `import_question` actions for the owner, on the review screen and on her approvals WhatsApp
+(yes keeps the guess, no adds it to `keepApart` / `source.noStaff`); saving closes what is left, the done screen shows
+what is still missing, and the brain proposes `import_followup` (the app's link, template `app_invite`, and new
+standing orders) at the owner's levels. The handlers are registered in the web app (`lib/brain-modules.ts`) and the
+worker (`functions/brain.ts`); the saved import enters the brain's memory as an event after the undo window.
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`
 in `@rswim/domain-platform`); past the cap the copilot refuses, the parents' bot hands off and the worker skips Claude.

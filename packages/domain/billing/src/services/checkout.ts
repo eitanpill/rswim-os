@@ -34,6 +34,17 @@ export function methodsFor(purpose: CheckoutPurpose, offered: readonly CheckoutM
   return offered.filter((m) => m !== 'standing_order');
 }
 
+/** Whether the business's processor is connected for customers and takes standing orders (new mandates can go out). */
+export async function offersStandingOrders(tx: Tx): Promise<boolean> {
+  const [conn] = await tx
+    .select({ methods: paymentConnections.methods, testMode: paymentConnections.testMode })
+    .from(paymentConnections)
+    .where(eq(paymentConnections.status, 'connected'));
+  return (
+    !!conn && !conn.testMode && methodsFor('mandate', conn.methods as CheckoutMethod[]).length > 0
+  );
+}
+
 export interface OpenCheckoutInput {
   purpose: CheckoutPurpose;
   amountAgorot: number;
