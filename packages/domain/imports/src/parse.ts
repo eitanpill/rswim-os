@@ -1,6 +1,7 @@
 /**
  * Reading the uploaded file into a table of strings: Excel (.xlsx), CSV in UTF-8 or the Windows Hebrew encoding that
- * Excel still saves, with commas, semicolons or tabs, and a Google sheet shared by link (read as CSV).
+ * Excel still saves, with commas, semicolons or tabs, and a Google sheet shared by link (one tab as CSV, or every tab
+ * as a workbook for the smart import).
  */
 import ExcelJS from 'exceljs';
 import { IMPORT_MAX_ROWS, UPLOAD_MAX_BYTES } from '@rswim/contracts';
@@ -202,7 +203,35 @@ export function sheetsCsvUrl(link: string): string | null {
   return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv${gid ? `&gid=${gid}` : ''}`;
 }
 
-/** Downloads a shared Google sheet as CSV. A sheet that is not shared by link answers with a sign-in page. */
+/**
+ * A Google Sheets share link into the export address of the whole workbook as .xlsx, every tab in it (the smart
+ * import reads them all). Same rules as `sheetsCsvUrl`.
+ */
+export function sheetsXlsxUrl(link: string): string | null {
+  const csv = sheetsCsvUrl(link);
+  return csv ? csv.replace(/\/export\?format=csv.*$/, '/export?format=xlsx') : null;
+}
+
+/** A downloaded workbook may be larger than an upload: the server fetches it, and the rows are limited anyway. */
+export const SHEET_DOWNLOAD_MAX_BYTES = 20 * 1024 * 1024;
+
+async function download(url: string, fetchImpl: typeof fetch, maxBytes: number) {
+  let res: Response;
+  try {
+    res = await fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(30_000) });
+  } catch {
+    throw new DomainError('imports.errors.sheetPrivate');
+  }
+  // A sheet that is not shared by link answers with a sign-in page.
+  if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) {
+    throw new DomainError('imports.errors.sheetPrivate');
+  }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.byteLength > maxBytes) throw new DomainError('imports.errors.tooLarge');
+  return bytes;
+}
+
+/** Downloads a shared Google sheet (the tab the link points at) as CSV. */
 export async function fetchSheet(
   link: string,
   fetchImpl: typeof fetch = fetch,
@@ -210,16 +239,20 @@ export async function fetchSheet(
 ): Promise<Table> {
   const url = sheetsCsvUrl(link);
   if (!url) throw new DomainError('imports.errors.sheetLink');
-  let res: Response;
-  try {
-    res = await fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(20_000) });
-  } catch {
-    throw new DomainError('imports.errors.sheetPrivate');
-  }
-  if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) {
-    throw new DomainError('imports.errors.sheetPrivate');
-  }
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.byteLength > UPLOAD_MAX_BYTES) throw new DomainError('imports.errors.tooLarge');
+  const bytes = await download(url, fetchImpl, UPLOAD_MAX_BYTES);
   return toTable(parseCsv(decodeText(bytes)), maxRows);
+}
+
+/**
+ * Downloads a shared Google sheet with every tab, for the smart import: each visible tab becomes a sheet with its own
+ * name (the name often says what it holds, a group or "צוות"), empty tabs are left out.
+ */
+export async function fetchWorkbook(
+  link: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<NamedTable[]> {
+  const url = sheetsXlsxUrl(link);
+  if (!url) throw new DomainError('imports.errors.sheetLink');
+  const bytes = await download(url, fetchImpl, SHEET_DOWNLOAD_MAX_BYTES);
+  return readSheets('google-sheets.xlsx', bytes);
 }

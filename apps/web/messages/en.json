@@ -6847,7 +6847,7 @@
         "filesHint": "Up to {files} files, {rows} rows in total and 4MB together. Every sheet of a workbook is read.",
         "tooBig": "The files are too large (4MB together)",
         "sheet": "Or a Google Sheets link",
-        "sheetHint": "The sheet must be shared with anyone who has the link (view only is enough).",
+        "sheetHint": "Share it with anyone who has the link (view only is enough). Every tab in it is read, each with its name.",
         "privacy": "To understand the files, the system sends Claude only file, sheet and column names and two samples per column with the digits removed. Phones, ID numbers and the rows themselves never leave the system.",
         "submit": "Let Claude read the files"
       },

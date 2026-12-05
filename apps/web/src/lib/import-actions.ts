@@ -12,7 +12,6 @@ import {
   IMPORT_KINDS_BY_VERTICAL,
   ImportKind,
   SMART_MAX_FILES,
-  SMART_MAX_ROWS,
   UPLOAD_MAX_BYTES,
 } from '@rswim/contracts';
 import { DomainError, toDomainError } from '@rswim/domain-core';
@@ -34,6 +33,7 @@ import {
   setupChoice,
   SetupChoiceInput,
   fetchSheet,
+  fetchWorkbook,
   MappingInput,
   readSheets,
   readTable,
@@ -196,7 +196,8 @@ async function readSmartSources(fd: FormData) {
   if (link) {
     out.push({
       fileName: 'Google Sheets',
-      sheets: [{ sheetName: null, table: await fetchSheet(link, fetch, SMART_MAX_ROWS) }],
+      // Every tab of the shared spreadsheet, each with its name.
+      sheets: await fetchWorkbook(link),
     });
   }
   return out;
