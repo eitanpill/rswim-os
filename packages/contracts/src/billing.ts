@@ -96,6 +96,11 @@ export type PaymentKind = z.infer<typeof PaymentKind>;
 export const STANDING_ORDER_STATUSES = ['active', 'failing', 'cancelled'] as const;
 export const StandingOrderStatus = z.enum(STANDING_ORDER_STATUSES);
 export type StandingOrderStatus = z.infer<typeof StandingOrderStatus>;
+/**
+ * The provider of a standing order brought in from the processor's own list (the smart import): the processor keeps
+ * charging it by itself, so the runs never charge it and the family is not asked for a link or a new signature.
+ */
+export const IMPORTED_MANDATE_PROVIDER = 'imported';
 
 export const PAYMENT_LINK_STATUSES = ['open', 'paid', 'cancelled'] as const;
 export const PaymentLinkStatus = z.enum(PAYMENT_LINK_STATUSES);

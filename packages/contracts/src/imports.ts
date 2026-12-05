@@ -5,14 +5,23 @@
  */
 import { z } from 'zod';
 
-/** families: a swim school's families and children; divers: a club's divers; staff: either kind's team. */
-export const IMPORT_KINDS = ['families', 'divers', 'staff'] as const;
+/**
+ * families: a swim school's families and children; divers: a club's divers; staff: either kind's team; mandates: the
+ * standing orders the families already have at the business's processor (smart import only, swim schools).
+ */
+export const IMPORT_KINDS = ['families', 'divers', 'staff', 'mandates'] as const;
 export const ImportKind = z.enum(IMPORT_KINDS);
 export type ImportKind = z.infer<typeof ImportKind>;
 
 /** The kinds each kind of business imports. */
 export const IMPORT_KINDS_BY_VERTICAL = {
   swim: ['families', 'staff'],
+  freediving: ['divers', 'staff'],
+} as const satisfies Record<string, readonly ImportKind[]>;
+
+/** The kinds the smart import tells apart for each kind of business. */
+export const SMART_KINDS_BY_VERTICAL = {
+  swim: ['families', 'staff', 'mandates'],
   freediving: ['divers', 'staff'],
 } as const satisfies Record<string, readonly ImportKind[]>;
 
@@ -65,6 +74,17 @@ export const SHEET_NAME_HINTS: Record<ImportKind, readonly string[]> = {
     'coaches',
     'employees',
   ],
+  mandates: [
+    'הוראות קבע',
+    'הוראת קבע',
+    'הוק',
+    'חיובים חוזרים',
+    'תשלומים חוזרים',
+    'recurring',
+    'direct debit',
+    'standing orders',
+    'subscriptions',
+  ],
 };
 
 export const FAMILY_FIELDS = [
@@ -115,15 +135,32 @@ export const STAFF_FIELDS = [
   'notes',
 ] as const;
 
+/**
+ * A standing order the family already has at the processor (Grow's direct debits, say): the processor keeps charging
+ * it, so the family is not asked to sign again. `reference` is the processor's number for it, when the file has one.
+ */
+export const MANDATE_FIELDS = [
+  'fullName',
+  'phone',
+  'email',
+  'amount',
+  'chargeDay',
+  'cardLast4',
+  'reference',
+  'status',
+] as const;
+
 export type FamilyField = (typeof FAMILY_FIELDS)[number];
 export type DiverField = (typeof DIVER_FIELDS)[number];
 export type StaffField = (typeof STAFF_FIELDS)[number];
-export type ImportField = FamilyField | DiverField | StaffField;
+export type MandateField = (typeof MANDATE_FIELDS)[number];
+export type ImportField = FamilyField | DiverField | StaffField | MandateField;
 
 export const IMPORT_FIELDS: Record<ImportKind, readonly ImportField[]> = {
   families: FAMILY_FIELDS,
   divers: DIVER_FIELDS,
   staff: STAFF_FIELDS,
+  mandates: MANDATE_FIELDS,
 };
 
 /** Column index → field ('' = not imported). */
@@ -377,6 +414,82 @@ export const HEADER_SYNONYMS: Record<
     ],
     startDate: ['תאריך התחלה', 'תחילת עבודה', 'התחיל', 'start date', 'started', 'hired'],
     notes: ['הערות', 'הערה', 'notes', 'note', 'comments', 'remarks'],
+  },
+  mandates: {
+    fullName: [
+      'שם מלא',
+      'שם',
+      'שם הלקוח',
+      'שם לקוח',
+      'לקוח',
+      'שם המשלם',
+      'משלם',
+      'שם בעל הכרטיס',
+      'בעל הכרטיס',
+      'full name',
+      'name',
+      'customer',
+      'payer',
+      'card holder',
+    ],
+    phone: [
+      'טלפון',
+      'נייד',
+      'פלאפון',
+      'סלולרי',
+      'טלפון נייד',
+      'מספר טלפון',
+      'phone',
+      'mobile',
+      'cell',
+      'tel',
+    ],
+    email: ['אימייל', 'מייל', 'דואל', 'דוא"ל', 'דואר אלקטרוני', 'email', 'e-mail', 'mail'],
+    amount: [
+      'סכום',
+      'סכום חיוב',
+      'סכום חודשי',
+      'סכום לחיוב',
+      'סכום הוראה',
+      'סכום עסקה',
+      'amount',
+      'sum',
+      'monthly amount',
+      'charge amount',
+    ],
+    chargeDay: [
+      'יום חיוב',
+      'יום בחודש',
+      'יום החיוב',
+      'תאריך חיוב',
+      'charge day',
+      'day of month',
+      'billing day',
+    ],
+    cardLast4: [
+      '4 ספרות',
+      'ספרות אחרונות',
+      '4 ספרות אחרונות',
+      'מספר כרטיס',
+      'כרטיס',
+      'last 4',
+      'last four',
+      'card',
+      'card number',
+    ],
+    reference: [
+      'מספר הוראה',
+      'מספר הוראת קבע',
+      'מזהה הוראה',
+      'מספר עסקה',
+      'מזהה עסקה',
+      'אסמכתא',
+      'reference',
+      'mandate id',
+      'transaction id',
+      'direct debit id',
+    ],
+    status: ['סטטוס', 'מצב', 'סטטוס הוראה', 'פעיל', 'status', 'state', 'active'],
   },
 };
 

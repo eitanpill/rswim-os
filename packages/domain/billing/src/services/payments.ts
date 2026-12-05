@@ -14,7 +14,7 @@ import {
 } from '@rswim/contracts';
 import { and, asc, desc, eq, inArray, isNull, ne, schema, sql, type Tx } from '@rswim/db';
 import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
-import { optionalInt } from '@rswim/contracts';
+import { IMPORTED_MANDATE_PROVIDER, optionalInt } from '@rswim/contracts';
 import { closeCaseIfPaid, openOrUpdateCase } from './dunning';
 import { balanceOfHousehold, postEntry } from './ledger';
 import { guarded, positiveAgorot, todayIL } from './shared';
@@ -86,7 +86,10 @@ export async function standingOrdersOf(tx: Tx, householdId: string) {
     .orderBy(asc(standingOrders.createdAt));
 }
 
-/** The mandate a household is charged through: an active one first, else one that is failing (retries). */
+/**
+ * The mandate a household is charged through: an active one first, else one that is failing (retries). A standing
+ * order brought in from the processor's own list is charged by the processor, never by us.
+ */
 export async function chargeableMandate(tx: Tx, householdId: string) {
   const rows = await tx
     .select()
@@ -95,10 +98,27 @@ export async function chargeableMandate(tx: Tx, householdId: string) {
       and(
         eq(standingOrders.householdId, householdId),
         inArray(standingOrders.status, ['active', 'failing']),
+        ne(standingOrders.provider, IMPORTED_MANDATE_PROVIDER),
       ),
     )
     .orderBy(asc(standingOrders.createdAt));
   return rows.find((r) => r.status === 'active') ?? rows[0] ?? null;
+}
+
+/** Whether the processor charges this household by itself (an active standing order from its own list). */
+export async function chargedByProcessor(tx: Tx, householdId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: standingOrders.id })
+    .from(standingOrders)
+    .where(
+      and(
+        eq(standingOrders.householdId, householdId),
+        eq(standingOrders.status, 'active'),
+        eq(standingOrders.provider, IMPORTED_MANDATE_PROVIDER),
+      ),
+    )
+    .limit(1);
+  return !!row;
 }
 
 // ─── Payments ───────────────────────────────────────────────────────────────

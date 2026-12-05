@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import {
+  IMPORTED_MANDATE_PROVIDER,
   IMPORT_UNDO_HOURS,
   ImportKind,
   normalizeHeader,
@@ -54,6 +55,8 @@ export interface ImportCreated {
   /** Groups and places the smart import opened from group names (stage 3). */
   setupGroups?: string[];
   setupVenues?: string[];
+  /** Standing orders brought in from the processor's list (provider `imported`). */
+  standingOrders?: string[];
 }
 
 export interface ImportRun {
@@ -143,7 +146,9 @@ export async function importContext(tx: Tx, kind: ImportKind): Promise<ImportCon
       ? sql`select phone_e164 p from guardians where phone_e164 is not null`
       : kind === 'divers'
         ? sql`select phone_e164 p from dive_divers where phone_e164 is not null`
-        : sql`select phone_e164 p from staff_members where phone_e164 is not null`;
+        : kind === 'staff'
+          ? sql`select phone_e164 p from staff_members where phone_e164 is not null`
+          : sql`select phone_e164 p from guardians where phone_e164 is not null`;
   const [phones, levels, groups, today] = await Promise.all([
     rows<{ p: string }>(tx, phoneSql),
     kind === 'families'
@@ -442,6 +447,7 @@ export async function commitPlan(
     const r = await commitFamilies(tx, ctx, plan, opts);
     return { created: r.created, extra: r.extra, stats: { ...r.stats, notPlaced: r.extra.length } };
   }
+  if (plan.kind === 'mandates') return commitMandates(tx, ctx, plan, opts.runId);
   return { created: await commitPeople(tx, ctx, plan), extra: [], stats: {} };
 }
 
@@ -490,6 +496,46 @@ export async function commitImport(
 // ─── Taking it back ─────────────────────────────────────────────────────────
 
 /** Deletes one row in a savepoint when nothing else points at it; false when it is in use (or cannot go). */
+/**
+ * Records the standing orders the families already have at the processor (provider `imported`): each joins the family
+ * with its phone, which by now includes the families this import brought in. One already recorded (the same
+ * reference) is not recorded twice.
+ */
+async function commitMandates(tx: Tx, ctx: ServiceContext, plan: ImportPlan, runId: string) {
+  const ids: string[] = [];
+  const extra: Issue[] = [];
+  for (const m of plan.mandates) {
+    const [family] = m.householdId
+      ? [{ id: m.householdId }]
+      : await rows<{ id: string }>(
+          tx,
+          sql`select household_id id from guardians where phone_e164 = ${m.phone}
+              order by is_billing_contact desc, created_at limit 1`,
+        );
+    if (!family) {
+      extra.push({ row: m.row, code: 'mandateNoFamily', severity: 'error', value: m.name });
+      continue;
+    }
+    const [row] = await rows<{ id: string }>(
+      tx,
+      sql`insert into standing_orders (organization_id, household_id, provider, mandate_id, card_last4,
+                                       day_of_month, amount_agorot, created_by)
+          values (${ctx.orgId}, ${family.id}, ${IMPORTED_MANDATE_PROVIDER},
+                  ${m.reference ?? `import:${runId}:${m.row}`}, ${m.cardLast4}, ${m.dayOfMonth},
+                  ${m.amountAgorot}, ${ctx.userId})
+          on conflict (organization_id, provider, mandate_id) do nothing
+          returning id`,
+    );
+    if (row) ids.push(row.id);
+    else extra.push({ row: m.row, code: 'exists', severity: 'error', value: m.reference ?? '' });
+  }
+  return {
+    created: { standingOrders: ids },
+    extra,
+    stats: { mandates: ids.length },
+  };
+}
+
 async function removeIfUnused(
   tx: Tx,
   table: 'households' | 'students' | 'dive_divers' | 'staff_members',
@@ -525,6 +571,16 @@ export async function removeCreated(
   let removed = 0;
   let kept = 0;
   const count = (ok: boolean) => (ok ? removed++ : kept++);
+  // Standing orders first (their families may go next); one a payment already points at stays.
+  for (const id of created.standingOrders ?? []) {
+    const gone = await rows<{ id: string }>(
+      tx,
+      sql`delete from standing_orders o where o.id = ${id} and o.provider = ${IMPORTED_MANDATE_PROVIDER}
+            and not exists (select 1 from payments p where p.standing_order_id = o.id)
+          returning o.id`,
+    );
+    count(gone.length > 0);
+  }
   for (const id of created.households ?? []) {
     const studentsUsed = sql`exists (
       select 1 from students s where s.household_id = ${id}::uuid

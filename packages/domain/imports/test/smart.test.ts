@@ -4,7 +4,7 @@
  */
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { IMPORT_KINDS_BY_VERTICAL } from '@rswim/contracts';
+import { IMPORT_KINDS_BY_VERTICAL, SMART_KINDS_BY_VERTICAL } from '@rswim/contracts';
 import { asUser, type Tx } from '@rswim/db';
 import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import { toDomainError, type ServiceContext } from '@rswim/domain-core';
@@ -582,5 +582,93 @@ describe('opening the groups the files name', () => {
     expect(await q(`select 1 from venues where name = 'בריכת אפרת'`)).toHaveLength(0);
     expect(await q(`select 1 from class_templates where name = 'רביעי 16.00'`)).toHaveLength(0);
     expect(await q(`select 1 from class_templates where id = $1`, [existing])).toHaveLength(1);
+  });
+});
+
+describe('standing orders already at the processor', () => {
+  it('joins each to its family by phone, so nobody is asked to sign again, and undo takes them back', async () => {
+    // A family already in the system, whose standing order is in the processor's list too.
+    const [hh] = await q(
+      `insert into households (organization_id, display_name) values ($1, 'משפחת רז (דמו)') returning id`,
+      [ctx.orgId],
+    );
+    await q(
+      `insert into guardians (organization_id, household_id, first_name, last_name, phone_e164)
+       values ($1, $2, 'ליאת', 'רז', '+972507500001')`,
+      [ctx.orgId, hh.id],
+    );
+    const sheet = (key: string, headers: string[], rows: string[][], name: string | null) => {
+      const r = readSheetByRules(SMART_KINDS_BY_VERTICAL.swim, headers, name);
+      return {
+        key,
+        fileName: 'grow.xlsx',
+        sheetName: name,
+        headers,
+        rows,
+        kind: r.kind,
+        mapping: r.mapping,
+        by: 'rules' as const,
+        why: null,
+        matched: r.matched,
+      };
+    };
+    const sheets = [
+      sheet(
+        's1',
+        ['שם הילד', 'שם הורה', 'טלפון'],
+        [
+          ['עידו אלמוג', 'נטע אלמוג', '050-750-0002'],
+          ['יובל שחר', 'אסף שחר', '050-750-0003'],
+        ],
+        'תלמידים',
+      ),
+      sheet(
+        's2',
+        ['שם לקוח', 'טלפון', 'סכום חודשי', 'יום חיוב', '4 ספרות', 'מספר הוראה', 'סטטוס'],
+        [
+          ['ליאת רז', '050-750-0001', '320', '10', '**** 1111', 'GR-1', 'פעיל'],
+          ['נטע אלמוג', '050-750-0002', '280', '1', '2222', 'GR-2', 'פעיל'],
+          ['מישהי', '050-750-0099', '280', '1', '3333', 'GR-3', 'פעיל'],
+          ['אסף שחר', '050-750-0003', '280', '1', '4444', 'GR-4', 'בוטל'],
+        ],
+        'הוראות קבע',
+      ),
+    ];
+    expect(sheets[1]?.kind).toBe('mandates');
+    const id = await owner((tx) => createSmartDraft(tx, ctx, { fileNames: ['grow.xlsx'], sheets }));
+    const { plan } = await owner((tx) => previewSmartImport(tx, id));
+    expect(plan.totals).toMatchObject({ families: 2, mandates: 2 });
+    expect(plan.issues.map((i) => [i.sheet, i.row, i.code])).toEqual([
+      ['s2', 4, 'mandateNoFamily'],
+      ['s2', 5, 'mandateEnded'],
+    ]);
+    await owner((tx) => commitSmartImport(tx, ctx, { importId: id, whatsappOptIn: false }, TEXTS));
+    const orders = await q(
+      `select h.display_name, o.provider, o.mandate_id, o.card_last4, o.day_of_month, o.amount_agorot
+       from standing_orders o join households h on h.id = o.household_id order by o.mandate_id`,
+    );
+    expect(orders).toEqual([
+      {
+        display_name: 'משפחת רז (דמו)',
+        provider: 'imported',
+        mandate_id: 'GR-1',
+        card_last4: '1111',
+        day_of_month: 10,
+        amount_agorot: 32000,
+      },
+      expect.objectContaining({ mandate_id: 'GR-2', card_last4: '2222', amount_agorot: 28000 }),
+    ]);
+    // The new family with a standing order counts as signed; the other one still needs to sign.
+    const states = await owner((tx) => importMandates(tx, id));
+    expect(states.map((m) => [m.name, m.state]).sort()).toEqual(
+      [
+        ['אלמוג', 'signed'],
+        ['שחר', 'none'],
+      ].sort(),
+    );
+    const r = await owner((tx) => undoSmartImport(tx, ctx, id));
+    expect(r.kept).toBe(0);
+    expect(await q(`select 1 from standing_orders`)).toHaveLength(0);
+    expect(await q(`select 1 from households where id = $1`, [hh.id])).toHaveLength(1);
   });
 });

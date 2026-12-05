@@ -29,6 +29,8 @@ import {
   applyGrowWebhook,
   applyTrialOffset,
   billingDetailsOf,
+  chargeableMandate,
+  chargedByProcessor,
   collectRun,
   debtsDashboard,
   decideFreeze,
@@ -450,7 +452,14 @@ describe('AC3: a failed charge starts dunning', () => {
     grow.pending = true;
     const out = await system((tx) => collectRun(tx, sys(), grow, runId));
     // D owes nothing (its only seat has no price), so it is skipped.
-    expect(out).toEqual({ charged: 0, failed: 0, pending: 3, links: 1, skipped: 1 });
+    expect(out).toEqual({
+      charged: 0,
+      failed: 0,
+      pending: 3,
+      links: 1,
+      skipped: 1,
+      byProcessor: 0,
+    });
     // B is charged through its first mandate only.
     expect(
       grow.calls
@@ -797,5 +806,22 @@ describe('who sees money', () => {
         expect((await tx.execute(sql.raw(`select id from ${table}`))).rows, table).toEqual([]);
       }
     });
+  });
+});
+
+describe('a standing order brought in from the processor’s own list', () => {
+  it('is never charged by us: the processor charges it by itself', async () => {
+    const [hh] = await q(
+      `insert into households (organization_id, display_name) values ($1, 'משפחת ייבוא (דמו)') returning id`,
+      [ctx.orgId],
+    );
+    await q(
+      `insert into standing_orders (organization_id, household_id, provider, mandate_id)
+       values ($1, $2, 'imported', 'GR-77')`,
+      [ctx.orgId, hh.id],
+    );
+    expect(await owner((tx) => chargeableMandate(tx, hh.id))).toBeNull();
+    expect(await owner((tx) => chargedByProcessor(tx, hh.id))).toBe(true);
+    expect(await owner((tx) => chargedByProcessor(tx, h.A))).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getTranslations } from 'next-intl/server';
 import {
   CHURN_REASONS,
+  IMPORTED_MANDATE_PROVIDER,
   FREEZE_REASONS,
   MANUAL_PAYMENT_METHODS,
   PREFERRED_METHODS,
@@ -286,9 +287,18 @@ export async function FamilyMoney({
                 key={m.id}
                 className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2"
               >
-                <span dir="ltr">
-                  {m.mandateId}
-                  {m.cardLast4 ? ` · ****${m.cardLast4}` : ''}
+                <span className="flex flex-col">
+                  <span dir="ltr">
+                    {[
+                      m.provider === IMPORTED_MANDATE_PROVIDER ? null : m.mandateId,
+                      m.cardLast4 ? `****${m.cardLast4}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  {m.provider === IMPORTED_MANDATE_PROVIDER ? (
+                    <span className="text-xs text-ink-muted">{t('mandateImported')}</span>
+                  ) : null}
                 </span>
                 <span className="flex items-center gap-2">
                   <Badge

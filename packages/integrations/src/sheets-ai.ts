@@ -48,8 +48,11 @@ a summary, payments without people, an empty template). Then map its columns to 
 one field it holds, or "" when none or when you are unsure; each field at most once. Field meanings: parent* = the
 paying parent or guardian, parent2* = a second parent, child* = the child who swims, *FullName = first and last name
 in one cell, balance = money the family owes, level = swimming or certification level, group = the class or group
-name, certLevel = freediving certification level, employmentType = employee or self-employed. A sheet named after a
-group or a weekday and hour (for example "ג' 17:00") usually lists that group's children.
+name, certLevel = freediving certification level, employmentType = employee or self-employed. "mandates" is the
+list of standing orders (הוראות קבע) a payment processor already charges each month: amount = the monthly sum,
+chargeDay = the day of the month, cardLast4 = the card's last digits, reference = the processor's number for the
+standing order, status = whether it is still active. A sheet named after a group or a weekday and hour (for example
+"ג' 17:00") usually lists that group's children.
 
 "why" is one short Hebrew sentence for the business owner, in plain words, saying what the sheet looks like and what
 gave it away (for example: "רשימת ילדים והורים: יש עמודות של שם ילד, שם הורה וטלפון."). Never repeat sample values in it.`;

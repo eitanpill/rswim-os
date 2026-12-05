@@ -12,6 +12,7 @@ export default defineConfig({
         'src/smart-policies.ts',
         'src/setup-policies.ts',
         'src/brain-policies.ts',
+        'src/mandate-policies.ts',
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

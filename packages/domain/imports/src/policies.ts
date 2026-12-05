@@ -13,6 +13,7 @@ import {
   type ImportKind,
   type ImportMapping,
 } from '@rswim/contracts';
+import { planMandates, type PlannedMandate } from './mandate-policies';
 
 // ─── Column mapping ─────────────────────────────────────────────────────────
 
@@ -220,7 +221,14 @@ export type IssueCode =
   | 'mergedSecondParent'
   /** Saved, but its group did not take the child (full, age, level): set by the service. */
   | 'notPlaced'
-  | 'groupNotOpened';
+  | 'groupNotOpened'
+  /** A standing order the processor no longer charges (cancelled, paused): not brought in. */
+  | 'mandateEnded'
+  | 'mandateNoPhone'
+  /** No family has the standing order's phone, in the system or in this import. */
+  | 'mandateNoFamily'
+  /** A charge day that is not 1-28: the standing order comes in without it. */
+  | 'badChargeDay';
 
 /** error: the row is left out; warning: the row comes in, without the value named. */
 export interface Issue {
@@ -245,6 +253,8 @@ export interface ImportContext {
   families?: ReadonlyMap<string, ExistingFamily>;
   /** Merges the owner undid (`Merge.key`): those rows stay apart. */
   keepApart?: ReadonlySet<string>;
+  /** Standing orders only: the phones of the families the same import brings in. */
+  newFamilyPhones?: ReadonlySet<string>;
 }
 
 export interface ExistingFamily {
@@ -310,6 +320,8 @@ export interface ImportPlan {
   kind: ImportKind;
   families: PlannedFamily[];
   people: PlannedPerson[];
+  /** Standing orders already at the processor (kind mandates). */
+  mandates: PlannedMandate[];
   issues: Issue[];
   /** Data rows (blank ones are not counted), rows that will come in, rows left out. */
   rows: number;
@@ -615,6 +627,7 @@ export function planImport(
       kind,
       families,
       people: [],
+      mandates: [],
       issues: issues.sort((a, b) => a.row - b.row),
       rows: dataRows,
       ready: dataRows - skipped,
@@ -626,11 +639,30 @@ export function planImport(
       merges,
     };
   }
+  if (kind === 'mandates') {
+    const { mandates, dataRows, skipped } = planMandates(rows, mapping, ctx, issues);
+    return {
+      kind,
+      families: [],
+      people: [],
+      mandates,
+      issues: issues.sort((a, b) => a.row - b.row),
+      rows: dataRows,
+      ready: dataRows - skipped,
+      skipped,
+      records: mandates.length,
+      children: 0,
+      balanceAgorot: 0,
+      linked: mandates.filter((m) => m.householdId).length,
+      merges: [],
+    };
+  }
   const { people, dataRows, skipped } = planPeople(kind, rows, mapping, ctx, issues);
   return {
     kind,
     families: [],
     people,
+    mandates: [],
     issues: issues.sort((a, b) => a.row - b.row),
     rows: dataRows,
     ready: dataRows - skipped,
@@ -653,6 +685,8 @@ export function missingFields(kind: ImportKind, mapping: ImportMapping): ImportF
       missing.push('childFullName');
     }
     if (!any('phone', 'email')) missing.push('phone');
+  } else if (kind === 'mandates') {
+    if (!any('phone')) missing.push('phone');
   } else if (!any('fullName', 'firstName')) {
     missing.push('fullName');
   }
