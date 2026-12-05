@@ -6722,7 +6722,8 @@
       "alreadyThere": "This child is already in the family and won’t be added again",
       "balanceLinked": "No balance from the file is recorded for a family already in the system",
       "mergedByName": "No phone, so I joined it to a family by the parent’s name",
-      "mergedSecondParent": "This is the second parent of another family in the files; I joined them"
+      "mergedSecondParent": "This is the second parent of another family in the files; I joined them",
+      "groupNotOpened": "The group was not opened; its children came in without a group"
     },
     "commit": {
       "title": "Save",
@@ -6835,7 +6836,10 @@
         "balance": "Balances to record:",
         "skippedRows": "{count, plural, one {one row will not come in} other {# rows will not come in}} (details below)",
         "skippedSheets": "{count, plural, one {one sheet will not be imported} other {# sheets will not be imported}} (no people in them, or a column is missing)",
-        "linked": "{count, plural, one {one family is already in the system and will be joined} other {# families are already in the system and will be joined}} (no duplicates)"
+        "linked": "{count, plural, one {one family is already in the system and will be joined} other {# families are already in the system and will be joined}} (no duplicates)",
+        "groupsOpened": "{count, plural, one {one new group} other {# new groups}}",
+        "venuesOpened": "{count, plural, one {one new place} other {# new places}}",
+        "groups": "{count, plural, one {I will open one new group} other {I will open # new groups}} from the names in the files"
       },
       "reviewHint": "Go over each sheet below. If Claude got a sheet or a column wrong, correct it and press the button next to it. Nothing is saved until you press \"Import\".",
       "rows": "{count, plural, one {one row} other {# rows}}",
@@ -6866,6 +6870,30 @@
         "apart": "Keep apart",
         "keptTitle": "You kept these apart",
         "join": "Join them after all"
+      },
+      "setup": {
+        "title": "Groups and places",
+        "hint": "The files list children by group names. I read each name’s day, hour, place and level. A group you already have was found by its day and hour. New groups open only when you press \"Import\", for {minutes} minutes and up to {capacity} children (you can change that on the group’s screen).",
+        "exists": "You already have it: {name}",
+        "new": "New group",
+        "unclear": "I couldn’t tell {missing} from the name, so the children come in without a group",
+        "missing": {
+          "day": "the day",
+          "time": "the hour",
+          "place": "the place"
+        },
+        "children": "{count, plural, one {one child} other {# children}}",
+        "with": "with {name}",
+        "newPlace": "new place",
+        "off": "Don’t open",
+        "offNow": "Won’t be opened",
+        "on": "Open it after all",
+        "placesTitle": "New places I will open",
+        "placeGroups": "{count, plural, one {one group} other {# groups}}",
+        "days": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+        "refused": "The schedule’s rules refused the group",
+        "noPool": "This place has no pool",
+        "noProgram": "There is no program in the system yet"
       }
     }
   },

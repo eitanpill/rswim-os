@@ -8,6 +8,7 @@ import { IMPORT_KINDS_BY_VERTICAL } from '@rswim/contracts';
 import { asUser, type Tx } from '@rswim/db';
 import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import { toDomainError, type ServiceContext } from '@rswim/domain-core';
+import { createGroup, TemplateInput } from '@rswim/domain-scheduling';
 import {
   commitSmartImport,
   createSmartDraft,
@@ -21,6 +22,8 @@ import {
   readSheetByRules,
   readSheets,
   saveSmartSheet,
+  SetupChoiceInput,
+  setupChoice,
   SmartSheetInput,
   undoSmartImport,
   type SmartSheet,
@@ -243,15 +246,17 @@ describe('a smart import', () => {
   });
 
   it('takes it all back within a day, then not again', async () => {
-    const r = await owner((tx) => undoSmartImport(tx, id));
+    const r = await owner((tx) => undoSmartImport(tx, ctx, id));
     expect(r).toEqual({ removed: 3, kept: 0 });
     const [{ n }] = await q(`select count(*)::int n from households where organization_id = $1`, [
       ctx.orgId,
     ]);
     expect(n).toBe(0);
-    expect(await code(owner((tx) => undoSmartImport(tx, id)))).toBe('imports.errors.undoClosed');
+    expect(await code(owner((tx) => undoSmartImport(tx, ctx, id)))).toBe(
+      'imports.errors.undoClosed',
+    );
     expect(
-      await code(owner((tx) => undoSmartImport(tx, '00000000-0000-0000-0000-000000000000'))),
+      await code(owner((tx) => undoSmartImport(tx, ctx, '00000000-0000-0000-0000-000000000000'))),
     ).toBe('common.errors.notFound');
   });
 
@@ -385,10 +390,195 @@ describe('cleaning up and joining people', () => {
        where h.display_name = 'נבון'`,
     );
     expect(guardians).toBe(2);
-    const r = await owner((tx) => undoSmartImport(tx, id));
+    const r = await owner((tx) => undoSmartImport(tx, ctx, id));
     expect(r).toEqual({ removed: 2, kept: 0 });
     const [{ n }] = await q(`select count(*)::int n from households where id = $1`, [ghlFamily]);
     expect(n).toBe(1);
     expect(await q(`select 1 from students where household_id = $1`, [ghlFamily])).toHaveLength(0);
+  });
+});
+
+describe('opening the groups the files name', () => {
+  let id: string;
+  let venue: string;
+  let existing: string;
+
+  beforeAll(async () => {
+    const one = async (text: string, params: unknown[]) => (await q(text, params))[0].id as string;
+    venue = await one(
+      `insert into venues (organization_id, name, kind) values ($1, 'גבעת זאב', 'municipal') returning id`,
+      [ctx.orgId],
+    );
+    const pool = await one(
+      `insert into pools (organization_id, venue_id, name) values ($1, $2, 'בריכה') returning id`,
+      [ctx.orgId, venue],
+    );
+    const lanes = [
+      await one(
+        `insert into lanes (organization_id, pool_id, label, ordinal) values ($1, $2, '1', 1) returning id`,
+        [ctx.orgId, pool],
+      ),
+      await one(
+        `insert into lanes (organization_id, pool_id, label, ordinal) values ($1, $2, '2', 2) returning id`,
+        [ctx.orgId, pool],
+      ),
+    ];
+    const window = await one(
+      `insert into venue_operating_windows (organization_id, venue_id, pool_id, weekday, starts_at, ends_at, gender_restriction, effective_from)
+       values ($1, $2, $3, 2, '16:00', '19:00', 'mixed', '2026-01-01') returning id`,
+      [ctx.orgId, venue, pool],
+    );
+    for (const lane of lanes) {
+      await q(
+        `insert into operating_window_lanes (organization_id, pool_id, window_id, lane_id) values ($1, $2, $3, $4)`,
+        [ctx.orgId, pool, window, lane],
+      );
+    }
+    const program = await one(
+      `insert into programs (organization_id, code, kind, name_he, default_duration_min, default_capacity)
+       values ($1, 'kids', 'group_kids', 'קבוצות ילדים', 45, 8) returning id`,
+      [ctx.orgId],
+    );
+    await q(
+      `insert into levels (organization_id, program_id, code, name_he, ordinal) values ($1, $2, 'adv', 'מתקדמים', 1)`,
+      [ctx.orgId, program],
+    );
+    existing = await owner((tx) =>
+      createGroup(
+        tx,
+        ctx,
+        TemplateInput.parse({
+          name: 'שלישי אחה"צ',
+          programId: program,
+          venueId: venue,
+          poolId: pool,
+          weekday: 2,
+          startsAt: '17:00',
+          durationMin: 45,
+          laneIds: lanes,
+          admittedGender: 'mixed',
+          capacity: 8,
+          effectiveFrom: '2026-01-01',
+        }),
+      ),
+    );
+    const families = readSheetByRules(
+      IMPORT_KINDS_BY_VERTICAL.swim,
+      ['שם הילד', 'שם הורה', 'טלפון', 'קבוצה'],
+      null,
+    );
+    const wednesday = readSheetByRules(
+      IMPORT_KINDS_BY_VERTICAL.swim,
+      ['שם הילד', 'שם הורה', 'טלפון'],
+      null,
+    );
+    const sheets: SmartSheet[] = [
+      {
+        key: 's1',
+        fileName: 'groups.xlsx',
+        sheetName: 'כל הקבוצות',
+        headers: ['שם הילד', 'שם הורה', 'טלפון', 'קבוצה'],
+        rows: [
+          ['אביב טל', 'שקד טל', '050-720-0001', "ג' 17:00 גבעת זאב"],
+          ['בר טל', 'שקד טל', '050-720-0001', "ב' 18:00 בריכת אפרת מתקדמים"],
+          ['גל רון', 'מאיה רון', '050-720-0002', 'דולפינים'],
+        ],
+        kind: families.kind,
+        mapping: families.mapping,
+        by: 'rules',
+        why: null,
+        matched: families.matched,
+      },
+      // A sheet named after its group, with no group column: it meets at the school's only place.
+      {
+        key: 's2',
+        fileName: 'groups.xlsx',
+        sheetName: 'רביעי 16.00',
+        headers: ['שם הילד', 'שם הורה', 'טלפון'],
+        rows: [['דור רון', 'מאיה רון', '050-720-0002']],
+        kind: wednesday.kind,
+        mapping: wednesday.mapping,
+        by: 'rules',
+        why: null,
+        matched: wednesday.matched,
+      },
+    ];
+    id = await owner((tx) => createSmartDraft(tx, ctx, { fileNames: ['groups.xlsx'], sheets }));
+  });
+
+  it('finds the group the school has, plans the new ones and a new place, and leaves the unclear one', async () => {
+    const { plan, setup } = await owner((tx) => previewSmartImport(tx, id));
+    expect(setup?.groups.map((g) => [g.text, g.groupId, g.missing])).toEqual([
+      ["ג' 17:00 גבעת זאב", existing, []],
+      ["ב' 18:00 בריכת אפרת מתקדמים", null, []],
+      ['דולפינים', null, ['day', 'time']],
+      ['רביעי 16.00', null, []],
+    ]);
+    expect(setup?.groups[3]).toMatchObject({ venueId: venue, weekday: 3, startsAt: '16:00' });
+    expect(setup?.venues).toEqual([{ name: 'בריכת אפרת', groups: 1 }]);
+    const unknown = plan.issues.filter((i) => i.code === 'unknownGroup');
+    expect(unknown.map((i) => i.value)).toEqual(['דולפינים']);
+  });
+
+  it('lets the owner leave a group closed, and open it again', async () => {
+    const key = (await owner((tx) => previewSmartImport(tx, id))).setup?.groups[1]?.key as string;
+    await owner((tx) =>
+      setupChoice(tx, SetupChoiceInput.parse({ importId: id, key, choice: 'off' })),
+    );
+    let { setup, plan } = await owner((tx) => previewSmartImport(tx, id));
+    expect(setup?.groups[1]?.off).toBe(true);
+    expect(setup?.venues).toEqual([]);
+    expect(plan.issues.filter((i) => i.code === 'unknownGroup')).toHaveLength(2);
+    await owner((tx) =>
+      setupChoice(tx, SetupChoiceInput.parse({ importId: id, key, choice: 'on' })),
+    );
+    ({ setup } = await owner((tx) => previewSmartImport(tx, id)));
+    expect(setup?.groups[1]?.off).toBe(false);
+  });
+
+  it('opens the groups and the place on saving, places the children, and takes it all back', async () => {
+    await owner((tx) => commitSmartImport(tx, ctx, { importId: id, whatsappOptIn: false }, TEXTS));
+    const run = await owner((tx) => getSmartImport(tx, id));
+    expect(run?.stats).toMatchObject({ groupsOpened: 2, venuesOpened: 1 });
+    const placed = await q(
+      `select s.first_name, t.name, t.weekday, t.starts_at::text, v.name venue
+       from enrollments e join students s on s.id = e.student_id
+       join class_templates t on t.id = e.class_template_id join venues v on v.id = t.venue_id
+       order by s.first_name`,
+    );
+    expect(placed).toEqual([
+      {
+        first_name: 'אביב',
+        name: 'שלישי אחה"צ',
+        weekday: 2,
+        starts_at: '17:00:00',
+        venue: 'גבעת זאב',
+      },
+      {
+        first_name: 'בר',
+        name: "ב' 18:00 בריכת אפרת מתקדמים",
+        weekday: 1,
+        starts_at: '18:00:00',
+        venue: 'בריכת אפרת',
+      },
+      {
+        first_name: 'דור',
+        name: 'רביעי 16.00',
+        weekday: 3,
+        starts_at: '16:00:00',
+        venue: 'גבעת זאב',
+      },
+    ]);
+    // Wednesday had no opening hours at that place: they were added for the group.
+    const [{ n }] = await q(
+      `select count(*)::int n from venue_operating_windows where venue_id = $1 and weekday = 3`,
+      [venue],
+    );
+    expect(n).toBe(1);
+    const r = await owner((tx) => undoSmartImport(tx, ctx, id));
+    expect(r.kept).toBe(0);
+    expect(await q(`select 1 from venues where name = 'בריכת אפרת'`)).toHaveLength(0);
+    expect(await q(`select 1 from class_templates where name = 'רביעי 16.00'`)).toHaveLength(0);
+    expect(await q(`select 1 from class_templates where id = $1`, [existing])).toHaveLength(1);
   });
 });

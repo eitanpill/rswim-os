@@ -33,6 +33,8 @@ import {
   type SmartPlan,
   type SmartSheet,
 } from './smart-policies';
+import { openSetup, removeSetup, setupIssues, setupKnown } from './setup';
+import { planSetup, type SetupPlan } from './setup-policies';
 
 const PROVIDER = 'files';
 
@@ -46,6 +48,8 @@ export interface SmartRun {
   sheets: SmartSheet[];
   /** Joinings the owner undid (`Merge.key`). */
   keepApart: string[];
+  /** Groups the owner said not to open (`PlannedGroup.key`). */
+  setupOff: string[];
   stats: Record<string, number>;
   report: SmartIssue[];
   created: ImportCreated;
@@ -59,7 +63,7 @@ interface SmartRow {
   id: string;
   status: string;
   fileName: string | null;
-  source: { sheets?: SmartSheet[]; keepApart?: string[] } | null;
+  source: { sheets?: SmartSheet[]; keepApart?: string[]; setupOff?: string[] } | null;
   stats: Record<string, number>;
   report: SmartIssue[];
   created: ImportCreated;
@@ -79,6 +83,7 @@ function toSmart(r: SmartRow): SmartRun {
     fileName: r.fileName,
     sheets: r.source?.sheets ?? [],
     keepApart: r.source?.keepApart ?? [],
+    setupOff: r.source?.setupOff ?? [],
     stats: r.stats ?? {},
     report: Array.isArray(r.report) ? r.report : [],
     created: r.created ?? {},
@@ -131,14 +136,58 @@ async function contextsFor(tx: Tx, run: SmartRun) {
   return Object.fromEntries(entries) as Parameters<typeof planSmart>[1];
 }
 
+/**
+ * Plans the draft. Group names the school does not have are read into groups to open (stage 3): one the school has at
+ * the same day and hour places its children; one to open places them as `new:<key>` until it is opened on saving.
+ */
+async function planDraft(tx: Tx, run: SmartRun) {
+  const contexts = await contextsFor(tx, run);
+  let plan = planSmart(run.sheets, contexts);
+  const counts = new Map<string, number>();
+  for (const i of plan.issues) {
+    if (i.code === 'unknownGroup' && i.value) counts.set(i.value, (counts.get(i.value) ?? 0) + 1);
+  }
+  const families = contexts.families;
+  if (!families || counts.size === 0) return { plan, setup: null, today: families?.today ?? '' };
+  const texts = [...counts].map(([text, children]) => ({ text, children }));
+  const setup = planSetup(texts, await setupKnown(tx), new Set(run.setupOff));
+  if (setup.placement.size) {
+    contexts.families = { ...families, groups: new Map([...families.groups, ...setup.placement]) };
+    plan = planSmart(run.sheets, contexts);
+  }
+  return { plan, setup, today: families.today };
+}
+
 /** The draft and its plan, as the review screen shows them (nothing is saved). */
 export async function previewSmartImport(
   tx: Tx,
   id: string,
-): Promise<{ run: SmartRun; plan: SmartPlan }> {
+): Promise<{ run: SmartRun; plan: SmartPlan; setup: SetupPlan | null }> {
   const run = await getSmartImport(tx, id);
   if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
-  return { run, plan: planSmart(run.sheets, await contextsFor(tx, run)) };
+  const { plan, setup } = await planDraft(tx, run);
+  return { run, plan, setup };
+}
+
+export const SetupChoiceInput = z.object({
+  importId: z.uuid(),
+  key: z.string().regex(/^g:.+$/),
+  /** 'off' leaves the group closed (its children come in without a group); 'on' opens it again. */
+  choice: z.enum(['off', 'on']),
+});
+export type SetupChoiceInput = z.infer<typeof SetupChoiceInput>;
+
+/** The owner turns one group the import would open off, or on again. */
+export async function setupChoice(tx: Tx, input: SetupChoiceInput): Promise<void> {
+  const run = await getSmartImport(tx, input.importId);
+  if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
+  const set = new Set(run.setupOff);
+  if (input.choice === 'off') set.add(input.key);
+  else set.delete(input.key);
+  await tx.execute(
+    sql`update import_runs set source = source || ${JSON.stringify({ setupOff: [...set] })}::jsonb
+        where id = ${run.id}`,
+  );
 }
 
 // ─── Draft ──────────────────────────────────────────────────────────────────
@@ -261,7 +310,9 @@ export async function commitSmartImport(
   input: SmartCommitInput,
   texts: { balanceDescription: string },
 ) {
-  const { run, plan } = await previewSmartImport(tx, input.importId);
+  const run = await getSmartImport(tx, input.importId);
+  if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
+  const { plan, setup, today } = await planDraft(tx, run);
   const started = Date.now();
   const total = plan.totals.families + plan.totals.divers + plan.totals.staff;
   if (total === 0) throw new DomainError('imports.errors.nothing');
@@ -270,6 +321,28 @@ export async function commitSmartImport(
   const stats: Record<string, number> = { ...plan.totals };
   for (const kind of SAVE_ORDER) {
     const p = plan.plans[kind];
+    if (kind === 'families' && setup && p && p.records > 0) {
+      // The team is in: read the group names again (an instructor from the same upload is known now) and open them.
+      const known = await setupKnown(tx);
+      const fresh = planSetup(
+        setup.groups.map((g) => ({ text: g.text, children: g.children })),
+        known,
+        new Set(run.setupOff),
+      );
+      const opened = await openSetup(tx, ctx, fresh.groups, known, today);
+      for (const fam of p.families) {
+        for (const child of fam.children) {
+          if (!child.groupId?.startsWith('new:')) continue;
+          child.groupId = opened.ids.get(child.groupId) ?? null;
+          if (!child.groupId) child.groupName = null;
+        }
+      }
+      created.setupGroups = opened.groups;
+      created.setupVenues = opened.venues;
+      stats.groupsOpened = opened.groups.length;
+      stats.venuesOpened = opened.venues.length;
+      for (const i of setupIssues(opened.failed)) report.push({ ...i, sheet: '' });
+    }
     if (!p || p.records === 0) continue;
     let r: Awaited<ReturnType<typeof commitPlan>>;
     try {
@@ -307,11 +380,17 @@ export async function commitSmartImport(
 }
 
 /** Takes a saved smart import back within a day, keeping what was used since. */
-export async function undoSmartImport(tx: Tx, importId: string) {
+export async function undoSmartImport(tx: Tx, ctx: ServiceContext, importId: string) {
   const run = await getSmartImport(tx, importId);
   if (!run) throw new DomainError('common.errors.notFound');
   if (!run.canUndo) throw new DomainError('imports.errors.undoClosed');
-  const { removed, kept } = await removeCreated(tx, run.created);
+  const people = await removeCreated(tx, run.created);
+  const opened = await removeSetup(tx, ctx, {
+    groups: run.created.setupGroups,
+    venues: run.created.setupVenues,
+  });
+  const removed = people.removed + opened.removed;
+  const kept = people.kept + opened.kept;
   await tx.execute(
     sql`update import_runs set status = 'undone', undone_at = now(),
                stats = stats || ${JSON.stringify({ removed, kept })}::jsonb
