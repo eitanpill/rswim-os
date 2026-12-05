@@ -1,0 +1,328 @@
+/**
+ * The smart import, the pure part: the owner uploads whatever the previous system gave her (several files, a workbook
+ * with many sheets), and the system tells what each sheet holds and which column is which, by rules first and by
+ * Claude for what the rules cannot tell. Every sheet of a kind then becomes one plan, so a family that appears in two
+ * sheets (two children in two groups' lists) is one family. Nothing here touches the database.
+ */
+import {
+  IMPORT_FIELDS,
+  SHEET_NAME_HINTS,
+  normalizeHeader,
+  type ImportField,
+  type ImportKind,
+  type ImportMapping,
+  type SmartSheetKind,
+} from '@rswim/contracts';
+import {
+  cleanMapping,
+  guessMapping,
+  headerScore,
+  missingFields,
+  planImport,
+  type ImportContext,
+  type ImportPlan,
+  type Issue,
+} from './policies';
+
+/** One sheet of the upload as the owner reviews it. */
+export interface SmartSheet {
+  /** Stable within the import: s1, s2, … */
+  key: string;
+  fileName: string;
+  /** The worksheet's name; null for a CSV file or a Google sheet. */
+  sheetName: string | null;
+  headers: string[];
+  rows: string[][];
+  /** How many rows it had, kept once the rows are dropped (after saving). */
+  rowCount?: number;
+  kind: SmartSheetKind;
+  mapping: ImportMapping;
+  /** Who decided the kind: the header rules, Claude, or the owner on the review screen. */
+  by: 'rules' | 'ai' | 'owner';
+  /** Claude's sentence for the owner, when it read the sheet. */
+  why: string | null;
+  /** The headers that told the rules what the sheet is. */
+  matched: string[];
+}
+
+/** Fields that only a kind has: finding them says more than a name or a phone column, which every kind has. */
+const TELLING: Record<ImportKind, readonly ImportField[]> = {
+  families: [
+    'parentFullName',
+    'parentFirstName',
+    'parent2FullName',
+    'parent2Phone',
+    'childFullName',
+    'childFirstName',
+    'childLastName',
+    'childDob',
+    'childGender',
+    'level',
+    'group',
+    'balance',
+  ],
+  divers: ['certLevel', 'certAgency', 'certNumber', 'emergencyName', 'emergencyPhone', 'city'],
+  staff: ['employmentType', 'startDate'],
+};
+
+export interface SheetFit {
+  kind: ImportKind;
+  score: number;
+  mapping: ImportMapping;
+  /** It has every column the kind needs (a name, and for families a phone or an email). */
+  valid: boolean;
+  matched: string[];
+}
+
+/** How well a sheet fits one kind: its headers' matches (exact ones count more), telling fields, and its name. */
+export function sheetFit(
+  kind: ImportKind,
+  headers: readonly string[],
+  sheetName: string | null,
+): SheetFit {
+  const mapping = guessMapping(kind, headers);
+  let score = 0;
+  const matched: string[] = [];
+  for (const [col, field] of Object.entries(mapping)) {
+    if (!field) continue;
+    const header = headers[Number(col)] as string;
+    score += headerScore(kind, header, field) >= 1000 ? 2 : 1;
+    if (TELLING[kind].includes(field)) score += 2;
+    matched.push(header);
+  }
+  const name = normalizeHeader(sheetName ?? '');
+  if (name && SHEET_NAME_HINTS[kind].some((h) => name.includes(normalizeHeader(h)))) score += 4;
+  return { kind, score, mapping, valid: missingFields(kind, mapping).length === 0, matched };
+}
+
+/** The rules' reading of a sheet: the best-fitting kind, and whether it is clear enough to stand without Claude. */
+export function readSheetByRules(
+  kinds: readonly ImportKind[],
+  headers: readonly string[],
+  sheetName: string | null,
+): { kind: SmartSheetKind; mapping: ImportMapping; sure: boolean; matched: string[] } {
+  const fits = kinds
+    .map((k) => sheetFit(k, headers, sheetName))
+    .filter((f) => f.valid)
+    .sort((a, b) => b.score - a.score);
+  const [best, second] = fits;
+  if (!best) {
+    return {
+      kind: 'skip',
+      mapping: Object.fromEntries(headers.map((_, i) => [String(i), ''])),
+      sure: false,
+      matched: [],
+    };
+  }
+  return {
+    kind: best.kind,
+    mapping: best.mapping,
+    sure: !second || best.score - second.score >= 3,
+    matched: best.matched,
+  };
+}
+
+/** What Claude said about one sheet (see `SheetReader` in @rswim/integrations). */
+export interface SheetVerdict {
+  kind: string;
+  columns: Record<string, string>;
+  why: string;
+}
+
+/**
+ * Puts Claude's reading on a sheet. Where the rules were sure, the kind stays and Claude only fills the columns they
+ * left empty; where they were not, Claude's kind wins and the rules' exact matches for that kind still come first.
+ * A kind the business does not have is ignored.
+ */
+export function withVerdict(
+  sheet: SmartSheet,
+  sure: boolean,
+  verdict: SheetVerdict | undefined,
+  kinds: readonly ImportKind[],
+): SmartSheet {
+  if (!verdict) return sheet;
+  const offered = verdict.kind === 'skip' || (kinds as readonly string[]).includes(verdict.kind);
+  if (!offered) return sheet;
+  const why = verdict.why.trim() || null;
+  if (sure) {
+    if (sheet.kind === 'skip' || verdict.kind !== sheet.kind) return { ...sheet, why };
+    return { ...sheet, why, mapping: fillEmpty(sheet.kind, sheet.mapping, verdict.columns) };
+  }
+  const kind = verdict.kind as SmartSheetKind;
+  if (kind === 'skip') return { ...sheet, kind, by: 'ai', why, matched: [] };
+  const base = guessMapping(kind, sheet.headers);
+  return {
+    ...sheet,
+    kind,
+    by: 'ai',
+    why,
+    mapping: fillEmpty(kind, base, verdict.columns),
+  };
+}
+
+function fillEmpty(
+  kind: ImportKind,
+  base: ImportMapping,
+  suggestion: Record<string, string>,
+): ImportMapping {
+  const known = new Set<string>(IMPORT_FIELDS[kind]);
+  const out = { ...base };
+  const used = new Set(Object.values(out).filter(Boolean));
+  for (const [col, field] of Object.entries(suggestion)) {
+    if (!(col in out) || out[col] || !known.has(field) || used.has(field as ImportField)) continue;
+    out[col] = field as ImportField;
+    used.add(field as ImportField);
+  }
+  return out;
+}
+
+/** The owner's correction of one sheet: another kind (its columns guessed afresh) or her own columns. */
+export function correctSheet(
+  sheet: SmartSheet,
+  kind: SmartSheetKind,
+  columns: Record<string, string> | null,
+): SmartSheet {
+  const width = sheet.headers.length;
+  if (kind === 'skip') {
+    return { ...sheet, kind, by: 'owner', mapping: cleanEmpty(width) };
+  }
+  const mapping =
+    kind !== sheet.kind
+      ? guessMapping(kind, sheet.headers)
+      : columns === null
+        ? sheet.mapping
+        : cleanMapping(kind, width, columns);
+  return { ...sheet, kind, by: 'owner', mapping };
+}
+
+const cleanEmpty = (width: number): ImportMapping =>
+  Object.fromEntries(Array.from({ length: width }, (_, i) => [String(i), '']));
+
+// ─── One plan for every sheet of a kind ─────────────────────────────────────
+
+/** Where a row of the combined table came from. */
+export interface SheetRef {
+  sheet: string;
+  /** 1-based row in its sheet (the header is row 1). */
+  row: number;
+}
+
+export interface SmartIssue extends Issue {
+  sheet: string;
+}
+
+/**
+ * Every usable sheet of a kind as one table with the kind's fields as columns, in sheet order, and where each row came
+ * from. A sheet that lacks a column the kind needs is left out (its own problem is reported by `planSmart`).
+ */
+export function combineSheets(
+  kind: ImportKind,
+  sheets: readonly SmartSheet[],
+): { rows: string[][]; mapping: ImportMapping; refs: SheetRef[] } {
+  const fields = IMPORT_FIELDS[kind];
+  const mapping: ImportMapping = Object.fromEntries(fields.map((f, i) => [String(i), f]));
+  const rows: string[][] = [];
+  const refs: SheetRef[] = [];
+  for (const sheet of sheets) {
+    if (sheet.kind !== kind || missingFields(kind, sheet.mapping).length) continue;
+    const colOf = new Map<ImportField, number>();
+    for (const [col, field] of Object.entries(sheet.mapping))
+      if (field) colOf.set(field, Number(col));
+    sheet.rows.forEach((r, i) => {
+      rows.push(
+        fields.map((f) => {
+          const col = colOf.get(f);
+          return col === undefined ? '' : (r[col] ?? '');
+        }),
+      );
+      refs.push({ sheet: sheet.key, row: i + 2 });
+    });
+  }
+  return { rows, mapping, refs };
+}
+
+/** A combined row number (as the plan reports it, data from 2) back to its sheet and row. */
+export function refOf(refs: readonly SheetRef[], row: number): SheetRef {
+  return refs[row - 2] ?? { sheet: '', row };
+}
+
+export interface SmartSheetSummary {
+  key: string;
+  kind: SmartSheetKind;
+  rows: number;
+  /** Columns the kind needs and the sheet lacks: the sheet is left out until the owner picks them. */
+  missing: ImportField[];
+}
+
+export interface SmartPlan {
+  plans: Partial<Record<ImportKind, ImportPlan>>;
+  refs: Partial<Record<ImportKind, SheetRef[]>>;
+  issues: SmartIssue[];
+  sheets: SmartSheetSummary[];
+  totals: {
+    families: number;
+    children: number;
+    divers: number;
+    staff: number;
+    balanceAgorot: number;
+    /** Rows of the sheets that come in, and of those, rows left out for a problem. */
+    rows: number;
+    skippedRows: number;
+    /** Sheets with nothing to bring in, or left out for a missing column. */
+    skippedSheets: number;
+  };
+}
+
+/** Everything the upload will become, sheet by sheet and in total, before anything is saved. */
+export function planSmart(
+  sheets: readonly SmartSheet[],
+  contexts: Partial<Record<ImportKind, ImportContext>>,
+): SmartPlan {
+  const plans: SmartPlan['plans'] = {};
+  const refs: SmartPlan['refs'] = {};
+  const issues: SmartIssue[] = [];
+  const summaries: SmartSheetSummary[] = sheets.map((s) => ({
+    key: s.key,
+    kind: s.kind,
+    rows: s.rows.length,
+    missing: s.kind === 'skip' ? [] : missingFields(s.kind, s.mapping),
+  }));
+  const kinds = [...new Set(sheets.map((s) => s.kind))].filter(
+    (k): k is ImportKind => k !== 'skip',
+  );
+  for (const kind of kinds) {
+    const ctx = contexts[kind];
+    if (!ctx) continue;
+    const combined = combineSheets(kind, sheets);
+    if (combined.rows.length === 0) continue;
+    const plan = planImport(kind, combined.rows, combined.mapping, ctx);
+    plans[kind] = plan;
+    refs[kind] = combined.refs;
+    for (const i of plan.issues) {
+      const at = refOf(combined.refs, i.row);
+      issues.push({ ...i, sheet: at.sheet, row: at.row });
+    }
+  }
+  const order = new Map(sheets.map((s, i) => [s.key, i]));
+  issues.sort(
+    (a, b) => (order.get(a.sheet) as number) - (order.get(b.sheet) as number) || a.row - b.row,
+  );
+  const used = summaries.filter((s) => s.kind !== 'skip' && s.missing.length === 0);
+  const skippedRows = Object.values(plans).reduce((a, p) => a + p.skipped, 0);
+  return {
+    plans,
+    refs,
+    issues,
+    sheets: summaries,
+    totals: {
+      families: plans.families?.records ?? 0,
+      children: plans.families?.children ?? 0,
+      divers: plans.divers?.records ?? 0,
+      staff: plans.staff?.records ?? 0,
+      balanceAgorot: plans.families?.balanceAgorot ?? 0,
+      rows: Object.values(plans).reduce((a, p) => a + p.rows, 0),
+      skippedRows,
+      skippedSheets: summaries.length - used.length,
+    },
+  };
+}

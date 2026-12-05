@@ -750,6 +750,13 @@
       "when": 1797002291967,
       "tag": "0106_sealed_forms",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797002351967,
+      "tag": "0107_smart_import",
+      "breakpoints": true
     }
   ]
 }

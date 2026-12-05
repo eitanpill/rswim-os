@@ -24,6 +24,49 @@ export const IMPORT_MAX_ROWS = 3000;
 /** An import can be taken back for this long after it was saved. */
 export const IMPORT_UNDO_HOURS = 24;
 
+/**
+ * The smart import (the brain reads the old system): the owner uploads one or several files, or several sheets of
+ * one workbook, and the system decides what each sheet holds. `skip` is a sheet with nothing to bring in.
+ */
+export const SMART_SHEET_KINDS = [...IMPORT_KINDS, 'skip'] as const;
+export const SmartSheetKind = z.enum(SMART_SHEET_KINDS);
+export type SmartSheetKind = z.infer<typeof SmartSheetKind>;
+/** At most this many files in one upload, and sheets in one smart import. */
+export const SMART_MAX_FILES = 10;
+export const SMART_MAX_SHEETS = 30;
+/** Rows of every sheet together in one smart import. */
+export const SMART_MAX_ROWS = 6000;
+/**
+ * Words in a sheet's name that tell what it holds, compared after `normalizeHeader` (a name that contains one counts).
+ */
+export const SHEET_NAME_HINTS: Record<ImportKind, readonly string[]> = {
+  families: [
+    'משפחות',
+    'הורים',
+    'ילדים',
+    'תלמידים',
+    'שחיינים',
+    'לקוחות',
+    'families',
+    'students',
+    'kids',
+    'members',
+  ],
+  divers: ['צוללים', 'צוללנים', 'לקוחות', 'divers', 'members', 'customers'],
+  staff: [
+    'צוות',
+    'מדריכים',
+    'מדריכות',
+    'עובדים',
+    'מאמנים',
+    'staff',
+    'team',
+    'instructors',
+    'coaches',
+    'employees',
+  ],
+};
+
 export const FAMILY_FIELDS = [
   'parentFullName',
   'parentFirstName',

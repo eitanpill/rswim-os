@@ -394,6 +394,23 @@ async function commitPeople(tx: Tx, ctx: ServiceContext, plan: ImportPlan) {
 }
 
 /**
+ * Saves one plan in the caller's transaction: families with their children, groups and balances, or divers, or team
+ * members. Returns what was made, the problems found while saving (a group that did not take a child), and counts.
+ */
+export async function commitPlan(
+  tx: Tx,
+  ctx: ServiceContext,
+  plan: ImportPlan,
+  opts: { optIn: boolean; runId: string; balanceDescription: string },
+): Promise<{ created: ImportCreated; extra: Issue[]; stats: Record<string, number> }> {
+  if (plan.kind === 'families') {
+    const r = await commitFamilies(tx, ctx, plan, opts);
+    return { created: r.created, extra: r.extra, stats: { ...r.stats, notPlaced: r.extra.length } };
+  }
+  return { created: await commitPeople(tx, ctx, plan), extra: [], stats: {} };
+}
+
+/**
  * Saves a draft: every row without an error becomes a family (with its children, groups and balance), a diver or a
  * team member, all in the caller's transaction, so a plan limit or any failure saves nothing. The file's rows are
  * then dropped; the counts and the problems found stay with the import.
@@ -408,28 +425,22 @@ export async function commitImport(
   if (missing.length) throw new DomainError('imports.errors.mapping');
   if (plan.records === 0) throw new DomainError('imports.errors.nothing');
   const started = Date.now();
-  let created: ImportCreated;
-  let report: Issue[] = plan.issues;
-  let stats: Record<string, number> = {
+  const r = await commitPlan(tx, ctx, plan, {
+    optIn: input.whatsappOptIn,
+    runId: run.id,
+    balanceDescription: texts.balanceDescription,
+  });
+  const created = r.created;
+  const report = [...plan.issues, ...r.extra].sort((a, b) => a.row - b.row);
+  const stats: Record<string, number> = {
     rows: plan.rows,
     ready: plan.ready,
     skipped: plan.skipped,
     records: plan.records,
     children: plan.children,
     balanceAgorot: plan.balanceAgorot,
+    ...r.stats,
   };
-  if (run.kind === 'families') {
-    const r = await commitFamilies(tx, ctx, plan, {
-      optIn: input.whatsappOptIn,
-      runId: run.id,
-      balanceDescription: texts.balanceDescription,
-    });
-    created = r.created;
-    report = [...report, ...r.extra].sort((a, b) => a.row - b.row);
-    stats = { ...stats, ...r.stats, notPlaced: r.extra.length };
-  } else {
-    created = await commitPeople(tx, ctx, plan);
-  }
   stats.ms = Date.now() - started;
   await tx.execute(
     sql`update import_runs set status = 'succeeded', committed_at = now(), finished_at = now(),
@@ -469,18 +480,17 @@ async function removeIfUnused(
 }
 
 /**
- * Takes a saved import back within a day: removes what it created, except what was used since (a family with a
- * payment, a lesson or a signed standing order, a diver with a booking, a team member on the schedule), and reports
- * how many stayed.
+ * Removes what an import created, except what was used since (a family with a payment, a lesson or a signed standing
+ * order, a diver with a booking, a team member on the schedule).
  */
-export async function undoImport(tx: Tx, importId: string) {
-  const run = await getImport(tx, importId);
-  if (!run) throw new DomainError('common.errors.notFound');
-  if (!run.canUndo) throw new DomainError('imports.errors.undoClosed');
+export async function removeCreated(
+  tx: Tx,
+  created: ImportCreated,
+): Promise<{ removed: number; kept: number }> {
   let removed = 0;
   let kept = 0;
   const count = (ok: boolean) => (ok ? removed++ : kept++);
-  for (const id of run.created.households ?? []) {
+  for (const id of created.households ?? []) {
     const studentsUsed = sql`exists (
       select 1 from students s where s.household_id = ${id}::uuid
         and app.referenced_elsewhere('students'::regclass, s.id, '{enrollments,student_relations}'::text[]))
@@ -497,9 +507,21 @@ export async function undoImport(tx: Tx, importId: string) {
       ),
     );
   }
-  for (const id of run.created.divers ?? []) count(await removeIfUnused(tx, 'dive_divers', id, []));
-  for (const id of run.created.staff ?? [])
-    count(await removeIfUnused(tx, 'staff_members', id, []));
+  for (const id of created.divers ?? []) count(await removeIfUnused(tx, 'dive_divers', id, []));
+  for (const id of created.staff ?? []) count(await removeIfUnused(tx, 'staff_members', id, []));
+  return { removed, kept };
+}
+
+/**
+ * Takes a saved import back within a day: removes what it created, except what was used since (a family with a
+ * payment, a lesson or a signed standing order, a diver with a booking, a team member on the schedule), and reports
+ * how many stayed.
+ */
+export async function undoImport(tx: Tx, importId: string) {
+  const run = await getImport(tx, importId);
+  if (!run) throw new DomainError('common.errors.notFound');
+  if (!run.canUndo) throw new DomainError('imports.errors.undoClosed');
+  const { removed, kept } = await removeCreated(tx, run.created);
   await tx.execute(
     sql`update import_runs set status = 'undone', undone_at = now(),
                stats = stats || ${JSON.stringify({ removed, kept })}::jsonb
@@ -519,9 +541,12 @@ export interface MandateRow {
 
 /** The families an import brought in, and whether each has signed a new standing order, was sent a link, or neither. */
 export async function importMandates(tx: Tx, importId: string): Promise<MandateRow[]> {
-  const run = await getImport(tx, importId);
-  if (!run || run.kind !== 'families' || run.status !== 'succeeded') return [];
-  const ids = run.created.households ?? [];
+  const [run] = await rows<{ ids: string[] | null }>(
+    tx,
+    sql`select created -> 'households' as ids from import_runs
+        where id = ${importId} and provider in ('file', 'files') and status = 'succeeded'`,
+  );
+  const ids = run?.ids ?? [];
   if (ids.length === 0) return [];
   return rows<MandateRow>(
     tx,

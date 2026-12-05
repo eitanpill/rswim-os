@@ -156,6 +156,13 @@ Importing from the previous system (SaaS stage 5, `@rswim/domain-imports`): `/ad
 Excel, CSV or a shared Google sheet, place columns by header rules (and Claude with `ANTHROPIC_API_KEY`, digits
 masked), preview every row's problem, save in one transaction, undo within 24h, and send imported families a link to
 sign a new standing order.
+The smart import (`smart.ts` and `smart-policies.ts` in `@rswim/domain-imports`, the top card of the same screens): the
+owner uploads several files or a workbook with many sheets; header rules tell what each sheet holds (families, divers,
+staff or nothing) and which column is which, and one Claude call (AI feature `import_sheets`, `ClaudeSheetReader`, or
+`FakeSheetReader` with `RSWIM_IMPORT_AI_FAKE=1`) reads the sheets the rules could not tell, from names, headers and
+digit-masked samples. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
+(`import_runs` provider `files`, kind `smart`).
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`
 in `@rswim/domain-platform`); past the cap the copilot refuses, the parents' bot hands off and the worker skips Claude.
