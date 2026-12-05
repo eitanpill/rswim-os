@@ -17,6 +17,8 @@ export const COPILOT_ACTION_KINDS = [
   'book_trial',
   'lead_followup',
   'book_lodging',
+  'import_question',
+  'import_followup',
 ] as const;
 export const CopilotActionKind = z.enum(COPILOT_ACTION_KINDS);
 export type CopilotActionKind = z.infer<typeof CopilotActionKind>;

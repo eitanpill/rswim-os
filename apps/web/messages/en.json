@@ -1693,7 +1693,8 @@
       "dive_reminder": "Dive reminder for tomorrow",
       "mandate_request": "Standing order sign-up request",
       "trial_reminder": "Trial lesson reminder for tomorrow",
-      "forms_reminder": "Reminder to sign forms before the lesson"
+      "forms_reminder": "Reminder to sign forms before the lesson",
+      "app_invite": "App invite after moving systems"
     },
     "messageStatus": {
       "queued": "Queued",
@@ -3641,7 +3642,8 @@
       "scheduling_venue_migration_reverted": "Venue move reverted",
       "dive_session_reminder": "Daily diver reminder (day before)",
       "enrollment_trial_reminder": "Trial lesson tomorrow (day before)",
-      "enrollment_forms_reminder": "Forms missing before tomorrow's lesson (once a week)"
+      "enrollment_forms_reminder": "Forms missing before tomorrow's lesson (once a week)",
+      "people_app_invited": "Families imported from the previous system (app link)"
     },
     "decision": {
       "send": "Sent now",
@@ -4274,7 +4276,11 @@
       "trial": "Book a trial for {student} ({family} family) in {group}, {date} {time}",
       "followUp": "Send {who} a follow-up: \"{text}\"",
       "lodging": "Hold {room} for {guest} from {date} to {until} ({nights} nights, {amount}) and send the deposit link",
-      "lodgingNoPrice": "Hold {room} for {guest} from {date} to {until} ({nights} nights)"
+      "lodgingNoPrice": "Hold {room} for {guest} from {date} to {until} ({nights} nights)",
+      "importJoin": "The import has another row of \"{into}\" (\"{sheet}\", row {row}). Is it the same family?",
+      "importStaff": "In the import, the group \"{group}\" is written with \"{word}\". Is that {staff} from the team?",
+      "importInvite": "Send the {count} imported families a link to the app",
+      "importMandate": "Send the {count} imported families a link to sign a new standing order"
     },
     "errors": {
       "ownerOnly": "The copilot is for the owner only",
@@ -5796,6 +5802,14 @@
       "book_lodging": {
         "label": "Hold a room for a new customer (lodging)",
         "hint": "The bot holds the room the customer chose on WhatsApp and sends them the deposit link"
+      },
+      "import_question": {
+        "label": "Questions about an import",
+        "hint": "When an import is not sure (two rows with the same name, an instructor by first name) the brain asks you, on screen and on WhatsApp"
+      },
+      "import_followup": {
+        "label": "Messages to families after an import",
+        "hint": "After saving an import: a link to the app and a link to sign a new standing order for the imported families"
       }
     },
     "status": {
@@ -5809,7 +5823,8 @@
       "owner_chat": "From your chat",
       "parent_whatsapp": "From a parent's WhatsApp",
       "staff": "From staff",
-      "morning_check": "From the morning check"
+      "morning_check": "From the morning check",
+      "import": "From an import"
     },
     "wait": {
       "paused": "Waiting because the brain is stopped",
@@ -5883,7 +5898,8 @@
         "substitute": "Substitute search for {staff} in {group} on {date}: {outcome}",
         "price_list": "New price list \"{name}\" from {from}",
         "group_opened": "New group opened: {group} at {venue}, from {from}",
-        "group_closed": "Group {group} at {venue} closed on {until}"
+        "group_closed": "Group {group} at {venue} closed on {until}",
+        "import": "Import from the previous system: {families} families, {children} children, {staff} staff, {groups} new groups"
       },
       "outcome": {
         "filled": "filled",
@@ -6807,7 +6823,10 @@
       "undoClosed": "More than 24 hours have passed; the import can no longer be undone",
       "noProcessor": "To send standing order links, first connect a processor that supports standing orders (payments screen).",
       "tooManyFiles": "Up to {max} files at a time",
-      "tooManySheets": "More than {max} sheets. Upload the files in a few rounds."
+      "tooManySheets": "More than {max} sheets. Upload the files in a few rounds.",
+      "notDraft": "This import was already saved or dropped, so the answer no longer changes it",
+      "notSaved": "This import was not saved",
+      "questionClosed": "The import was saved before you answered, and the guess stood"
     },
     "smart": {
       "upload": {
@@ -6894,6 +6913,30 @@
         "refused": "The schedule’s rules refused the group",
         "noPool": "This place has no pool",
         "noProgram": "There is no program in the system yet"
+      },
+      "brain": {
+        "title": "The brain asks",
+        "hint": "The import is not sure about these. Whatever you leave unanswered stays as proposed here. The questions also go to your WhatsApp, if you set an approvals number.",
+        "yes": "Yes",
+        "no": "No",
+        "answeredYes": "You said yes",
+        "answeredNo": "You said no",
+        "closed": "Closed",
+        "next": "What next",
+        "nextHint": "The brain proposes these steps at the level you set for it. Approve here or on WhatsApp.",
+        "send": "Send",
+        "skip": "Not now",
+        "sent": "Sent to {count}",
+        "waiting": "Waiting for you",
+        "dropped": "Dropped",
+        "failed": "Not sent",
+        "missing": "Still missing",
+        "missingHint": "After the import, worth completing:",
+        "noPhone": "{count, plural, one {One family without a phone} other {# families without a phone}}",
+        "noGroup": "{count, plural, one {One child without a group} other {# children without a group}}",
+        "idleStaff": "{count, plural, one {One team member without groups} other {# team members without groups}}",
+        "nothingMissing": "Nothing is missing. Every family has a phone, every child a group and every instructor groups.",
+        "journal": "Everything is in the brain's journal"
       }
     }
   },

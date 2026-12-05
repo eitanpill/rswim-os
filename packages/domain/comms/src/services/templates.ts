@@ -130,6 +130,10 @@ export const DEFAULT_TEMPLATES: Record<Key, Bodies> = {
     he: 'היי {{guardian_name}} 😊 לפני השיעור מחר נשאר לחתום על: {{forms}}. זה לוקח דקה, כאן: {{url}} {{school_name}}',
     en: 'Hi {{guardian_name}} 😊 Before tomorrow’s lesson, please sign: {{forms}}. It takes a minute, here: {{url}} {{school_name}}',
   },
+  app_invite: {
+    he: 'היי {{guardian_name}} 😊 {{school_name}} עברו למערכת חדשה, ויש לנו אפליקציה: מערכת השעות, היעדרויות, השלמות ותשלומים במקום אחד. נכנסים עם מספר הטלפון הזה, כאן: {{url}}',
+    en: 'Hi {{guardian_name}} 😊 {{school_name}} moved to a new system, and we have an app: the timetable, absences, makeups and payments in one place. Sign in with this phone number, here: {{url}}',
+  },
   free_text: { he: '{{text}}', en: '{{text}}' },
 };
 
@@ -157,6 +161,7 @@ export const DEFAULT_AUTOMATIONS: [eventType: string, templateKey: Key][] = [
   ['billing.mandate_requested', 'mandate_request'],
   ['enrollment.trial_reminder', 'trial_reminder'],
   ['enrollment.forms_reminder', 'forms_reminder'],
+  ['people.app_invited', 'app_invite'],
 ];
 
 /** Gives an organization every template and automation it lacks. Running it twice changes nothing. */

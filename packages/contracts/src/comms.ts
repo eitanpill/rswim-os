@@ -35,6 +35,8 @@ export const TEMPLATE_KEYS = [
   'mandate_request',
   'trial_reminder',
   'forms_reminder',
+  // The families an import brought in: the app is open for them (the smart import's stage 4).
+  'app_invite',
   'free_text',
 ] as const;
 export const TemplateKey = z.enum(TEMPLATE_KEYS);

@@ -136,6 +136,10 @@ const SUMMARY_TEXT: Record<Locale, Record<string, string>> = {
     cancelLessonsAll: 'לבטל את כל השיעורים מ-{date} עד {until} ({sessions} שיעורים, {reason})',
     substitute: 'למצוא מחליף ל{staff} בשיעור {group}, {date} {time}',
     substituteOpen: 'למצוא מדריך/ה לשיעור {group}, {date} {time}',
+    importJoin: 'בייבוא יש עוד שורה של "{into}" ("{sheet}", שורה {row}). זו אותה משפחה?',
+    importStaff: 'בייבוא, הקבוצה "{group}" כתובה עם "{word}". הכוונה ל{staff} מהצוות?',
+    importInvite: 'לשלוח ל-{count} המשפחות שיובאו קישור לאפליקציה',
+    importMandate: 'לשלוח ל-{count} המשפחות שיובאו קישור לחתימה על הוראת קבע חדשה',
   },
   en: {
     move: 'Move {student} from {from} to {to}, from {date}',
@@ -156,6 +160,12 @@ const SUMMARY_TEXT: Record<Locale, Record<string, string>> = {
     cancelLessonsAll: 'Cancel all lessons from {date} to {until} ({sessions} lessons, {reason})',
     substitute: 'Find a substitute for {staff} in {group}, {date} {time}',
     substituteOpen: 'Find an instructor for {group}, {date} {time}',
+    importJoin:
+      'The import has another row of "{into}" ("{sheet}", row {row}). Is it the same family?',
+    importStaff:
+      'In the import, the group "{group}" is written with "{word}". Is that {staff} from the team?',
+    importInvite: 'Send the {count} imported families a link to the app',
+    importMandate: 'Send the {count} imported families a link to sign a new standing order',
   },
 };
 
@@ -177,12 +187,24 @@ export function summaryText(
   });
 }
 
+/** Summaries that ask the owner something rather than propose a step. */
+const QUESTION_CODES: ReadonlySet<string> = new Set([
+  'copilot.summary.importJoin',
+  'copilot.summary.importStaff',
+]);
+
 /** What the owner's WhatsApp gets when an action waits for them: the sentence and the two answers. */
 export function approvalText(
   a: { ref: number; summary: { code: string; params: Record<string, string | number> } },
   locale: Locale,
 ): string {
   const what = summaryText(a.summary, locale);
+  // A question is answered yes or no, not approved.
+  if (QUESTION_CODES.has(a.summary.code)) {
+    return locale === 'en'
+      ? `🤖 A question (#${a.ref}): ${what}\nReply "yes ${a.ref}" or "no ${a.ref}".`
+      : `🤖 שאלה (#${a.ref}): ${what}\nהשיבו "כן ${a.ref}" או "לא ${a.ref}".`;
+  }
   return locale === 'en'
     ? `🤖 Waiting for you (#${a.ref}): ${what}\nReply "yes ${a.ref}" to approve or "no ${a.ref}" to drop it.`
     : `🤖 מחכה לאישור שלך (#${a.ref}): ${what}\nלאישור השיבו "כן ${a.ref}", לביטול "לא ${a.ref}".`;

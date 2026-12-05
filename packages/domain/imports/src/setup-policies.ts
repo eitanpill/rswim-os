@@ -30,6 +30,8 @@ export interface GroupReading {
   /** As the school calls them, for the review screen. */
   levelName: string | null;
   staffName: string | null;
+  /** The instructor was read from a first name alone: the brain asks the owner (stage 4). */
+  staffWord: string | null;
 }
 
 export type SetupMissing = 'day' | 'time' | 'place';
@@ -154,6 +156,7 @@ export function readGroupText(text: string, known: SetupKnown): GroupReading {
   // A first name alone is enough when it is one instructor's.
   let staffId = staff?.id ?? null;
   let staffName = staff?.name ?? null;
+  let staffWord: string | null = null;
   if (!staffId) {
     const firsts = known.staff.filter((s) => {
       const first = normalizeHeader(s.name).split(' ')[0] as string;
@@ -163,7 +166,8 @@ export function readGroupText(text: string, known: SetupKnown): GroupReading {
       const only = firsts[0] as { id: string; name: string };
       staffId = only.id;
       staffName = only.name;
-      words = ` ${words} `.replace(` ${normalizeHeader(only.name).split(' ')[0]} `, ' ').trim();
+      staffWord = normalizeHeader(only.name).split(' ')[0] as string;
+      words = ` ${words} `.replace(` ${staffWord} `, ' ').trim();
     }
   }
   const [venue, w3] = takeName(words, known.venues);
@@ -180,6 +184,7 @@ export function readGroupText(text: string, known: SetupKnown): GroupReading {
     staffId,
     levelName: level?.name ?? null,
     staffName,
+    staffWord,
   };
 }
 
@@ -188,12 +193,14 @@ export const groupKey = (text: string) => `g:${normalizeHeader(text)}`;
 
 /**
  * Plans the groups behind the texts children were listed under. With one place only, a text that names none meets
- * there; a group the school has at the same day, hour (and place, when named) is that group.
+ * there; a group the school has at the same day, hour (and place, when named) is that group. `noStaff` holds the
+ * groups whose instructor, read from a first name, the owner said is someone else (they open without one).
  */
 export function planSetup(
   texts: readonly { text: string; children: number }[],
   known: SetupKnown,
   off: ReadonlySet<string> = new Set(),
+  noStaff: ReadonlySet<string> = new Set(),
 ): SetupPlan {
   const byKey = new Map<string, PlannedGroup>();
   for (const { text, children } of texts) {
@@ -203,7 +210,10 @@ export function planSetup(
       seen.children += children;
       continue;
     }
-    const r = readGroupText(text, known);
+    const read = readGroupText(text, known);
+    const r = noStaff.has(key)
+      ? { ...read, staffId: null, staffName: null, staffWord: null }
+      : read;
     const onlyVenue = known.venues.length === 1 ? (known.venues[0] as { id: string }) : null;
     const venueId = r.venueId ?? (r.venueName ? null : (onlyVenue?.id ?? null));
     const same = known.groups.filter(

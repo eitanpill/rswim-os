@@ -171,6 +171,19 @@ describe('WhatsApp approvals', () => {
     expect(approvalText({ ref: 12, summary: pay }, 'en')).toContain('"no 12"');
   });
 
+  it("asks an import's question as a question", () => {
+    const ask = {
+      code: 'copilot.summary.importStaff',
+      params: { group: "ג' 17:00 אורי", word: 'אורי', staff: 'אורי לוי' },
+    };
+    expect(approvalText({ ref: 7, summary: ask }, 'he')).toBe(
+      `🤖 שאלה (#7): בייבוא, הקבוצה "ג' 17:00 אורי" כתובה עם "אורי". הכוונה לאורי לוי מהצוות?\nהשיבו "כן 7" או "לא 7".`,
+    );
+    expect(approvalText({ ref: 7, summary: ask }, 'en')).toBe(
+      `🤖 A question (#7): In the import, the group "ג' 17:00 אורי" is written with "אורי". Is that אורי לוי from the team?\nReply "yes 7" or "no 7".`,
+    );
+  });
+
   it('reads yes and no with the number, and nothing else', () => {
     expect(ownerReply('כן 12')).toEqual({ verb: 'confirm', ref: 12, refs: [12] });
     expect(ownerReply(' אישור #7. ')).toEqual({ verb: 'confirm', ref: 7, refs: [7] });

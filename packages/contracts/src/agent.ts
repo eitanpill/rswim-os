@@ -23,6 +23,10 @@ export const AGENT_ACTION_KINDS = [
   'lead_followup',
   // A room held for a new customer by the WhatsApp bot, with its deposit link (lodging, stage 6).
   'book_lodging',
+  // A question about an import the brain is not sure of ("is אורי the instructor אורי לוי?"); yes or no (stage 4).
+  'import_question',
+  // After an import: the families it brought get the app's link or a new standing order to sign (stage 4).
+  'import_followup',
 ] as const;
 export const AgentActionKind = z.enum(AGENT_ACTION_KINDS);
 export type AgentActionKind = z.infer<typeof AgentActionKind>;
@@ -45,6 +49,8 @@ export const AGENT_WIRED_KINDS: readonly AgentActionKind[] = [
   'book_trial',
   'lead_followup',
   'book_lodging',
+  'import_question',
+  'import_followup',
 ];
 
 /** off: never; suggest: a proposal only; approve: ready, runs on the owner's tap; auto: runs at once and is reported. */
@@ -69,6 +75,10 @@ export const AGENT_KIND_CEILING: Record<AgentActionKind, AutonomyLevel> = {
   book_trial: 'auto',
   lead_followup: 'auto',
   book_lodging: 'auto',
+  // A question is the owner's to answer.
+  import_question: 'approve',
+  // A message to every family the import brought in at once.
+  import_followup: 'approve',
 };
 
 /** Ready-made settings for the whole table; the owner can change any row afterwards. */
@@ -102,7 +112,14 @@ export const AGENT_PROFILE_LEVELS: Record<AgentProfile, Record<AgentActionKind, 
 };
 
 /** Where a request to the brain came from. */
-export const AGENT_SOURCES = ['owner_chat', 'parent_whatsapp', 'staff', 'morning_check'] as const;
+export const AGENT_SOURCES = [
+  'owner_chat',
+  'parent_whatsapp',
+  'staff',
+  'morning_check',
+  // The smart import's questions and follow-ups (stage 4).
+  'import',
+] as const;
 export type AgentSource = (typeof AGENT_SOURCES)[number];
 
 export const AgentSettingsInput = z
@@ -164,6 +181,8 @@ export const MEMORY_EVENT_KINDS = [
   'price_list',
   'group_opened',
   'group_closed',
+  // A saved import from the previous system (the smart import's stage 4).
+  'import',
 ] as const;
 export type MemoryEventKind = (typeof MEMORY_EVENT_KINDS)[number];
 

@@ -245,3 +245,56 @@ export async function isAgentOwner(tx: Tx): Promise<boolean> {
   const r = await tx.execute<{ owner: boolean }>(sql`select app.is_owner() owner`);
   return (r.rows[0] as { owner: boolean } | undefined)?.owner === true;
 }
+
+/** One action a module asked for (the smart import's questions and follow-ups), with what it was asked with. */
+export interface ModuleActionRow {
+  id: string;
+  ref: number | null;
+  kind: AgentActionKind;
+  status: CopilotActionStatus;
+  params: Record<string, unknown>;
+  summary: Explanation;
+  /** What it returned when it ran. */
+  result: unknown;
+  errorCode: string | null;
+}
+
+/** The actions of these kinds whose params hold `match` (e.g. one import's questions), oldest first. */
+export async function actionsAbout(
+  tx: Tx,
+  kinds: readonly AgentActionKind[],
+  match: Record<string, string>,
+): Promise<ModuleActionRow[]> {
+  const rows = await tx
+    .select()
+    .from(copilotActions)
+    .where(
+      and(
+        inArray(copilotActions.kind, [...kinds]),
+        sql`${copilotActions.params} @> ${JSON.stringify(match)}::jsonb`,
+      ),
+    )
+    .orderBy(copilotActions.createdAt);
+  return rows.map((a) => ({
+    id: a.id,
+    ref: a.ref,
+    kind: a.kind as AgentActionKind,
+    status: a.status as CopilotActionStatus,
+    params: a.params as Record<string, unknown>,
+    summary: a.summary as Explanation,
+    result: a.result,
+    errorCode: a.errorCode,
+  }));
+}
+
+/**
+ * Closes proposals nobody answered once they no longer can be (an import that was saved or dropped): they stay in
+ * the journal as failed with `code`, and "כן N" on them is refused as already decided.
+ */
+export async function closeProposals(tx: Tx, ids: readonly string[], code: string) {
+  if (ids.length === 0) return;
+  await tx
+    .update(copilotActions)
+    .set({ status: 'failed', errorCode: code, decidedAt: new Date() })
+    .where(and(inArray(copilotActions.id, [...ids]), eq(copilotActions.status, 'proposed')));
+}

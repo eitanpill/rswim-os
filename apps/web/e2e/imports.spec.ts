@@ -246,6 +246,14 @@ test('AC: the smart import joins two parents and a row without a phone, and the 
   await page.getByTestId('smart-join-p2:3').click();
   await expect(page.getByTestId('smart-summary')).toContainText('משפחה אחת');
 
+  // The brain is not sure about the row joined by the parent's name alone, and asks (stage 4): no keeps it apart.
+  const questions = page.getByTestId('import-questions');
+  await expect(questions.locator('li')).toHaveCount(1);
+  await expect(questions).toContainText('שקדי');
+  await questions.getByRole('button', { name: 'לא' }).click();
+  await expect(questions).toContainText('ענית לא');
+  await expect(page.getByTestId('smart-summary')).toContainText('2 משפחות');
+
   await page.getByTestId('smart-discard').click();
   await expect(page.getByTestId('smart-upload')).toBeVisible();
 });
