@@ -96,13 +96,14 @@ export async function readSmartUpload(
   let n = 0;
   const read = files.flatMap((f) =>
     f.sheets.map((s) => {
-      const rules = readSheetByRules(kinds, s.table.headers, s.sheetName);
+      const rules = readSheetByRules(kinds, s.table.headers, s.sheetName, s.table.rows);
       const sheet: SmartSheet = {
         key: `s${++n}`,
         fileName: f.fileName,
         sheetName: s.sheetName,
         headers: s.table.headers,
         rows: s.table.rows,
+        ...(s.rowNumbers ? { rowNumbers: s.rowNumbers } : {}),
         kind: rules.kind,
         mapping: rules.mapping,
         by: 'rules',
