@@ -12,6 +12,7 @@ export const AI_FEATURES = [
   'insights',
   'import_columns',
   'import_contacts',
+  'import_sheets',
 ] as const;
 export const AiFeature = z.enum(AI_FEATURES);
 export type AiFeature = z.infer<typeof AiFeature>;
@@ -28,6 +29,8 @@ export const AI_MODEL_FOR: Record<AiFeature, string> = {
   import_columns: 'claude-haiku-5-5',
   // Reading a GHL contact's last WhatsApp messages to sort it (customer, lead, past) and note its children.
   import_contacts: 'claude-haiku-5-5',
+  // Reading every sheet of an upload (headers and digit-masked samples) to tell what each holds: the balanced model.
+  import_sheets: 'claude-sonnet-5-5',
 };
 
 /**

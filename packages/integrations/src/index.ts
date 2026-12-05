@@ -151,5 +151,6 @@ export * from './storage';
 export * from './supabase';
 export * from './columns';
 export * from './contacts-ai';
+export * from './sheets-ai';
 export * from './usage';
 export * from './push';

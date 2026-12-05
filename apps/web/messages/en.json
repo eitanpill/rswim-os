@@ -1219,7 +1219,8 @@
         "triage": "Sorting inbound messages",
         "insights": "Morning insight notes",
         "import_columns": "Import column matching",
-        "import_contacts": "Sorting GHL contacts on import"
+        "import_contacts": "Sorting GHL contacts on import",
+        "import_sheets": "Reading files in the smart import"
       },
       "nothingYet": "No AI use yet this month.",
       "hint": "An AI action is any piece of AI work: a copilot or parents' bot answer, sorting a message, a morning insight note or matching an import's columns. The allowance is part of the plan's price and resets on the 1st of each month."
@@ -6654,7 +6655,9 @@
       "sheet": "Or a Google Sheets link",
       "sheetHint": "Share the sheet with anyone who has the link (view only is enough).",
       "privacy": "To recognise columns, the system may send Claude only the column names and two samples of each, with digits hidden. The rows themselves never leave the system.",
-      "submit": "Continue to the columns"
+      "submit": "Continue to the columns",
+      "byKind": "Import one file by kind (advanced)",
+      "byKindHint": "For when you know exactly what the file holds and want to choose yourself."
     },
     "kinds": {
       "families": "families",
@@ -6796,7 +6799,59 @@
       "mapping": "Required columns are missing. Choose them in the columns table.",
       "nothing": "The file has no valid row to import",
       "undoClosed": "More than 24 hours have passed; the import can no longer be undone",
-      "noProcessor": "To send standing order links, first connect a processor that supports standing orders (payments screen)."
+      "noProcessor": "To send standing order links, first connect a processor that supports standing orders (payments screen).",
+      "tooManyFiles": "Up to {max} files at a time",
+      "tooManySheets": "More than {max} sheets. Upload the files in a few rounds."
+    },
+    "smart": {
+      "upload": {
+        "title": "Upload everything, Claude sorts it",
+        "hint": "Upload whatever your previous system gave you: several files, a workbook with many sheets, an Arbox export or a Google sheet. Claude goes through every sheet, works out what it holds and which column is which, and shows you everything before anything is saved.",
+        "files": "Excel or CSV files (you can choose several)",
+        "filesHint": "Up to {files} files, {rows} rows in total and 4MB together. Every sheet of a workbook is read.",
+        "tooBig": "The files are too large (4MB together)",
+        "sheet": "Or a Google Sheets link",
+        "sheetHint": "The sheet must be shared with anyone who has the link (view only is enough).",
+        "privacy": "To understand the files, the system sends Claude only file, sheet and column names and two samples per column with the digits removed. Phones, ID numbers and the rows themselves never leave the system.",
+        "submit": "Let Claude read the files"
+      },
+      "history": "Earlier smart imports",
+      "sheetsCount": "{count, plural, one {one sheet} other {# sheets}}",
+      "draftTitle": "What Claude found in the files",
+      "doneTitle": "Smart import",
+      "summaryTitle": "In short",
+      "found": {
+        "lead": "I went through {sheets, plural, one {one sheet} other {# sheets}} and found: {list}.",
+        "nothing": "I went through {sheets, plural, one {one sheet} other {# sheets}} and found no people to import. Check each sheet below and correct it if needed.",
+        "families": "{count, plural, one {one family} other {# families}}",
+        "children": "{count, plural, one {one child} other {# children}}",
+        "divers": "{count, plural, one {one diver} other {# divers}}",
+        "staff": "{count, plural, one {one team member} other {# team members}}",
+        "balance": "Balances to record:",
+        "skippedRows": "{count, plural, one {one row will not come in} other {# rows will not come in}} (details below)",
+        "skippedSheets": "{count, plural, one {one sheet will not be imported} other {# sheets will not be imported}} (no people in them, or a column is missing)"
+      },
+      "reviewHint": "Go over each sheet below. If Claude got a sheet or a column wrong, correct it and press the button next to it. Nothing is saved until you press \"Import\".",
+      "rows": "{count, plural, one {one row} other {# rows}}",
+      "columnsUsed": "{count, plural, one {one column used} other {# columns used}}",
+      "claudeSays": "Claude:",
+      "systemSays": "The system:",
+      "by": {
+        "owner": "You corrected this sheet yourself.",
+        "nothing": "I found no people to import here, so this sheet will not be imported.",
+        "rules": "Recognized by the columns: {headers}."
+      },
+      "kind": {
+        "families": "Families and children",
+        "divers": "Divers",
+        "staff": "Team",
+        "skip": "Don't import"
+      },
+      "kindLabel": "What does the sheet hold?",
+      "kindSave": "Update",
+      "columnsTitle": "Which column is which",
+      "issuesTitle": "Rows with notes",
+      "commit": "Import: {list}"
     }
   },
   "connections": {

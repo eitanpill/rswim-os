@@ -4,7 +4,7 @@
  */
 import ExcelJS from 'exceljs';
 import { IMPORT_MAX_ROWS, UPLOAD_MAX_BYTES } from '@rswim/contracts';
-import { DomainError } from '@rswim/domain-core';
+import { DomainError, toDomainError } from '@rswim/domain-core';
 
 export interface Table {
   headers: string[];
@@ -83,8 +83,7 @@ function cellText(value: ExcelJS.CellValue): string {
   return String(value);
 }
 
-/** The first worksheet of an .xlsx file, as strings (dates as YYYY-MM-DD). */
-export async function parseXlsx(bytes: Uint8Array): Promise<string[][]> {
+async function loadBook(bytes: Uint8Array): Promise<ExcelJS.Workbook> {
   const book = new ExcelJS.Workbook();
   try {
     await book.xlsx.load(
@@ -93,8 +92,10 @@ export async function parseXlsx(bytes: Uint8Array): Promise<string[][]> {
   } catch {
     throw new DomainError('imports.errors.unreadable');
   }
-  const sheet = book.worksheets[0];
-  if (!sheet) return [];
+  return book;
+}
+
+function sheetRows(sheet: ExcelJS.Worksheet): string[][] {
   const out: string[][] = [];
   sheet.eachRow({ includeEmpty: true }, (row, n) => {
     const cells: string[] = [];
@@ -106,18 +107,34 @@ export async function parseXlsx(bytes: Uint8Array): Promise<string[][]> {
   return Array.from(out, (r) => r ?? []);
 }
 
+/** The first worksheet of an .xlsx file, as strings (dates as YYYY-MM-DD). */
+export async function parseXlsx(bytes: Uint8Array): Promise<string[][]> {
+  const sheet = (await loadBook(bytes)).worksheets[0];
+  return sheet ? sheetRows(sheet) : [];
+}
+
+/** Every visible worksheet of an .xlsx file with its name, as strings. */
+export async function parseXlsxSheets(
+  bytes: Uint8Array,
+): Promise<{ name: string; rows: string[][] }[]> {
+  const book = await loadBook(bytes);
+  return book.worksheets
+    .filter((s) => s.state !== 'hidden' && s.state !== 'veryHidden')
+    .map((s) => ({ name: s.name, rows: sheetRows(s) }));
+}
+
 /**
  * Rows into a table: the first row with text is the header row, empty rows and empty trailing columns go, and a file
  * too long for one import is refused.
  */
-export function toTable(raw: string[][]): Table {
+export function toTable(raw: string[][], maxRows: number = IMPORT_MAX_ROWS): Table {
   const rows = raw.map((r) => r.map((c) => (c ?? '').trim()));
   const start = rows.findIndex((r) => r.some(Boolean));
   if (start < 0) throw new DomainError('imports.errors.empty');
   const body = rows.slice(start + 1).filter((r) => r.some(Boolean));
   if (body.length === 0) throw new DomainError('imports.errors.empty');
-  if (body.length > IMPORT_MAX_ROWS) {
-    throw new DomainError('imports.errors.tooManyRows', { max: IMPORT_MAX_ROWS });
+  if (body.length > maxRows) {
+    throw new DomainError('imports.errors.tooManyRows', { max: maxRows });
   }
   const header = rows[start] as string[];
   const width = Math.max(
@@ -136,6 +153,35 @@ export async function readTable(fileName: string, bytes: Uint8Array): Promise<Ta
   if (/\.xlsx$/i.test(fileName)) return toTable(await parseXlsx(bytes));
   if (/\.(xls|numbers|ods)$/i.test(fileName)) throw new DomainError('imports.errors.format');
   return toTable(parseCsv(decodeText(bytes)));
+}
+
+export interface NamedTable {
+  /** The worksheet's name in a workbook; null for a CSV file or a Google sheet. */
+  sheetName: string | null;
+  table: Table;
+}
+
+/**
+ * Reads every sheet of an uploaded file for the smart import: each worksheet of an .xlsx file, or the one table of a
+ * CSV. Empty sheets are left out; a file with nothing in any sheet is refused. Row limits are checked by the caller
+ * across the whole upload.
+ */
+export async function readSheets(fileName: string, bytes: Uint8Array): Promise<NamedTable[]> {
+  if (/\.(xls|numbers|ods)$/i.test(fileName)) throw new DomainError('imports.errors.format');
+  const raw = /\.xlsx$/i.test(fileName)
+    ? await parseXlsxSheets(bytes)
+    : [{ name: null as string | null, rows: parseCsv(decodeText(bytes)) }];
+  const out: NamedTable[] = [];
+  for (const sheet of raw) {
+    try {
+      out.push({ sheetName: sheet.name, table: toTable(sheet.rows, Infinity) });
+    } catch (e) {
+      // An empty sheet (a cover page, a blank tab) is simply not offered.
+      if (toDomainError(e)?.code !== 'imports.errors.empty') throw e;
+    }
+  }
+  if (out.length === 0) throw new DomainError('imports.errors.empty');
+  return out;
 }
 
 /**
@@ -157,7 +203,11 @@ export function sheetsCsvUrl(link: string): string | null {
 }
 
 /** Downloads a shared Google sheet as CSV. A sheet that is not shared by link answers with a sign-in page. */
-export async function fetchSheet(link: string, fetchImpl: typeof fetch = fetch): Promise<Table> {
+export async function fetchSheet(
+  link: string,
+  fetchImpl: typeof fetch = fetch,
+  maxRows: number = IMPORT_MAX_ROWS,
+): Promise<Table> {
   const url = sheetsCsvUrl(link);
   if (!url) throw new DomainError('imports.errors.sheetLink');
   let res: Response;
@@ -171,5 +221,5 @@ export async function fetchSheet(link: string, fetchImpl: typeof fetch = fetch):
   }
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.byteLength > UPLOAD_MAX_BYTES) throw new DomainError('imports.errors.tooLarge');
-  return toTable(parseCsv(decodeText(bytes)));
+  return toTable(parseCsv(decodeText(bytes)), maxRows);
 }
