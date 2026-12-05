@@ -21,6 +21,7 @@
     "@rswim/domain-people": "workspace:*",
     "@rswim/domain-scheduling": "workspace:*",
     "@rswim/domain-staff": "workspace:*",
+    "@rswim/domain-venues": "workspace:*",
     "exceljs": "^4.4.0",
     "zod": "^4.6.7"
   },

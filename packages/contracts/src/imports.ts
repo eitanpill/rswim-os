@@ -380,6 +380,12 @@ export const HEADER_SYNONYMS: Record<
   },
 };
 
+/**
+ * A group the smart import opens from a name in the files starts with these; the owner changes them on the group's
+ * screen (DECISIONS 2026-12-05). A new place gets one pool with `poolLanes` lanes and opening hours for each group.
+ */
+export const IMPORT_GROUP_DEFAULTS = { durationMin: 45, capacity: 8, poolLanes: 4 } as const;
+
 /** Lowercase, no quotes, punctuation or extra spaces: "שם האמא:" and " שם  האמא" compare equal. */
 export function normalizeHeader(header: string): string {
   return header

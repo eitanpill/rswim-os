@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import {
   IMPORT_FIELDS,
+  IMPORT_GROUP_DEFAULTS,
   IMPORT_KINDS_BY_VERTICAL,
   IMPORT_UNDO_HOURS,
   SMART_MAX_FILES,
@@ -15,6 +16,7 @@ import {
   listSmartImports,
   previewSmartImport,
   refOf,
+  type SetupPlan,
   type SmartIssue,
   type SmartMerge,
   type SmartRun,
@@ -28,6 +30,7 @@ import {
   commitSmartImportAction,
   discardSmartImportAction,
   keepApartAction,
+  setupChoiceAction,
   saveSmartSheetAction,
   undoSmartImportAction,
   uploadSmartImportAction,
@@ -143,9 +146,11 @@ async function SmartIssues({ issues, sheets }: { issues: SmartIssue[]; sheets: S
               className="flex flex-wrap gap-x-2 border-b border-line px-3 py-2 last:border-b-0"
               data-severity={i.severity}
             >
-              <span className="shrink-0 font-medium">
-                <bdi dir="auto">{names.get(i.sheet) ?? ''}</bdi>, {t('row', { row: i.row })}
-              </span>
+              {i.row > 0 ? (
+                <span className="shrink-0 font-medium">
+                  <bdi dir="auto">{names.get(i.sheet) ?? ''}</bdi>, {t('row', { row: i.row })}
+                </span>
+              ) : null}
               <span className={i.severity === 'error' ? 'text-danger-ink' : 'text-ink-muted'}>
                 {t(`issues.${i.code}`, {
                   kind: kind && kind !== 'skip' ? t(`kinds.${kind}`) : '',
@@ -167,6 +172,102 @@ async function SmartIssues({ issues, sheets }: { issues: SmartIssue[]; sheets: S
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** The groups the files name: found, to open (with the way to leave one closed), or not understood. */
+async function SmartSetup({
+  base,
+  importId,
+  setup,
+}: {
+  base: Base;
+  importId: string;
+  setup: SetupPlan | null;
+}) {
+  const t = await getTranslations('imports');
+  if (!setup || setup.groups.length === 0) return null;
+  const days = t.raw('smart.setup.days') as string[];
+  return (
+    <Card>
+      <CardTitle>{t('smart.setup.title')}</CardTitle>
+      <p className="mb-2 text-sm text-ink-muted">
+        {t('smart.setup.hint', {
+          minutes: IMPORT_GROUP_DEFAULTS.durationMin,
+          capacity: IMPORT_GROUP_DEFAULTS.capacity,
+        })}
+      </p>
+      <ul className="flex flex-col rounded-xl border border-line text-sm" data-testid="smart-setup">
+        {setup.groups.map((g) => {
+          const ready = !g.groupId && g.missing.length === 0;
+          const parts = [
+            g.weekday === null ? null : days[g.weekday],
+            g.startsAt,
+            g.venueName
+              ? `${g.venueName}${g.venueId ? '' : ` (${t('smart.setup.newPlace')})`}`
+              : null,
+            g.levelName,
+            g.staffName ? t('smart.setup.with', { name: g.staffName }) : null,
+          ].filter(Boolean);
+          return (
+            <li
+              key={g.key}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-3 py-2 last:border-b-0"
+              data-testid={`smart-setup-${g.key}`}
+            >
+              <span className="shrink-0 font-medium">
+                <bdi dir="auto">{g.text}</bdi>
+              </span>
+              <span className="text-ink-muted">
+                {t('smart.setup.children', { count: g.children })}
+              </span>
+              <span className="grow">
+                {g.groupId ? (
+                  <span className="text-ok-ink">
+                    {t('smart.setup.exists', { name: g.groupName ?? '' })}
+                  </span>
+                ) : g.missing.length ? (
+                  <span className="text-warn-ink">
+                    {t('smart.setup.unclear', {
+                      missing: g.missing.map((m) => t(`smart.setup.missing.${m}`)).join(', '),
+                    })}
+                  </span>
+                ) : (
+                  <>
+                    <Badge tone={g.off ? 'neutral' : 'ok'}>
+                      {g.off ? t('smart.setup.offNow') : t('smart.setup.new')}
+                    </Badge>{' '}
+                    {parts.join(' · ')}
+                  </>
+                )}
+              </span>
+              {ready ? (
+                <ActionButton
+                  action={setupChoiceAction}
+                  fields={{ base, importId, key: g.key, choice: g.off ? 'on' : 'off' }}
+                  variant="ghost"
+                  data-testid={`smart-setup-toggle-${g.key}`}
+                >
+                  {g.off ? t('smart.setup.on') : t('smart.setup.off')}
+                </ActionButton>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {setup.venues.length ? (
+        <div className="mt-3 text-sm">
+          <p className="font-medium">{t('smart.setup.placesTitle')}</p>
+          <ul className="mt-1 flex flex-col gap-1">
+            {setup.venues.map((v) => (
+              <li key={v.name}>
+                <bdi dir="auto">{v.name}</bdi> · {t('smart.setup.placeGroups', { count: v.groups })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </Card>
   );
 }
 
@@ -374,7 +475,7 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
   const t = await getTranslations('imports');
   const session = await getSession();
   const kinds = IMPORT_KINDS_BY_VERTICAL[session?.vertical ?? 'swim'];
-  const { run, plan } = await withSession((tx) => previewSmartImport(tx, id));
+  const { run, plan, setup } = await withSession((tx) => previewSmartImport(tx, id));
   const missing = new Map(plan.sheets.map((s) => [s.key, s.missing as string[]]));
   const tt = plan.totals;
   const people = tt.families + tt.divers + tt.staff;
@@ -385,6 +486,8 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
     tt.staff ? t('smart.found.staff', { count: tt.staff }) : null,
   ].filter(Boolean);
   const optIn = kinds.some((k) => k !== 'staff' && (plan.plans[k]?.records ?? 0) > 0);
+  const opening =
+    setup?.groups.filter((g) => !g.groupId && !g.off && g.missing.length === 0).length ?? 0;
   const kept = run.keepApart.map((key) => {
     const at = refOf(plan.refs.families ?? [], Number(key.split(':')[1]));
     return { key, sheet: at.sheet, row: at.row };
@@ -405,6 +508,7 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
           </p>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-ink-muted">
             {tt.linked ? <li>{t('smart.found.linked', { count: tt.linked })}</li> : null}
+            {opening ? <li>{t('smart.found.groups', { count: opening })}</li> : null}
             {tt.balanceAgorot ? (
               <li>
                 {t('smart.found.balance')} <Money agorot={agorot(tt.balanceAgorot)} />
@@ -432,6 +536,8 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
             missing={missing.get(s.key) ?? []}
           />
         ))}
+
+        <SmartSetup base={base} importId={run.id} setup={setup} />
 
         <SmartJoins
           base={base}
@@ -511,6 +617,8 @@ export async function SmartDone({ base, run }: { base: Base; run: SmartRun }) {
           <ul className="flex flex-col gap-1 text-sm" data-testid="smart-result">
             {line('families', s.families)}
             {line('linked', s.linked)}
+            {line('groupsOpened', s.groupsOpened)}
+            {line('venuesOpened', s.venuesOpened)}
             {line('children', s.children)}
             {line('divers', s.divers)}
             {line('staff', s.staff)}

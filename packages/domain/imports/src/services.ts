@@ -51,6 +51,9 @@ export interface ImportCreated {
   linkedStudents?: string[];
   divers?: string[];
   staff?: string[];
+  /** Groups and places the smart import opened from group names (stage 3). */
+  setupGroups?: string[];
+  setupVenues?: string[];
 }
 
 export interface ImportRun {

@@ -166,7 +166,12 @@ each sheet on `/admin/import/<id>`, everything is saved in one transaction (team
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new
 children only, no balance, nothing written to GHL), a row whose phone is another row's second parent makes one family,
 and a row without a phone joins the one family with the same parent name. Each join is listed with its reason
-(`plan.merges`) and the owner keeps any apart (`keepApart`, kept in `import_runs.source.keepApart`).
+(`plan.merges`) and the owner keeps any apart (`keepApart`, kept in `import_runs.source.keepApart`). Group names in the
+files (a group column, or a sheet or file named like "שלישי 17.00") are read into day, hour, place, level and instructor
+(stage 3, `setup-policies.ts` + `setup.ts`): a group the school has at that day and hour places the children; the rest
+are opened on saving (a new place gets a pool and opening hours, an existing one gets hours when none cover the group;
+defaults `IMPORT_GROUP_DEFAULTS`), each on its own savepoint, and the owner can leave any closed (`setupChoice`,
+`import_runs.source.setupOff`). Undo removes what was opened while nobody uses it.
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`
 in `@rswim/domain-platform`); past the cap the copilot refuses, the parents' bot hands off and the worker skips Claude.

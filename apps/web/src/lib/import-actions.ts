@@ -25,6 +25,8 @@ import {
   discardSmartImport,
   keepApart,
   KeepApartInput,
+  setupChoice,
+  SetupChoiceInput,
   fetchSheet,
   MappingInput,
   readSheets,
@@ -248,7 +250,7 @@ export async function undoSmartImportAction(_: FormState, fd: FormData) {
   return runForm(
     fd,
     z.object({ importId: z.uuid() }),
-    (tx, _ctx, { importId }) => undoSmartImport(tx, importId),
+    (tx, ctx, { importId }) => undoSmartImport(tx, ctx, importId),
     {
       revalidate: [to, `${to}/${String(fd.get('importId'))}`],
       success: (r, tr) => tr('imports.undone', { removed: r.removed, kept: r.kept }),
@@ -259,6 +261,13 @@ export async function undoSmartImportAction(_: FormState, fd: FormData) {
 export async function keepApartAction(_: FormState, fd: FormData) {
   const to = base(fd);
   return runForm(fd, KeepApartInput, (tx, _ctx, input) => keepApart(tx, input), {
+    revalidate: `${to}/${String(fd.get('importId'))}`,
+  });
+}
+
+export async function setupChoiceAction(_: FormState, fd: FormData) {
+  const to = base(fd);
+  return runForm(fd, SetupChoiceInput, (tx, _ctx, input) => setupChoice(tx, input), {
     revalidate: `${to}/${String(fd.get('importId'))}`,
   });
 }

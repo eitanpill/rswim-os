@@ -219,7 +219,8 @@ export type IssueCode =
   /** Two families were one: one's second parent is the other's phone. */
   | 'mergedSecondParent'
   /** Saved, but its group did not take the child (full, age, level): set by the service. */
-  | 'notPlaced';
+  | 'notPlaced'
+  | 'groupNotOpened';
 
 /** error: the row is left out; warning: the row comes in, without the value named. */
 export interface Issue {
