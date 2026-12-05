@@ -453,6 +453,20 @@ describe('what the cells say (fitToContent)', () => {
     const none = fitToContent('families', ['#1'], [['0501111111']], { '0': '' } as ImportMapping);
     expect(none).toEqual({ '0': 'phone' });
   });
+  it('leaves a headed name column it does not know to the other kinds (a team list stays the team)', () => {
+    const headers = ['שם מלא', 'נייד'];
+    expect(
+      fitToContent(
+        'families',
+        headers,
+        [['דנה מדריכה', '0501111111']],
+        guessMapping('families', headers),
+      ),
+    ).toEqual({ '0': '', '1': 'phone' });
+    expect(
+      readSheetByRules(['families', 'staff'], headers, null, [['דנה מדריכה', '0501111111']]).kind,
+    ).toBe('staff');
+  });
   it('fits only the fields a kind has', () => {
     const m = fitToContent('staff', ['#1', '#2'], [['רון', 'זכר']], {
       '0': 'fullName',

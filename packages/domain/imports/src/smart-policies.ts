@@ -132,8 +132,8 @@ const BARE_NAME = new Set(['שם', 'שם מלא', 'שם פרטי ומשפחה', 
 /**
  * Corrects a mapping by what the columns hold, for a sheet whose headers are shifted, missing or absent: a phone, email
  * or gender field on a column that does not hold them moves to the column that does; a families sheet that names the
- * parent takes a bare "שם מלא" for the child; and a families sheet with no name header at all reads its first name
- * columns as the child's, then the parent's (the order of the usual sign-up form).
+ * parent takes a bare "שם מלא" for the child; and a families sheet with no header row reads its first name columns as
+ * the child's, then the parent's (the order of the usual sign-up form).
  */
 export function fitToContent(
   kind: ImportKind,
@@ -171,7 +171,9 @@ export function fitToContent(
   if (!named('parentFullName', 'parentFirstName', 'childFullName', 'childFirstName')) {
     const names = headers
       .map((_, i) => i)
-      .filter((i) => free(i) && columnShare(rows, i, isName) >= 0.8);
+      // Only columns with no header: a header the rules did not take ("שם מלא" in a team list) is not a family's.
+      .filter((i) => free(i) && /^#\d+$/.test(headers[i] as string))
+      .filter((i) => columnShare(rows, i, isName) >= 0.8);
     const [child, parent] = names;
     if (parent !== undefined) {
       out[String(child)] = 'childFullName';
