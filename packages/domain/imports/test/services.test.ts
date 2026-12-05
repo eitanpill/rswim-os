@@ -13,6 +13,7 @@ import {
   decodeText,
   discardImport,
   fetchSheet,
+  fetchWorkbook,
   getImport,
   importMandates,
   listImports,
@@ -22,6 +23,7 @@ import {
   requestMandates,
   saveMapping,
   sheetsCsvUrl,
+  sheetsXlsxUrl,
   toTable,
   undoImport,
   MappingInput,
@@ -186,6 +188,43 @@ describe('reading files', () => {
     expect(await code(fetchSheet('https://example.test/x'))).toBe('imports.errors.sheetLink');
     const huge = reply('x'.repeat(5 * 1024 * 1024 + 1), 'text/csv');
     expect(await code(fetchSheet(link, huge))).toBe('imports.errors.tooLarge');
+  });
+
+  it('reads every tab of a shared Google sheet for the smart import, each with its name', async () => {
+    const id = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345';
+    expect(sheetsXlsxUrl(`https://docs.google.com/spreadsheets/d/${id}/edit#gid=42`)).toBe(
+      `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`,
+    );
+    expect(sheetsXlsxUrl('https://example.test/x')).toBeNull();
+    const book = new ExcelJS.Workbook();
+    book.addWorksheet("ג' 17.00").addRows([
+      ['שם הילד', 'טלפון'],
+      ['נועה', '0507000001'],
+    ]);
+    book.addWorksheet('צוות').addRows([
+      ['שם מלא', 'נייד'],
+      ['דנה', '0527000009'],
+    ]);
+    book.addWorksheet('ריק');
+    const bytes = new Uint8Array(await book.xlsx.writeBuffer());
+    let asked = '';
+    const google = (async (url: string) => {
+      asked = url;
+      return new Response(bytes, {
+        headers: {
+          'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      });
+    }) as unknown as typeof fetch;
+    const link = `https://docs.google.com/spreadsheets/d/${id}/edit`;
+    const tabs = await fetchWorkbook(link, google);
+    expect(asked).toContain('format=xlsx');
+    expect(tabs.map((t) => t.sheetName)).toEqual(["ג' 17.00", 'צוות']);
+    expect(tabs[1]?.table.rows).toEqual([['דנה', '0527000009']]);
+    expect(await code(fetchWorkbook('https://example.test/x'))).toBe('imports.errors.sheetLink');
+    const login = (async () =>
+      new Response('<html>', { headers: { 'content-type': 'text/html' } })) as typeof fetch;
+    expect(await code(fetchWorkbook(link, login))).toBe('imports.errors.sheetPrivate');
   });
 });
 

@@ -157,7 +157,7 @@ Excel, CSV or a shared Google sheet, place columns by header rules (and Claude w
 masked), preview every row's problem, save in one transaction, undo within 24h, and send imported families a link to
 sign a new standing order.
 The smart import (`smart.ts` and `smart-policies.ts` in `@rswim/domain-imports`, the top card of the same screens): the
-owner uploads several files or a workbook with many sheets; header rules tell what each sheet holds (families, divers,
+owner uploads several files, a workbook with many sheets or a shared Google sheet (every tab, `fetchWorkbook`); header rules tell what each sheet holds (families, divers,
 staff or nothing) and which column is which, and one Claude call (AI feature `import_sheets`, `ClaudeSheetReader`, or
 `FakeSheetReader` with `RSWIM_IMPORT_AI_FAKE=1`) reads the sheets the rules could not tell, from names, headers and
 digit-masked samples. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
