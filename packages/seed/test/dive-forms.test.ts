@@ -4,9 +4,10 @@
  * new text, and the owner's feed counts what waits.
  */
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asUser, type Tx } from '@rswim/db';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { asUser, sql, type Tx } from '@rswim/db';
 import { DIVE_ORG, DIVE_PERSONAS } from '@rswim/db/personas';
+import { withOrg } from '@rswim/db/service';
 import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import {
   currentForm,
@@ -17,6 +18,7 @@ import {
   paperworkQueue,
   publishForm,
   reviewHealth,
+  sealOpenSignatures,
   saveFormDraft,
   FormDraftInput,
   SignFormInput,
@@ -224,5 +226,120 @@ describe('the texts', () => {
         { code: 'q2', he: 'הצטננות?', flag: false },
       ]);
     });
+  });
+});
+
+describe('sealed forms (0106)', () => {
+  const master = randomBytes(32).toString('base64');
+  beforeEach(() => {
+    process.env.RSWIM_MASTER_KEY = master;
+  });
+  afterEach(() => {
+    delete process.env.RSWIM_MASTER_KEY;
+  });
+  const stored = async (id: string) =>
+    (
+      await t.pool.query<{
+        answers: unknown;
+        signature: unknown;
+        policy_number: string | null;
+        sealed: boolean;
+      }>(
+        `select answers, signature, policy_number,
+                enc_answers is not null and enc_signature is not null as sealed
+           from dive_form_signatures where id = $1`,
+        [id],
+      )
+    ).rows[0];
+
+  it('keeps only the sealed answers, drawing and policy number; the signer and the office read them back', async () => {
+    // Sealing everything already stored first, so this key is the club's forms key. The divers' dates stay.
+    const dates = `select string_agg(concat_ws('|', id, waiver_signed_on, medical_expires_on, insurance_expires_on),
+                     ',' order by id) d from dive_divers where organization_id = $1`;
+    const before = (await t.pool.query<{ d: string }>(dates, [DIVE_ORG.id])).rows[0]?.d;
+    const n = await withOrg(t.db, DIVE_ORG.id, (tx) => sealOpenSignatures(tx, DIVE_ORG.id));
+    expect(n).toBeGreaterThan(0);
+    const { rows: plain } = await t.pool.query<{ n: number }>(
+      `select count(*)::int n from dive_form_signatures where enc_answers is null and organization_id = $1`,
+      [DIVE_ORG.id],
+    );
+    expect(plain[0]?.n).toBe(0);
+    expect((await t.pool.query<{ d: string }>(dates, [DIVE_ORG.id])).rows[0]?.d).toBe(before);
+    const id = await as('diveCustomer', async (tx) => {
+      const tpl = (await currentForm(tx, 'insurance'))!;
+      const signed = await signForm(
+        tx,
+        ctx('diveCustomer'),
+        SignFormInput.parse({
+          templateId: tpl.id,
+          signerName: 'דנה אביב',
+          signature: SIG,
+          agree: 'on',
+          insurer: 'DAN Europe',
+          policyNumber: 'DV-777456',
+          insuranceValidUntil: '2099-07-31',
+        }),
+      );
+      const view = (await signatureView(tx, signed.id))!;
+      expect(view.policyNumber).toBe('DV-777456');
+      expect(view.signature).toEqual(JSON.parse(SIG));
+      const mine = await diverPaperwork(tx, (await myDiverId(tx)) as string);
+      expect(mine.items.find((i) => i.kind === 'insurance')?.policyNumber).toBe('DV-777456');
+      return signed.id;
+    });
+    expect(await stored(id)).toEqual({
+      answers: {},
+      signature: [],
+      policy_number: '7456',
+      sealed: true,
+    });
+  });
+
+  it("a flagged health declaration still waits, and the office's queue names the question", async () => {
+    const { rows } = await t.pool.query<{ id: string }>(
+      `select d.id from dive_divers d where d.organization_id = $1
+         and not exists (select 1 from dive_form_signatures s where s.diver_id = d.id and s.kind = 'health')
+       order by d.created_at, d.id limit 1`,
+      [DIVE_ORG.id],
+    );
+    const diver = rows[0]?.id as string;
+    const id = await as('diveOffice', async (tx) => {
+      const tpl = (await currentForm(tx, 'health'))!;
+      const answers = Object.fromEntries(tpl.questions.map((q) => [q.code, 'no']));
+      answers.lungs = 'yes';
+      const signed = await signForm(
+        tx,
+        ctx('diveOffice'),
+        SignFormInput.parse({
+          templateId: tpl.id,
+          diverId: diver,
+          signerName: 'צולל חתום',
+          signature: SIG,
+          agree: 'on',
+          answers,
+        }),
+      );
+      expect(signed.review).toBe('pending');
+      const queue = await paperworkQueue(tx);
+      const mine = queue.pending.find((p) => p.signatureId === signed.id);
+      expect(mine?.flagged.length).toBe(1);
+      expect((await signatureView(tx, signed.id))?.answers.lungs).toBe('yes');
+      return signed.id;
+    });
+    expect(await stored(id)).toMatchObject({ answers: {}, signature: [], sealed: true });
+  });
+
+  it('nobody but the worker changes a sealed row', async () => {
+    const { rows } = await t.pool.query<{ id: string }>(
+      `select id from dive_form_signatures where organization_id = $1 limit 1`,
+      [DIVE_ORG.id],
+    );
+    await expect(
+      as('diveOwner', (tx) =>
+        tx.execute(
+          sql`update dive_form_signatures set enc_answers = null, answers = '{"x":"y"}' where id = ${rows[0]?.id}`,
+        ),
+      ),
+    ).rejects.toThrow();
   });
 });

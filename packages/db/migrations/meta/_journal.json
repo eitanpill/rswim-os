@@ -743,6 +743,13 @@
       "when": 1796915891967,
       "tag": "0105_payment_connections_morning_invoice4u",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797002291967,
+      "tag": "0106_sealed_forms",
+      "breakpoints": true
     }
   ]
 }

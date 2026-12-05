@@ -5,6 +5,7 @@
  *    uptake report that bookings move.
  * Plus the marketplace, offline attendance, trials, forms and who may do what. All people and places are fake.
  */
+import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_ORG_RULES } from '@rswim/contracts';
 import { asUser, sql, type Tx } from '@rswim/db';
@@ -18,6 +19,8 @@ import {
   formsDueFor,
   publishFormVersion,
   recordTrialVerdict,
+  sealOpenSubmissions,
+  submissionsOfHousehold,
   submitForm,
 } from '@rswim/domain-enrollment';
 import { createPolicyVersion, createProgram } from '@rswim/domain-settings';
@@ -1028,6 +1031,52 @@ describe('trials and forms', () => {
         ),
       ),
     ).toBe('common.errors.notFound');
+  });
+});
+
+describe('sealed form answers (0106)', () => {
+  it('the nightly job seals stored answers; the office reads them back and nobody else changes them', async () => {
+    process.env.RSWIM_MASTER_KEY = randomBytes(32).toString('base64');
+    // This org was made by hand; a school gets its keys row when it opens.
+    await q(
+      `insert into org_keys (organization_id, wrapped_dek) values ($1, '\\x00') on conflict do nothing`,
+      [ctx.orgId],
+    );
+    try {
+      expect(await system((tx) => sealOpenSubmissions(tx, ctx.orgId))).toBeGreaterThan(0);
+      expect(await system((tx) => sealOpenSubmissions(tx, ctx.orgId))).toBe(0);
+      const stored = await q(
+        `select answers, enc_answers is not null as sealed from form_submissions where household_id = $1`,
+        [households.h3],
+      );
+      expect(stored.length).toBeGreaterThan(0);
+      expect(stored.every((r) => r.sealed && JSON.stringify(r.answers) === '{}')).toBe(true);
+      const read = await owner((tx) => submissionsOfHousehold(tx, ctx.orgId, households.h3));
+      expect(read.some((r) => r.answers.q1 === false)).toBe(true);
+      // A new acceptance is sealed as it is written.
+      const { current } = await as('parent1', (tx) => formsDueFor(tx, households.h1));
+      const regs = current.find((f) => f.kind === 'regulations');
+      const id = await as('parent1', (tx) =>
+        submitForm(tx, ctxOf('parent1'), {
+          formTemplateId: regs?.id as string,
+          householdId: households.h1,
+        }),
+      );
+      expect(
+        (
+          await q(`select enc_answers is not null as s from form_submissions where id = $1`, [id])
+        )[0],
+      ).toEqual({
+        s: true,
+      });
+      await expect(
+        owner((tx) =>
+          tx.execute(sql`update form_submissions set enc_answers = null where id = ${id}`),
+        ),
+      ).rejects.toThrow();
+    } finally {
+      delete process.env.RSWIM_MASTER_KEY;
+    }
   });
 });
 

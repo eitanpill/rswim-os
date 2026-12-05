@@ -15,7 +15,15 @@ import {
   type DiveFormReview,
 } from '@rswim/contracts';
 import { sql, type Tx } from '@rswim/db';
-import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
+import {
+  DomainError,
+  emit,
+  formsKey,
+  openJson,
+  sealJson,
+  type FieldContext,
+  type ServiceContext,
+} from '@rswim/domain-core';
 import { formState, formsToSign, type PaperworkState } from '../policies';
 import { guarded, loadRules, myDiverId, one, rows, todayIL } from './shared';
 
@@ -203,6 +211,60 @@ export function collectAnswers(
   return { ...out, answers };
 }
 
+const sealedAt = (rowId: string, column: string): FieldContext => ({
+  table: 'dive_form_signatures',
+  column,
+  rowId,
+});
+
+/** The sealed copies of a signature's answers, drawing and policy number (null when the key is not available). */
+function sealSignature(
+  key: Buffer | null,
+  rowId: string,
+  input: { answers: unknown; signature: unknown; policyNumber?: string | null },
+) {
+  if (!key) return { answers: null, signature: null, policyNumber: null };
+  return {
+    answers: sealJson(key, input.answers, sealedAt(rowId, 'enc_answers')),
+    signature: sealJson(key, input.signature, sealedAt(rowId, 'enc_signature')),
+    policyNumber: input.policyNumber
+      ? sealJson(key, input.policyNumber, sealedAt(rowId, 'enc_policy_number'))
+      : null,
+  };
+}
+
+interface SealedColumns {
+  id: string;
+  encAnswers?: Buffer | null;
+  encSignature?: Buffer | null;
+  encPolicyNumber?: Buffer | null;
+}
+
+/** Opens what was sealed in each row, in place of the stored placeholders; rows not sealed yet pass through. */
+async function openSigned<
+  T extends SealedColumns & {
+    answers?: unknown;
+    signature?: unknown;
+    policyNumber?: string | null;
+  },
+>(tx: Tx, orgId: string | null, found: T[]): Promise<Omit<T, keyof Omit<SealedColumns, 'id'>>[]> {
+  const sealed = found.some((r) => r.encAnswers || r.encSignature || r.encPolicyNumber);
+  const key = sealed && orgId ? await formsKey(tx, orgId) : null;
+  return found.map(({ encAnswers, encSignature, encPolicyNumber, ...r }) => {
+    const out = { ...r } as Omit<T, keyof Omit<SealedColumns, 'id'>> & Record<string, unknown>;
+    if (key && encAnswers) out.answers = openJson(key, encAnswers, sealedAt(r.id, 'enc_answers'));
+    if (key && encSignature)
+      out.signature = openJson(key, encSignature, sealedAt(r.id, 'enc_signature'));
+    if (key && encPolicyNumber)
+      out.policyNumber = openJson<string>(
+        key,
+        encPolicyNumber,
+        sealedAt(r.id, 'enc_policy_number'),
+      );
+    return out;
+  });
+}
+
 export interface SignedForm {
   id: string;
   kind: DiveFormKind;
@@ -222,16 +284,22 @@ export async function signForm(
 ): Promise<SignedForm> {
   const diverId = input.diverId ?? (await myDiverId(tx));
   if (!diverId) throw new DomainError('dive.errors.noDiver');
+  // The plain values let the database check the form; it keeps only the sealed copies (migration 0106). Without
+  // RSWIM_MASTER_KEY the row stays plain until the nightly job seals it.
+  const rowId = crypto.randomUUID();
+  const enc = sealSignature(await formsKey(tx, ctx.orgId, { create: true }), rowId, input);
   const row = await guarded(() =>
     one<SignedForm>(
       tx,
-      sql`insert into dive_form_signatures (organization_id, diver_id, template_id, kind, answers, text_hash,
+      sql`insert into dive_form_signatures (id, organization_id, diver_id, template_id, kind, answers, text_hash,
                                             signer_name, signature, channel, insurer, policy_number, valid_until,
-                                            file_id)
-          values (${ctx.orgId}, ${diverId}, ${input.templateId}, 'waiver', ${JSON.stringify(input.answers)}::jsonb,
+                                            file_id, enc_answers, enc_signature, enc_policy_number)
+          values (${rowId}, ${ctx.orgId}, ${diverId}, ${input.templateId}, 'waiver',
+                  ${JSON.stringify(input.answers)}::jsonb,
                   '', ${input.signerName}, ${JSON.stringify(input.signature)}::jsonb,
                   ${input.diverId ? 'desk' : 'online'}, ${input.insurer ?? null}, ${input.policyNumber ?? null},
-                  ${input.insuranceValidUntil ?? null}::date, ${input.fileId ?? null})
+                  ${input.insuranceValidUntil ?? null}::date, ${input.fileId ?? null},
+                  ${enc.answers}, ${enc.signature}, ${enc.policyNumber})
           returning id, kind, review, valid_until::text as "validUntil"`,
     ),
   );
@@ -309,18 +377,25 @@ export interface Paperwork {
 /** Where each of a diver's forms stands, and every signature they gave. RLS limits a customer to their own. */
 export async function diverPaperwork(tx: Tx, diverId: string): Promise<Paperwork> {
   const [{ rules }, today] = await Promise.all([loadRules(tx), todayIL(tx)]);
-  const history = await rows<
+  const found = await rows<
     Paperwork['history'][number] & {
+      orgId: string;
       insurer: string | null;
       policyNumber: string | null;
+      encPolicyNumber: Buffer | null;
       reviewNote: string | null;
     }
   >(
     tx,
-    sql`select s.id, s.kind, t.version, s.signed_at as "signedAt", s.valid_until::text as "validUntil", s.review,
-               s.channel, s.insurer, s.policy_number as "policyNumber", s.review_note as "reviewNote"
+    sql`select s.id, s.organization_id as "orgId", s.kind, t.version, s.signed_at as "signedAt",
+               s.valid_until::text as "validUntil", s.review, s.channel, s.insurer,
+               s.policy_number as "policyNumber", s.enc_policy_number as "encPolicyNumber",
+               s.review_note as "reviewNote"
         from dive_form_signatures s join dive_form_templates t on t.id = s.template_id
         where s.diver_id = ${diverId} order by s.signed_at desc`,
+  );
+  const history = (await openSigned(tx, found[0]?.orgId ?? null, found)).map(
+    ({ orgId: _o, ...h }) => h,
   );
   const published = await rows<{ kind: DiveFormKind }>(
     tx,
@@ -387,9 +462,19 @@ export interface SignatureView {
 
 /** One signed form exactly as it was signed, for the screen and for printing. */
 export async function signatureView(tx: Tx, signatureId: string): Promise<SignatureView | null> {
-  const r = await one<Omit<SignatureView, 'questions'> & { questions: unknown }>(
+  const found = await one<
+    Omit<SignatureView, 'questions'> & {
+      questions: unknown;
+      orgId: string;
+      encAnswers: Buffer | null;
+      encSignature: Buffer | null;
+      encPolicyNumber: Buffer | null;
+    }
+  >(
     tx,
-    sql`select s.id, s.diver_id as "diverId", d.first_name || ' ' || d.last_name as "diverName", s.kind, t.version,
+    sql`select s.id, s.organization_id as "orgId", s.enc_answers as "encAnswers",
+               s.enc_signature as "encSignature", s.enc_policy_number as "encPolicyNumber",
+               s.diver_id as "diverId", d.first_name || ' ' || d.last_name as "diverName", s.kind, t.version,
                t.title, t.body, t.questions, s.answers, s.text_hash as "textHash", s.signer_name as "signerName",
                s.signature, s.signed_at as "signedAt", s.valid_until::text as "validUntil", s.channel,
                case when s.channel = 'desk' then (select sm.first_name || ' ' || sm.last_name from memberships m
@@ -404,7 +489,11 @@ export async function signatureView(tx: Tx, signatureId: string): Promise<Signat
         join dive_divers d on d.id = s.diver_id
         where s.id = ${signatureId}`,
   );
-  return r ? { ...r, questions: parseQuestions(r.questions) } : null;
+  if (!found) return null;
+  const [opened] = await openSigned(tx, found.orgId, [found]);
+  if (!opened) return null;
+  const { orgId: _o, ...r } = opened;
+  return { ...r, questions: parseQuestions(r.questions) };
 }
 
 export interface PaperworkQueue {
@@ -437,16 +526,24 @@ export async function paperworkQueue(tx: Tx): Promise<PaperworkQueue> {
                     join dive_sessions x on x.id = b.session_id
                     where b.diver_id = d.id and b.status in ('booked', 'pending_payment') and x.starts_at > now())`;
   const pendingRows = await rows<
-    Omit<PaperworkQueue['pending'][number], 'flagged'> & { questions: unknown; answers: unknown }
+    Omit<PaperworkQueue['pending'][number], 'flagged'> & {
+      id: string;
+      orgId: string;
+      questions: unknown;
+      answers: unknown;
+      encAnswers: Buffer | null;
+    }
   >(
     tx,
-    sql`select s.id as "signatureId", d.id as "diverId", d.first_name || ' ' || d.last_name as name,
-               s.signed_at as "signedAt", t.questions, s.answers, ${next} as "nextOn"
+    sql`select s.id, s.organization_id as "orgId", s.id as "signatureId", d.id as "diverId",
+               d.first_name || ' ' || d.last_name as name, s.signed_at as "signedAt", t.questions, s.answers,
+               s.enc_answers as "encAnswers", ${next} as "nextOn"
         from dive_form_signatures s join dive_divers d on d.id = s.diver_id
         join dive_form_templates t on t.id = s.template_id
         where s.review = 'pending' order by s.signed_at`,
   );
-  const pending = pendingRows.map(({ questions, answers, ...r }) => ({
+  const opened = await openSigned(tx, pendingRows[0]?.orgId ?? null, pendingRows);
+  const pending = opened.map(({ id: _id, orgId: _o, questions, answers, ...r }) => ({
     ...r,
     flagged: parseQuestions(questions)
       .filter((q) => q.flag && (answers as Record<string, string>)[q.code] === 'yes')
@@ -525,4 +622,33 @@ export async function diverName(tx: Tx, diverId: string): Promise<string | null>
     sql`select first_name || ' ' || last_name as name from dive_divers where id = ${diverId}`,
   );
   return r?.name ?? null;
+}
+
+/**
+ * Seals the answers, drawing and policy number of signatures stored before sealing existed (or while the master key
+ * was missing), as the club's worker. Returns how many it sealed; 0 when the key is not available.
+ */
+export async function sealOpenSignatures(tx: Tx, orgId: string, limit = 500): Promise<number> {
+  const open = await rows<{
+    id: string;
+    answers: unknown;
+    signature: unknown;
+    policyNumber: string | null;
+  }>(
+    tx,
+    sql`select id, answers, signature, policy_number as "policyNumber" from dive_form_signatures
+        where enc_answers is null limit ${limit}`,
+  );
+  if (open.length === 0) return 0;
+  const key = await formsKey(tx, orgId, { create: true });
+  if (!key) return 0;
+  for (const r of open) {
+    const enc = sealSignature(key, r.id, r);
+    await tx.execute(
+      sql`update dive_form_signatures set enc_answers = ${enc.answers}, enc_signature = ${enc.signature},
+                 enc_policy_number = ${enc.policyNumber}
+          where id = ${r.id}`,
+    );
+  }
+  return open.length;
 }

@@ -49,6 +49,7 @@ import {
   platformSupportExpiry,
 } from './platform';
 import { diveDailyReminders } from './dive';
+import { formsSeal } from './seal-forms';
 import { commsGhlBridgeCheck, commsGhlBridgePull } from './ghl-bridge';
 import { lodgingGuestReminders, lodgingMorningBrief } from './lodging';
 import { brainLeadFollowUps, enrollmentTrialReminders } from './leads';
@@ -97,6 +98,7 @@ export const functions = [
   schedulingSubstituteWaves,
   attendanceProcessAbsence,
   attendanceNightly,
+  formsSeal,
   billingCollectRun,
   billingCreateLink,
   billingApplyGrowWebhook,

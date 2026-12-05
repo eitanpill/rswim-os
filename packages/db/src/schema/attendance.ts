@@ -33,7 +33,7 @@ import {
   TRIAL_OUTCOMES,
   TRIAL_STATUSES,
 } from '@rswim/contracts';
-import { createdAt, id, inList, orgId, updatedAt } from './_helpers';
+import { bytea, createdAt, id, inList, orgId, updatedAt } from './_helpers';
 import { programs } from './catalog';
 import { guardians, households, students } from './people';
 import { classTemplates, sessions } from './scheduling';
@@ -183,7 +183,9 @@ export const formSubmissions = pgTable(
     /** Set for per-child forms (health declaration, photo consent). */
     studentId: uuid('student_id'),
     guardianId: uuid('guardian_id'),
+    /** Empty once sealed: the answers then live in enc_answers, under the org's forms key. */
     answers: jsonb('answers').notNull().default({}),
+    encAnswers: bytea('enc_answers'),
     /** sha256 of the form body the family saw. */
     textHash: text('text_hash').notNull(),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
