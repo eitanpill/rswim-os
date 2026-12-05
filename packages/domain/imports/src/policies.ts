@@ -675,7 +675,10 @@ export function planImport(
   };
 }
 
-/** The fields a file must map before it can be imported: a name, and for families a way to reach the parent. */
+/**
+ * The fields a file must map before it can be imported: a name, and for families a way to reach the parent; for
+ * standing orders a phone and something about the charge.
+ */
 export function missingFields(kind: ImportKind, mapping: ImportMapping): ImportField[] {
   const has = new Set(Object.values(mapping));
   const any = (...f: ImportField[]) => f.some((x) => has.has(x));
@@ -687,6 +690,8 @@ export function missingFields(kind: ImportKind, mapping: ImportMapping): ImportF
     if (!any('phone', 'email')) missing.push('phone');
   } else if (kind === 'mandates') {
     if (!any('phone')) missing.push('phone');
+    // A list of names and phones is people, not standing orders: one column must be about the charge.
+    if (!any('amount', 'chargeDay', 'cardLast4', 'reference')) missing.push('amount');
   } else if (!any('fullName', 'firstName')) {
     missing.push('fullName');
   }

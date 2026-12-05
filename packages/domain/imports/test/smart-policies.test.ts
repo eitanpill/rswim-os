@@ -332,6 +332,11 @@ describe('standing orders in the smart import', () => {
     mapping: { 0: 'fullName', 1: 'phone', 2: 'amount' },
   });
 
+  it('a list of names and phones alone stays the team, not standing orders', () => {
+    const r = readSheetByRules(['families', 'staff', 'mandates'], ['שם מלא', 'נייד'], null);
+    expect(r).toMatchObject({ kind: 'staff', sure: true });
+  });
+
   it('are read as their own kind by their headers', () => {
     const r = readSheetByRules(
       ['families', 'staff', 'mandates'],

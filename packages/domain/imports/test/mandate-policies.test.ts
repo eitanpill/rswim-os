@@ -169,8 +169,9 @@ describe('planImport for standing orders', () => {
     expect(plan.people).toEqual([]);
   });
 
-  it('needs a phone column', () => {
-    expect(missingFields('mandates', { 0: 'fullName' })).toEqual(['phone']);
-    expect(missingFields('mandates', { 0: 'phone' })).toEqual([]);
+  it('needs a phone column and one about the charge', () => {
+    expect(missingFields('mandates', { 0: 'fullName' })).toEqual(['phone', 'amount']);
+    expect(missingFields('mandates', { 0: 'phone', 1: 'fullName' })).toEqual(['amount']);
+    expect(missingFields('mandates', { 0: 'phone', 1: 'reference' })).toEqual([]);
   });
 });
