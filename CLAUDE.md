@@ -288,6 +288,11 @@ has RLS disabled. Admin screens follow one pattern: a server action calls `runFo
 - Web code reaches the database through `asUser` / `asAnon` / `asSystem`; a bare `db().x()` is a lint error outside
   the few files listed in `apps/web/eslint.config.js`. Each request transaction has a 60s statement and 120s idle
   limit. The change history masks `enc_*`, `*_token`, `answers`, `signature` and `policy_number` values.
+- Signed forms are stored sealed (0106): health answers (`form_submissions.enc_answers`, `dive_form_signatures.enc_*`),
+  the drawn signature and the insurance policy number (only its last four stay readable) are encrypted under the
+  school's forms key (`formsKey` in `@rswim/domain-core`, `app.forms_key()`), which any member's session may use and
+  which opens nothing else. The app sends the plain values too so the database can check the form; the triggers keep
+  only the sealed copy. Rows written without `RSWIM_MASTER_KEY` are sealed by the worker's nightly `forms-seal`.
 - The helper tokens a business pastes elsewhere (`whatsapp_connections.verify_token`, `ghl_connections.hook_token`)
   are read only through `app.whatsapp_verify_token()` / `app.ghl_hook_token()`, which answer the owner alone (0100).
 

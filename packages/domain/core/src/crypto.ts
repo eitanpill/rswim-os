@@ -81,3 +81,37 @@ export async function orgDataKey(
   if (!wrapped) return null;
   return unwrapDataKey(parseMasterKey(masterKeyBase64), orgId, wrapped);
 }
+
+/**
+ * The school's forms key: health answers, drawn signatures and insurance policy numbers are sealed with it (migration
+ * 0106). Any member's session gets it from the database (families and divers sign and read their own forms; row
+ * security decides which rows), and it opens nothing else. With `create`, the first writer makes and stores it.
+ * Returns null without RSWIM_MASTER_KEY, or when the school has none yet and `create` is off.
+ */
+export async function formsKey(
+  tx: Tx,
+  orgId: string,
+  { create = false }: { create?: boolean } = {},
+  masterKeyBase64 = process.env.RSWIM_MASTER_KEY,
+): Promise<Buffer | null> {
+  if (!masterKeyBase64) return null;
+  const master = parseMasterKey(masterKeyBase64);
+  const aad = `forms:${orgId}`;
+  const r = await tx.execute(sql`select app.forms_key() as k`);
+  let wrapped = (r.rows[0] as { k: Buffer | null } | undefined)?.k ?? null;
+  if (!wrapped && create) {
+    const fresh = seal(master, randomBytes(32), aad);
+    const s = await tx.execute(sql`select app.set_forms_key(${fresh}) as k`);
+    wrapped = (s.rows[0] as { k: Buffer | null } | undefined)?.k ?? null;
+  }
+  return wrapped ? open(master, wrapped, aad) : null;
+}
+
+/** Seals any JSON value (form answers, signature strokes) bound to its table, column and row. */
+export function sealJson(key: Buffer, value: unknown, context: FieldContext): Buffer {
+  return encryptField(key, JSON.stringify(value), context);
+}
+
+export function openJson<T>(key: Buffer, sealed: Buffer, context: FieldContext): T {
+  return JSON.parse(decryptField(key, sealed, context)) as T;
+}

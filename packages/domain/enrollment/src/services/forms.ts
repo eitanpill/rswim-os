@@ -12,8 +12,15 @@ import {
   requiredText,
   type FormKind,
 } from '@rswim/contracts';
-import { and, asc, desc, eq, isNotNull, lte, schema, sql, type Tx } from '@rswim/db';
-import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
+import { and, asc, desc, eq, isNotNull, isNull, lte, schema, sql, type Tx } from '@rswim/db';
+import {
+  DomainError,
+  emit,
+  formsKey,
+  openJson,
+  sealJson,
+  type ServiceContext,
+} from '@rswim/domain-core';
 import { getHousehold } from '@rswim/domain-people';
 import { resolvePolicyFor } from '@rswim/domain-settings';
 import { enrollmentRulesFrom, formsDue, type FormDue } from '../policies';
@@ -205,15 +212,21 @@ export async function submitForm(
   if (questions.some((q) => input.answers[q.code] === undefined)) {
     throw new DomainError('enrollment.errors.answerAll');
   }
+  // The answers are stored sealed under the school's forms key; without RSWIM_MASTER_KEY they wait for the nightly
+  // job (sealOpenSubmissions) in the clear.
+  const submissionId = crypto.randomUUID();
+  const key = await formsKey(tx, ctx.orgId, { create: true });
   const [row] = await tx
     .insert(formSubmissions)
     .values({
+      id: submissionId,
       organizationId: ctx.orgId,
       formTemplateId: form.id,
       householdId: input.householdId,
       studentId: perStudent ? input.studentId : null,
       guardianId: input.guardianId,
       answers: input.answers,
+      encAnswers: key ? sealJson(key, input.answers, answersAt(submissionId)) : null,
       textHash: textHash(form.body),
       channel: input.channel,
       recordedBy: ctx.userId,
@@ -238,8 +251,15 @@ export async function submitForm(
   return id;
 }
 
-export async function submissionsOfHousehold(tx: Tx, householdId: string) {
-  return tx
+const answersAt = (rowId: string) => ({
+  table: 'form_submissions',
+  column: 'enc_answers',
+  rowId,
+});
+
+/** A household's signed forms, newest first, with the answers opened. */
+export async function submissionsOfHousehold(tx: Tx, orgId: string, householdId: string) {
+  const found = await tx
     .select({
       id: formSubmissions.id,
       formTemplateId: formSubmissions.formTemplateId,
@@ -247,6 +267,7 @@ export async function submissionsOfHousehold(tx: Tx, householdId: string) {
       acceptedAt: formSubmissions.acceptedAt,
       channel: formSubmissions.channel,
       answers: formSubmissions.answers,
+      encAnswers: formSubmissions.encAnswers,
       kind: formTemplates.kind,
       version: formTemplates.version,
       title: formTemplates.title,
@@ -255,6 +276,36 @@ export async function submissionsOfHousehold(tx: Tx, householdId: string) {
     .innerJoin(formTemplates, eq(formTemplates.id, formSubmissions.formTemplateId))
     .where(eq(formSubmissions.householdId, householdId))
     .orderBy(desc(formSubmissions.acceptedAt));
+  const key = found.some((f) => f.encAnswers) ? await formsKey(tx, orgId) : null;
+  return found.map(({ encAnswers, ...f }) => ({
+    ...f,
+    answers:
+      encAnswers && key
+        ? openJson<Record<string, boolean>>(key, encAnswers, answersAt(f.id))
+        : (f.answers as Record<string, boolean>),
+  }));
+}
+
+/**
+ * Seals the answers of submissions stored before sealing existed (or while the master key was missing), as the
+ * school's worker. Returns how many it sealed; 0 when the key is not available.
+ */
+export async function sealOpenSubmissions(tx: Tx, orgId: string, limit = 500): Promise<number> {
+  const open = await tx
+    .select({ id: formSubmissions.id, answers: formSubmissions.answers })
+    .from(formSubmissions)
+    .where(isNull(formSubmissions.encAnswers))
+    .limit(limit);
+  if (open.length === 0) return 0;
+  const key = await formsKey(tx, orgId, { create: true });
+  if (!key) return 0;
+  for (const r of open) {
+    await tx
+      .update(formSubmissions)
+      .set({ encAnswers: sealJson(key, r.answers, answersAt(r.id)) })
+      .where(eq(formSubmissions.id, r.id));
+  }
+  return open.length;
 }
 
 /**

@@ -44,7 +44,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
       listPrograms(tx),
       listStaff(tx),
       formsDueFor(tx, id),
-      submissionsOfHousehold(tx, id),
+      submissionsOfHousehold(tx, family.household.organizationId, id),
       loadFamilyMoney(
         tx,
         id,

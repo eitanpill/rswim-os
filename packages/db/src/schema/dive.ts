@@ -48,7 +48,7 @@ import {
   STAFF_CERT_KINDS,
   WIND_DIRS,
 } from '@rswim/contracts';
-import { createdAt, id, inList, orgId, updatedAt } from './_helpers';
+import { bytea, createdAt, id, inList, orgId, updatedAt } from './_helpers';
 import { guardians, staffMembers } from './people';
 import { files, organizations } from './tenancy';
 
@@ -570,19 +570,24 @@ export const diveFormSignatures = pgTable(
     diverId: uuid('diver_id').notNull(),
     templateId: uuid('template_id').notNull(),
     kind: text('kind').notNull(),
+    /** Empty once sealed: answers, drawn signature and policy number then live in the enc_* columns (forms key). */
     answers: jsonb('answers').notNull().default({}),
+    encAnswers: bytea('enc_answers'),
     /** sha256 of the title and body the diver saw. */
     textHash: text('text_hash').notNull(),
     signerName: text('signer_name').notNull(),
     /** Strokes of [x, y] points on the 600x200 pad (SignatureStrokes). */
     signature: jsonb('signature').notNull(),
+    encSignature: bytea('enc_signature'),
     signedAt: timestamp('signed_at', { withTimezone: true }).notNull().defaultNow(),
     /** Last day this signature counts (set by the database from the rules, or the policy's end for insurance). */
     validUntil: date('valid_until'),
     channel: text('channel').notNull(),
     recordedBy: uuid('recorded_by'),
     insurer: text('insurer'),
+    /** Once sealed, only the last four characters (the full number is in enc_policy_number). */
     policyNumber: text('policy_number'),
+    encPolicyNumber: bytea('enc_policy_number'),
     /** A photo or PDF the diver attached: the insurance policy, or a doctor's note for the health declaration. */
     fileId: uuid('file_id'),
     review: text('review').notNull().default('none'),

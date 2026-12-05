@@ -65,6 +65,8 @@ export const orgKeys = pgTable('org_keys', {
     .primaryKey()
     .references(() => organizations.id, { onDelete: 'cascade' }),
   wrappedDek: bytea('wrapped_dek').notNull(),
+  /** A second key, only for signed forms, that every member's session may use (app.forms_key). */
+  wrappedFormsKey: bytea('wrapped_forms_key'),
   keyVersion: integer('key_version').notNull().default(1),
   createdAt: createdAt(),
 });
