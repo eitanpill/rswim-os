@@ -4,10 +4,7 @@
  * Claude for what the rules cannot tell. Every sheet of a kind then becomes one plan, so a family that appears in two
  * sheets (two children in two groups' lists) is one family. Nothing here touches the database.
  */
-<<<<<<< HEAD
 import { sheetGroupText } from './setup-policies';
-=======
->>>>>>> origin/main
 import {
   IMPORT_FIELDS,
   SHEET_NAME_HINTS,
@@ -238,24 +235,17 @@ export function combineSheets(
     const colOf = new Map<ImportField, number>();
     for (const [col, field] of Object.entries(sheet.mapping))
       if (field) colOf.set(field, Number(col));
-<<<<<<< HEAD
     // A families sheet named like a group ("שלישי 17.00") with no group column: its name is every row's group.
     const named =
       kind === 'families' && !colOf.has('group')
         ? sheetGroupText(sheet.sheetName ?? sheet.fileName.replace(/\.[^.]+$/, ''))
         : null;
-=======
->>>>>>> origin/main
     sheet.rows.forEach((r, i) => {
       rows.push(
         fields.map((f) => {
           const col = colOf.get(f);
-<<<<<<< HEAD
           if (col === undefined) return f === 'group' && named ? named : '';
           return r[col] ?? '';
-=======
-          return col === undefined ? '' : (r[col] ?? '');
->>>>>>> origin/main
         }),
       );
       refs.push({ sheet: sheet.key, row: i + 2 });

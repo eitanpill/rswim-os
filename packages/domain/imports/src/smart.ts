@@ -33,11 +33,8 @@ import {
   type SmartPlan,
   type SmartSheet,
 } from './smart-policies';
-<<<<<<< HEAD
 import { openSetup, removeSetup, setupIssues, setupKnown } from './setup';
 import { planSetup, type SetupPlan } from './setup-policies';
-=======
->>>>>>> origin/main
 
 const PROVIDER = 'files';
 
@@ -51,11 +48,8 @@ export interface SmartRun {
   sheets: SmartSheet[];
   /** Joinings the owner undid (`Merge.key`). */
   keepApart: string[];
-<<<<<<< HEAD
   /** Groups the owner said not to open (`PlannedGroup.key`). */
   setupOff: string[];
-=======
->>>>>>> origin/main
   stats: Record<string, number>;
   report: SmartIssue[];
   created: ImportCreated;
@@ -69,11 +63,7 @@ interface SmartRow {
   id: string;
   status: string;
   fileName: string | null;
-<<<<<<< HEAD
   source: { sheets?: SmartSheet[]; keepApart?: string[]; setupOff?: string[] } | null;
-=======
-  source: { sheets?: SmartSheet[]; keepApart?: string[] } | null;
->>>>>>> origin/main
   stats: Record<string, number>;
   report: SmartIssue[];
   created: ImportCreated;
@@ -93,10 +83,7 @@ function toSmart(r: SmartRow): SmartRun {
     fileName: r.fileName,
     sheets: r.source?.sheets ?? [],
     keepApart: r.source?.keepApart ?? [],
-<<<<<<< HEAD
     setupOff: r.source?.setupOff ?? [],
-=======
->>>>>>> origin/main
     stats: r.stats ?? {},
     report: Array.isArray(r.report) ? r.report : [],
     created: r.created ?? {},
@@ -149,7 +136,6 @@ async function contextsFor(tx: Tx, run: SmartRun) {
   return Object.fromEntries(entries) as Parameters<typeof planSmart>[1];
 }
 
-<<<<<<< HEAD
 /**
  * Plans the draft. Group names the school does not have are read into groups to open (stage 3): one the school has at
  * the same day and hour places its children; one to open places them as `new:<key>` until it is opened on saving.
@@ -172,13 +158,10 @@ async function planDraft(tx: Tx, run: SmartRun) {
   return { plan, setup, today: families.today };
 }
 
-=======
->>>>>>> origin/main
 /** The draft and its plan, as the review screen shows them (nothing is saved). */
 export async function previewSmartImport(
   tx: Tx,
   id: string,
-<<<<<<< HEAD
 ): Promise<{ run: SmartRun; plan: SmartPlan; setup: SetupPlan | null }> {
   const run = await getSmartImport(tx, id);
   if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
@@ -205,12 +188,6 @@ export async function setupChoice(tx: Tx, input: SetupChoiceInput): Promise<void
     sql`update import_runs set source = source || ${JSON.stringify({ setupOff: [...set] })}::jsonb
         where id = ${run.id}`,
   );
-=======
-): Promise<{ run: SmartRun; plan: SmartPlan }> {
-  const run = await getSmartImport(tx, id);
-  if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
-  return { run, plan: planSmart(run.sheets, await contextsFor(tx, run)) };
->>>>>>> origin/main
 }
 
 // ─── Draft ──────────────────────────────────────────────────────────────────
@@ -333,13 +310,9 @@ export async function commitSmartImport(
   input: SmartCommitInput,
   texts: { balanceDescription: string },
 ) {
-<<<<<<< HEAD
   const run = await getSmartImport(tx, input.importId);
   if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
   const { plan, setup, today } = await planDraft(tx, run);
-=======
-  const { run, plan } = await previewSmartImport(tx, input.importId);
->>>>>>> origin/main
   const started = Date.now();
   const total = plan.totals.families + plan.totals.divers + plan.totals.staff;
   if (total === 0) throw new DomainError('imports.errors.nothing');
@@ -348,7 +321,6 @@ export async function commitSmartImport(
   const stats: Record<string, number> = { ...plan.totals };
   for (const kind of SAVE_ORDER) {
     const p = plan.plans[kind];
-<<<<<<< HEAD
     if (kind === 'families' && setup && p && p.records > 0) {
       // The team is in: read the group names again (an instructor from the same upload is known now) and open them.
       const known = await setupKnown(tx);
@@ -371,8 +343,6 @@ export async function commitSmartImport(
       stats.venuesOpened = opened.venues.length;
       for (const i of setupIssues(opened.failed)) report.push({ ...i, sheet: '' });
     }
-=======
->>>>>>> origin/main
     if (!p || p.records === 0) continue;
     let r: Awaited<ReturnType<typeof commitPlan>>;
     try {
@@ -410,7 +380,6 @@ export async function commitSmartImport(
 }
 
 /** Takes a saved smart import back within a day, keeping what was used since. */
-<<<<<<< HEAD
 export async function undoSmartImport(tx: Tx, ctx: ServiceContext, importId: string) {
   const run = await getSmartImport(tx, importId);
   if (!run) throw new DomainError('common.errors.notFound');
@@ -422,13 +391,6 @@ export async function undoSmartImport(tx: Tx, ctx: ServiceContext, importId: str
   });
   const removed = people.removed + opened.removed;
   const kept = people.kept + opened.kept;
-=======
-export async function undoSmartImport(tx: Tx, importId: string) {
-  const run = await getSmartImport(tx, importId);
-  if (!run) throw new DomainError('common.errors.notFound');
-  if (!run.canUndo) throw new DomainError('imports.errors.undoClosed');
-  const { removed, kept } = await removeCreated(tx, run.created);
->>>>>>> origin/main
   await tx.execute(
     sql`update import_runs set status = 'undone', undone_at = now(),
                stats = stats || ${JSON.stringify({ removed, kept })}::jsonb
