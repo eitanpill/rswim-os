@@ -208,3 +208,44 @@ test('AC: the smart import reads several files and brings everyone in together',
   await page.goto('/admin/import');
   await expect(page.getByTestId('smart-history').locator('li').first()).toContainText('בוטל');
 });
+
+test('AC: the smart import joins two parents and a row without a phone, and the owner can keep them apart', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  page.on('dialog', (d) => void d.accept());
+  const [p1, p2] = phones() as [string, string];
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/import');
+  await page
+    .getByTestId('smart-upload')
+    .locator('input[type=file]')
+    .setInputFiles([
+      {
+        name: 'parents.csv',
+        mimeType: 'text/csv',
+        buffer: csv([
+          ['שם הילד', 'שם הורה', 'טלפון', 'טלפון הורה 2'],
+          ['גלי שקדי', 'מורן שקדי', p1, p2],
+          ['גלי שקדי', 'אלון שקדי', p2, ''],
+          ['ים שקדי', 'מורן שקדי', '', ''],
+        ]),
+      },
+    ]);
+  await page.getByTestId('smart-upload-submit').click();
+  await expect(page.getByTestId('smart-draft')).toBeVisible();
+  // The second parent's row and the row without a phone are one family with the first.
+  await expect(page.getByTestId('smart-summary')).toContainText('משפחה אחת');
+  await expect(page.getByTestId('smart-summary')).toContainText('2 ילדים');
+  await expect(page.getByTestId('smart-joins').locator('li')).toHaveCount(2);
+
+  // The owner says the second parent's row is a family of its own.
+  await page.getByTestId('smart-apart-p2:3').click();
+  await expect(page.getByTestId('smart-summary')).toContainText('2 משפחות');
+  await expect(page.getByTestId('smart-joins').locator('li')).toHaveCount(1);
+  await page.getByTestId('smart-join-p2:3').click();
+  await expect(page.getByTestId('smart-summary')).toContainText('משפחה אחת');
+
+  await page.getByTestId('smart-discard').click();
+  await expect(page.getByTestId('smart-upload')).toBeVisible();
+});

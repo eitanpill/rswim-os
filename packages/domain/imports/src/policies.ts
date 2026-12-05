@@ -208,6 +208,16 @@ export type IssueCode =
   | 'duplicate'
   | 'parentNameMissing'
   | 'balanceSummed'
+  /** The family is already in the system (same phone): its new children join it. */
+  | 'linked'
+  /** This child is already in that family. */
+  | 'alreadyThere'
+  /** A balance for a family already in the system is not recorded (the office checks it against what is there). */
+  | 'balanceLinked'
+  /** A row with no phone or email joined the family with the same parent name. */
+  | 'mergedByName'
+  /** Two families were one: one's second parent is the other's phone. */
+  | 'mergedSecondParent'
   /** Saved, but its group did not take the child (full, age, level): set by the service. */
   | 'notPlaced';
 
@@ -226,6 +236,31 @@ export interface ImportContext {
   levels: ReadonlyMap<string, string>;
   groups: ReadonlyMap<string, string>;
   today: string;
+  /**
+   * The smart import's linking (families only): families already in the system by each guardian's phone. With it, a
+   * row whose phone is known joins that family instead of being refused, rows without a phone may join a family by
+   * the parent's name, and two families are one when one's second parent is the other's phone.
+   */
+  families?: ReadonlyMap<string, ExistingFamily>;
+  /** Merges the owner undid (`Merge.key`): those rows stay apart. */
+  keepApart?: ReadonlySet<string>;
+}
+
+export interface ExistingFamily {
+  householdId: string;
+  name: string;
+  /** Its children's first names, normalized (`normalizeHeader`). */
+  children: readonly string[];
+}
+
+/** A joining the plan made by itself, shown to the owner with its reason and a way to undo it. */
+export interface Merge {
+  /** Stable for the same file: `name:<row>` or `p2:<row>` (rows of the plan's table). */
+  key: string;
+  row: number;
+  why: 'name' | 'secondParent';
+  /** The family it joined. */
+  into: string;
 }
 
 export interface PlannedChild {
@@ -240,6 +275,8 @@ export interface PlannedChild {
 }
 
 export interface PlannedFamily {
+  /** Set when the rows join a family that is already in the system. */
+  householdId?: string | null;
   rows: number[];
   displayName: string;
   parent: { firstName: string; lastName: string; phone: string | null; email: string | null };
@@ -281,6 +318,9 @@ export interface ImportPlan {
   records: number;
   children: number;
   balanceAgorot: number;
+  /** Families that join one already in the system, and joinings the plan made by itself (families only). */
+  linked: number;
+  merges: Merge[];
 }
 
 type Cells = Partial<Record<ImportField, string>>;
@@ -313,84 +353,50 @@ function readOptional<T>(
   return v;
 }
 
-/** Families file: one row per child (or per family), siblings found by the parent's phone, email or name. */
+/** A name's words, normalized and in order, so "כהן משה" and "משה כהן" are the same parent. */
+export function nameKey(first: string, last: string): string {
+  return normalizeHeader(`${first} ${last}`).split(' ').filter(Boolean).sort().join(' ');
+}
+
+type Family = PlannedFamily & { balances: number[]; known: Set<string> };
+
+/**
+ * Families file: one row per child (or per family), siblings found by the parent's phone, email or name. With the
+ * smart import's linking (`ctx.families`) a known phone joins its family, and the plan joins rows and families that
+ * are clearly one (see `ImportContext`), each joining listed in `merges` for the owner to undo.
+ */
 function planFamilies(
   rows: readonly (readonly string[])[],
   mapping: ImportMapping,
   ctx: ImportContext,
   issues: Issue[],
 ) {
-  const families: PlannedFamily[] = [];
-  const byKey = new Map<string, PlannedFamily & { balances: number[] }>();
+  const link = ctx.families;
+  const apart = ctx.keepApart ?? new Set<string>();
+  const families: Family[] = [];
+  const byKey = new Map<string, Family>();
+  const merges: Merge[] = [];
+  const byName: { n: number; c: Cells; key: string; child: { first: string; last: string } }[] = [];
   let dataRows = 0;
   let skipped = 0;
-  rows.forEach((row, i) => {
-    const n = i + 2;
-    const c = cellsOf(row, mapping);
-    if (Object.keys(c).length === 0) return;
-    dataRows++;
-    const errors: IssueCode[] = [];
-    const warn = (code: IssueCode, value: string) =>
-      issues.push({ row: n, code, severity: 'warning', value });
-    const pastDate = (v: string) => notAfter(parseDate(v), ctx.today);
-    const parentName = nameOf(c, 'parentFullName', 'parentFirstName', 'parentLastName');
-    const childName = nameOf(c, 'childFullName', 'childFirstName', 'childLastName');
-    if (!parentName.first && !parentName.last && !childName.first) errors.push('missingName');
-    const phone = c.phone ? toE164IL(c.phone) : null;
-    const email = readOptional(c.email, readEmail, warn, 'badEmail');
-    if (c.phone && !phone) {
-      // A wrong phone is only a warning when the family can still be reached by email.
-      if (email) warn('badPhone', c.phone);
-      else errors.push('badPhone');
-    } else if (!phone && !email) {
-      errors.push('noContact');
-    }
-    if (phone && ctx.phones.has(phone)) errors.push('exists');
-    if (errors.length) {
-      skipped++;
-      for (const code of errors) {
-        issues.push({
-          row: n,
-          code,
-          severity: 'error',
-          value: code === 'badPhone' ? c.phone : undefined,
-        });
-      }
-      return;
-    }
-    const key = (phone ?? email) as string;
-    let fam = byKey.get(key);
-    if (!fam) {
-      if (!parentName.first) warn('parentNameMissing', childName.first);
-      const lastName = parentName.last || childName.last;
-      const p2 = splitName(c.parent2FullName ?? '');
-      const p2Phone = readOptional(c.parent2Phone, toE164IL, warn, 'badPhone');
-      fam = {
-        rows: [],
-        displayName: lastName || parentName.first,
-        parent: { firstName: parentName.first, lastName, phone, email },
-        parent2:
-          p2.first || p2Phone
-            ? { firstName: p2.first, lastName: p2.last || lastName, phone: p2Phone }
-            : null,
-        children: [],
-        balanceAgorot: 0,
-        balances: [],
-        notes: null,
-      };
-      byKey.set(key, fam);
-      families.push(fam);
-    }
+  const warnAt = (n: number) => (code: IssueCode, value: string) =>
+    issues.push({ row: n, code, severity: 'warning', value });
+
+  const addRow = (fam: Family, n: number, c: Cells, childName: { first: string; last: string }) => {
+    const warn = warnAt(n);
     fam.rows.push(n);
     if (c.notes) fam.notes = fam.notes ? `${fam.notes}\n${c.notes}` : c.notes;
     const balance = readOptional(c.balance, parseMoney, warn, 'badMoney');
-    if (balance) fam.balances.push(balance);
+    if (balance && fam.householdId) warn('balanceLinked', c.balance as string);
+    else if (balance) fam.balances.push(balance);
     if (!childName.first) return;
-    if (fam.children.some((k) => k.firstName === childName.first)) {
+    const first = normalizeHeader(childName.first);
+    if (fam.known.has(first)) return warn('alreadyThere', childName.first);
+    if (fam.children.some((k) => normalizeHeader(k.firstName) === first)) {
       issues.push({ row: n, code: 'duplicate', severity: 'warning', value: childName.first });
       return;
     }
-    const dob = readOptional(c.childDob, pastDate, warn, 'badDate');
+    const dob = readOptional(c.childDob, (v) => notAfter(parseDate(v), ctx.today), warn, 'badDate');
     const level = c.level ? ctx.levels.get(normalizeHeader(c.level)) : undefined;
     if (c.level && !level) warn('unknownLevel', c.level);
     const group = c.group ? ctx.groups.get(normalizeHeader(c.group)) : undefined;
@@ -405,16 +411,138 @@ function planFamilies(
       groupId: group ?? null,
       groupName: group ? (c.group as string) : null,
     });
+  };
+
+  rows.forEach((row, i) => {
+    const n = i + 2;
+    const c = cellsOf(row, mapping);
+    if (Object.keys(c).length === 0) return;
+    dataRows++;
+    const errors: IssueCode[] = [];
+    const warn = warnAt(n);
+    const parentName = nameOf(c, 'parentFullName', 'parentFirstName', 'parentLastName');
+    const childName = nameOf(c, 'childFullName', 'childFirstName', 'childLastName');
+    if (!parentName.first && !parentName.last && !childName.first) errors.push('missingName');
+    const phone = c.phone ? toE164IL(c.phone) : null;
+    const email = readOptional(c.email, readEmail, warn, 'badEmail');
+    const parentKey =
+      parentName.first && parentName.last ? nameKey(parentName.first, parentName.last) : '';
+    if (c.phone && !phone) {
+      // A wrong phone is only a warning when the family can still be reached by email.
+      if (email) warn('badPhone', c.phone);
+      else errors.push('badPhone');
+    } else if (!phone && !email) {
+      if (link && parentKey && errors.length === 0 && !apart.has(`name:${n}`)) {
+        // Decided after every row is read: it may join the family with the same parent name.
+        byName.push({ n, c, key: parentKey, child: childName });
+        return;
+      }
+      errors.push('noContact');
+    }
+    const existing = phone && ctx.phones.has(phone) ? link?.get(phone) : undefined;
+    if (phone && ctx.phones.has(phone) && !existing) errors.push('exists');
+    if (errors.length) {
+      skipped++;
+      for (const code of errors) {
+        issues.push({
+          row: n,
+          code,
+          severity: 'error',
+          value: code === 'badPhone' ? c.phone : undefined,
+        });
+      }
+      return;
+    }
+    const key = existing ? `h:${existing.householdId}` : ((phone ?? email) as string);
+    let fam = byKey.get(key);
+    if (!fam) {
+      if (existing) {
+        warn('linked', existing.name);
+      } else if (!parentName.first) {
+        warn('parentNameMissing', childName.first);
+      }
+      const lastName = parentName.last || childName.last;
+      const p2 = splitName(c.parent2FullName ?? '');
+      const p2Phone = readOptional(c.parent2Phone, toE164IL, warn, 'badPhone');
+      fam = {
+        householdId: existing?.householdId ?? null,
+        rows: [],
+        displayName: existing?.name ?? (lastName || parentName.first),
+        parent: { firstName: parentName.first, lastName, phone, email },
+        parent2:
+          !existing && (p2.first || p2Phone)
+            ? { firstName: p2.first, lastName: p2.last || lastName, phone: p2Phone }
+            : null,
+        children: [],
+        balanceAgorot: 0,
+        balances: [],
+        known: new Set(existing?.children ?? []),
+        notes: null,
+      };
+      byKey.set(key, fam);
+      families.push(fam);
+    }
+    addRow(fam, n, c, childName);
   });
-  for (const fam of byKey.values()) {
+
+  if (link) {
+    // Two families are one when one's second parent is the other's phone (each parent listed on their own row).
+    for (const fam of [...families]) {
+      const other = fam.parent2?.phone ? byKey.get(fam.parent2.phone) : undefined;
+      if (!other || other === fam || !families.includes(fam) || !families.includes(other)) continue;
+      // Linked families list no second parent, so both are new; the one naming the second parent takes the other in.
+      const [into, from] = [fam, other];
+      const key = `p2:${from.rows[0]}`;
+      if (apart.has(key)) continue;
+      families.splice(families.indexOf(from), 1);
+      into.rows.push(...from.rows);
+      into.balances.push(...from.balances);
+      const p2 = into.parent2 as NonNullable<Family['parent2']>;
+      if (!p2.firstName) {
+        into.parent2 = { ...p2, firstName: from.parent.firstName, lastName: from.parent.lastName };
+      }
+      if (from.notes) into.notes = into.notes ? `${into.notes}\n${from.notes}` : from.notes;
+      for (const child of from.children) {
+        const first = normalizeHeader(child.firstName);
+        if (into.children.some((k) => normalizeHeader(k.firstName) === first)) continue;
+        into.children.push(child);
+      }
+      const row = from.rows[0] as number;
+      merges.push({ key, row, why: 'secondParent', into: into.displayName });
+      issues.push({
+        row,
+        code: 'mergedSecondParent',
+        severity: 'warning',
+        value: into.displayName,
+      });
+    }
+    // Rows without a phone or email join the one family with the same parent name, or are left out.
+    for (const r of byName) {
+      const matches = families.filter(
+        (f) => !f.householdId && nameKey(f.parent.firstName, f.parent.lastName) === r.key,
+      );
+      const fam = matches.length === 1 ? matches[0] : undefined;
+      if (!fam) {
+        skipped++;
+        issues.push({ row: r.n, code: 'noContact', severity: 'error' });
+        continue;
+      }
+      merges.push({ key: `name:${r.n}`, row: r.n, why: 'name', into: fam.displayName });
+      issues.push({ row: r.n, code: 'mergedByName', severity: 'warning', value: fam.displayName });
+      addRow(fam, r.n, r.c, r.child);
+    }
+  }
+
+  for (const fam of families) {
     const distinct = [...new Set(fam.balances)];
     fam.balanceAgorot = distinct.reduce((a, b) => a + b, 0);
     if (distinct.length > 1) {
       issues.push({ row: fam.rows[0] as number, code: 'balanceSummed', severity: 'warning' });
     }
-    delete (fam as Partial<typeof fam>).balances;
+    delete (fam as Partial<Family>).balances;
+    delete (fam as Partial<Family>).known;
   }
-  return { families, dataRows, skipped };
+  return { families: families as PlannedFamily[], dataRows, skipped, merges };
 }
 
 /** Divers or staff: one row per person, matched on their own phone. */
@@ -481,7 +609,7 @@ export function planImport(
 ): ImportPlan {
   const issues: Issue[] = [];
   if (kind === 'families') {
-    const { families, dataRows, skipped } = planFamilies(rows, mapping, ctx, issues);
+    const { families, dataRows, skipped, merges } = planFamilies(rows, mapping, ctx, issues);
     return {
       kind,
       families,
@@ -493,6 +621,8 @@ export function planImport(
       records: families.length,
       children: families.reduce((a, f) => a + f.children.length, 0),
       balanceAgorot: families.reduce((a, f) => a + f.balanceAgorot, 0),
+      linked: families.filter((f) => f.householdId).length,
+      merges,
     };
   }
   const { people, dataRows, skipped } = planPeople(kind, rows, mapping, ctx, issues);
@@ -507,6 +637,8 @@ export function planImport(
     records: people.length,
     children: 0,
     balanceAgorot: 0,
+    linked: 0,
+    merges: [],
   };
 }
 

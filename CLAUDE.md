@@ -162,7 +162,11 @@ staff or nothing) and which column is which, and one Claude call (AI feature `im
 `FakeSheetReader` with `RSWIM_IMPORT_AI_FAKE=1`) reads the sheets the rules could not tell, from names, headers and
 digit-masked samples. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
-(`import_runs` provider `files`, kind `smart`).
+(`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
+`ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new
+children only, no balance, nothing written to GHL), a row whose phone is another row's second parent makes one family,
+and a row without a phone joins the one family with the same parent name. Each join is listed with its reason
+(`plan.merges`) and the owner keeps any apart (`keepApart`, kept in `import_runs.source.keepApart`).
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`
 in `@rswim/domain-platform`); past the cap the copilot refuses, the parents' bot hands off and the worker skips Claude.

@@ -22,6 +22,7 @@ import {
   type ImportContext,
   type ImportPlan,
   type Issue,
+  type Merge,
 } from './policies';
 
 /** One sheet of the upload as the owner reviews it. */
@@ -211,6 +212,11 @@ export interface SmartIssue extends Issue {
   sheet: string;
 }
 
+/** A joining the plan made, located in its sheet (`key` stays the plan's, for the owner's "keep apart"). */
+export interface SmartMerge extends Merge {
+  sheet: string;
+}
+
 /**
  * Every usable sheet of a kind as one table with the kind's fields as columns, in sheet order, and where each row came
  * from. A sheet that lacks a column the kind needs is left out (its own problem is reported by `planSmart`).
@@ -258,9 +264,12 @@ export interface SmartPlan {
   plans: Partial<Record<ImportKind, ImportPlan>>;
   refs: Partial<Record<ImportKind, SheetRef[]>>;
   issues: SmartIssue[];
+  merges: SmartMerge[];
   sheets: SmartSheetSummary[];
   totals: {
     families: number;
+    /** Of the families, those that join one already in the system. */
+    linked: number;
     children: number;
     divers: number;
     staff: number;
@@ -281,6 +290,7 @@ export function planSmart(
   const plans: SmartPlan['plans'] = {};
   const refs: SmartPlan['refs'] = {};
   const issues: SmartIssue[] = [];
+  const merges: SmartMerge[] = [];
   const summaries: SmartSheetSummary[] = sheets.map((s) => ({
     key: s.key,
     kind: s.kind,
@@ -302,6 +312,10 @@ export function planSmart(
       const at = refOf(combined.refs, i.row);
       issues.push({ ...i, sheet: at.sheet, row: at.row });
     }
+    for (const m of plan.merges) {
+      const at = refOf(combined.refs, m.row);
+      merges.push({ ...m, sheet: at.sheet, row: at.row });
+    }
   }
   const order = new Map(sheets.map((s, i) => [s.key, i]));
   issues.sort(
@@ -313,9 +327,11 @@ export function planSmart(
     plans,
     refs,
     issues,
+    merges,
     sheets: summaries,
     totals: {
       families: plans.families?.records ?? 0,
+      linked: plans.families?.linked ?? 0,
       children: plans.families?.children ?? 0,
       divers: plans.divers?.records ?? 0,
       staff: plans.staff?.records ?? 0,

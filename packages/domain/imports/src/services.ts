@@ -27,6 +27,7 @@ import {
   guessMapping,
   missingFields,
   planImport,
+  type ExistingFamily,
   type ImportContext,
   type ImportPlan,
   type Issue,
@@ -46,6 +47,8 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
 export interface ImportCreated {
   households?: string[];
   students?: string[];
+  /** Children added to families that were already in the system (the smart import's linking). */
+  linkedStudents?: string[];
   divers?: string[];
   staff?: string[];
 }
@@ -168,6 +171,23 @@ export async function importContext(tx: Tx, kind: ImportKind): Promise<ImportCon
   };
 }
 
+/** Families already in the system by each guardian's phone, with their children's names (the smart import links). */
+export async function existingFamilies(tx: Tx): Promise<Map<string, ExistingFamily>> {
+  const list = await rows<{ phone: string; id: string; name: string; kids: string[] }>(
+    tx,
+    sql`select g.phone_e164 as phone, h.id, h.display_name as name,
+               coalesce((select array_agg(s.first_name) from students s where s.household_id = h.id), '{}') as kids
+        from guardians g join households h on h.id = g.household_id
+        where g.phone_e164 is not null`,
+  );
+  return new Map(
+    list.map((r) => [
+      r.phone,
+      { householdId: r.id, name: r.name, children: r.kids.map((k) => normalizeHeader(k)) },
+    ]),
+  );
+}
+
 /** The draft's plan as the preview shows it (nothing is saved). */
 export async function previewImport(tx: Tx, id: string) {
   const run = await getImport(tx, id);
@@ -244,6 +264,31 @@ export const CommitInput = z.object({
 });
 export type CommitInput = z.infer<typeof CommitInput>;
 
+async function newHousehold(
+  tx: Tx,
+  ctx: ServiceContext,
+  fam: ImportPlan['families'][number],
+  optIn: boolean,
+): Promise<string> {
+  const { householdId } = await guarded(() =>
+    createHousehold(
+      tx,
+      ctx,
+      { displayName: fam.displayName, preferredLocale: 'he', notes: fam.notes },
+      {
+        firstName: fam.parent.firstName,
+        lastName: fam.parent.lastName,
+        phoneE164: fam.parent.phone,
+        email: fam.parent.email,
+        relation: null,
+        whatsappOptIn: optIn && Boolean(fam.parent.phone),
+        isBillingContact: true,
+      },
+    ),
+  );
+  return householdId;
+}
+
 async function commitFamilies(
   tx: Tx,
   ctx: ServiceContext,
@@ -251,31 +296,17 @@ async function commitFamilies(
   opts: { optIn: boolean; runId: string; balanceDescription: string },
 ) {
   const { optIn, runId } = opts;
-  const created: Required<Pick<ImportCreated, 'households' | 'students'>> = {
+  const created: Required<Pick<ImportCreated, 'households' | 'students' | 'linkedStudents'>> = {
     households: [],
     students: [],
+    linkedStudents: [],
   };
   const extra: Issue[] = [];
   let placed = 0;
   const today = await todayIL(tx);
   for (const fam of plan.families) {
-    const { householdId } = await guarded(() =>
-      createHousehold(
-        tx,
-        ctx,
-        { displayName: fam.displayName, preferredLocale: 'he', notes: fam.notes },
-        {
-          firstName: fam.parent.firstName,
-          lastName: fam.parent.lastName,
-          phoneE164: fam.parent.phone,
-          email: fam.parent.email,
-          relation: null,
-          whatsappOptIn: optIn && Boolean(fam.parent.phone),
-          isBillingContact: true,
-        },
-      ),
-    );
-    created.households.push(householdId);
+    const householdId = fam.householdId ?? (await newHousehold(tx, ctx, fam, optIn));
+    if (!fam.householdId) created.households.push(householdId);
     const p2 = fam.parent2;
     if (p2) {
       await guarded(() =>
@@ -309,6 +340,7 @@ async function commitFamilies(
         }),
       );
       created.students.push(studentId);
+      if (fam.householdId) created.linkedStudents.push(studentId);
       if (!child.groupId) continue;
       // A group that is full or does not fit the child (age, level) is reported; the child still comes in.
       try {
@@ -457,7 +489,7 @@ export async function commitImport(
 /** Deletes one row in a savepoint when nothing else points at it; false when it is in use (or cannot go). */
 async function removeIfUnused(
   tx: Tx,
-  table: 'households' | 'dive_divers' | 'staff_members',
+  table: 'households' | 'students' | 'dive_divers' | 'staff_members',
   id: string,
   ignore: string[],
   extraCheck?: ReturnType<typeof sql>,
@@ -506,6 +538,9 @@ export async function removeCreated(
         studentsUsed,
       ),
     );
+  }
+  for (const id of created.linkedStudents ?? []) {
+    count(await removeIfUnused(tx, 'students', id, ['enrollments', 'student_relations']));
   }
   for (const id of created.divers ?? []) count(await removeIfUnused(tx, 'dive_divers', id, []));
   for (const id of created.staff ?? []) count(await removeIfUnused(tx, 'staff_members', id, []));

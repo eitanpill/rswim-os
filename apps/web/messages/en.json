@@ -6717,7 +6717,12 @@
       "duplicate": "Appears twice in the file",
       "parentNameMissing": "No parent name, saved under the child's name",
       "balanceSummed": "Several balances for the same family, added together",
-      "notPlaced": "Saved, but not placed in its group (full or not suitable)"
+      "notPlaced": "Saved, but not placed in its group (full or not suitable)",
+      "linked": "This family is already in the system; the row joins it",
+      "alreadyThere": "This child is already in the family and won’t be added again",
+      "balanceLinked": "No balance from the file is recorded for a family already in the system",
+      "mergedByName": "No phone, so I joined it to a family by the parent’s name",
+      "mergedSecondParent": "This is the second parent of another family in the files; I joined them"
     },
     "commit": {
       "title": "Save",
@@ -6829,7 +6834,8 @@
         "staff": "{count, plural, one {one team member} other {# team members}}",
         "balance": "Balances to record:",
         "skippedRows": "{count, plural, one {one row will not come in} other {# rows will not come in}} (details below)",
-        "skippedSheets": "{count, plural, one {one sheet will not be imported} other {# sheets will not be imported}} (no people in them, or a column is missing)"
+        "skippedSheets": "{count, plural, one {one sheet will not be imported} other {# sheets will not be imported}} (no people in them, or a column is missing)",
+        "linked": "{count, plural, one {one family is already in the system and will be joined} other {# families are already in the system and will be joined}} (no duplicates)"
       },
       "reviewHint": "Go over each sheet below. If Claude got a sheet or a column wrong, correct it and press the button next to it. Nothing is saved until you press \"Import\".",
       "rows": "{count, plural, one {one row} other {# rows}}",
@@ -6851,7 +6857,16 @@
       "kindSave": "Update",
       "columnsTitle": "Which column is which",
       "issuesTitle": "Rows with notes",
-      "commit": "Import: {list}"
+      "commit": "Import: {list}",
+      "joins": {
+        "title": "What I joined",
+        "hint": "When the same family appeared twice, I joined it. If I got it wrong, press \"Keep apart\".",
+        "name": "A row without a phone, joined to the {into} family because the parent’s name matches",
+        "secondParent": "The parent on this row is the second parent of the {into} family, so they are one family",
+        "apart": "Keep apart",
+        "keptTitle": "You kept these apart",
+        "join": "Join them after all"
+      }
     }
   },
   "connections": {

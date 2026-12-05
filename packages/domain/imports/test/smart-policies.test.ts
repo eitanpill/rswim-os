@@ -288,6 +288,24 @@ describe('combineSheets and planSmart', () => {
     });
   });
 
+  it('reports each join by the sheet and row it came from', () => {
+    const parents = sheet({
+      key: 's3',
+      kind: 'families',
+      headers: ['שם ההורה', 'טלפון', 'טלפון הורה 2', 'שם הילד'],
+      rows: [
+        ['דפנה נבון', '0507100002', '0507100003', 'אורי נבון'],
+        ['אבי נבון', '0507100003', '', 'אורי נבון'],
+      ],
+      mapping: { 0: 'parentFullName', 1: 'phone', 2: 'parent2Phone', 3: 'childFullName' },
+    });
+    const plan = planSmart([parents], { families: { ...CTX, families: new Map() } });
+    expect(plan.merges).toEqual([
+      { key: 'p2:3', row: 3, sheet: 's3', why: 'secondParent', into: 'נבון' },
+    ]);
+    expect(plan.totals.families).toBe(1);
+  });
+
   it('lists problems in the order of the sheets as uploaded', () => {
     const plan = planSmart([groupB, groupA], { families: CTX });
     expect(plan.issues[0]?.sheet).toBe('s2');
