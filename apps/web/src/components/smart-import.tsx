@@ -14,7 +14,9 @@ import {
   importMandates,
   listSmartImports,
   previewSmartImport,
+  refOf,
   type SmartIssue,
+  type SmartMerge,
   type SmartRun,
   type SmartSheet,
 } from '@rswim/domain-imports';
@@ -25,6 +27,7 @@ import { withSession } from '@/lib/db';
 import {
   commitSmartImportAction,
   discardSmartImportAction,
+  keepApartAction,
   saveSmartSheetAction,
   undoSmartImportAction,
   uploadSmartImportAction,
@@ -164,6 +167,78 @@ async function SmartIssues({ issues, sheets }: { issues: SmartIssue[]; sheets: S
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Shown on the joins card instead of the problems list. */
+const JOIN_CODES = new Set<string>(['mergedByName', 'mergedSecondParent']);
+
+/** The joins the plan made (same family twice, the second parent, a name), each with the way to keep them apart. */
+async function SmartJoins({
+  base,
+  importId,
+  merges,
+  kept,
+  sheets,
+}: {
+  base: Base;
+  importId: string;
+  merges: SmartMerge[];
+  kept: { key: string; sheet: string; row: number }[];
+  sheets: SmartSheet[];
+}) {
+  const t = await getTranslations('imports');
+  if (merges.length === 0 && kept.length === 0) return null;
+  const names = new Map(sheets.map((s) => [s.key, sheetTitle(s)]));
+  const where = (sheet: string, row: number) => (
+    <span className="shrink-0 font-medium">
+      <bdi dir="auto">{names.get(sheet) ?? ''}</bdi>, {t('row', { row })}
+    </span>
+  );
+  return (
+    <Card>
+      <CardTitle>{t('smart.joins.title')}</CardTitle>
+      <p className="mb-2 text-sm text-ink-muted">{t('smart.joins.hint')}</p>
+      <ul className="flex flex-col rounded-xl border border-line text-sm" data-testid="smart-joins">
+        {merges.map((m) => (
+          <li
+            key={m.key}
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-3 py-2 last:border-b-0"
+          >
+            {where(m.sheet, m.row)}
+            <span className="grow">{t(`smart.joins.${m.why}`, { into: m.into })}</span>
+            <ActionButton
+              action={keepApartAction}
+              fields={{ base, importId, key: m.key, choice: 'apart' }}
+              variant="ghost"
+              data-testid={`smart-apart-${m.key}`}
+            >
+              {t('smart.joins.apart')}
+            </ActionButton>
+          </li>
+        ))}
+      </ul>
+      {kept.length ? (
+        <div className="mt-3">
+          <p className="text-sm font-medium">{t('smart.joins.keptTitle')}</p>
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
+            {kept.map((k) => (
+              <li key={k.key} className="flex flex-wrap items-center gap-x-2">
+                {where(k.sheet, k.row)}
+                <ActionButton
+                  action={keepApartAction}
+                  fields={{ base, importId, key: k.key, choice: 'join' }}
+                  variant="ghost"
+                  data-testid={`smart-join-${k.key}`}
+                >
+                  {t('smart.joins.join')}
+                </ActionButton>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </Card>
   );
 }
 
@@ -310,6 +385,10 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
     tt.staff ? t('smart.found.staff', { count: tt.staff }) : null,
   ].filter(Boolean);
   const optIn = kinds.some((k) => k !== 'staff' && (plan.plans[k]?.records ?? 0) > 0);
+  const kept = run.keepApart.map((key) => {
+    const at = refOf(plan.refs.families ?? [], Number(key.split(':')[1]));
+    return { key, sheet: at.sheet, row: at.row };
+  });
   return (
     <>
       <PageHeader title={t('smart.draftTitle')} subtitle={run.fileName ?? undefined} />
@@ -325,6 +404,7 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
               : t('smart.found.nothing', { sheets: run.sheets.length })}
           </p>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-ink-muted">
+            {tt.linked ? <li>{t('smart.found.linked', { count: tt.linked })}</li> : null}
             {tt.balanceAgorot ? (
               <li>
                 {t('smart.found.balance')} <Money agorot={agorot(tt.balanceAgorot)} />
@@ -353,9 +433,20 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
           />
         ))}
 
+        <SmartJoins
+          base={base}
+          importId={run.id}
+          merges={plan.merges}
+          kept={kept}
+          sheets={run.sheets}
+        />
+
         <Card>
           <CardTitle>{t('smart.issuesTitle')}</CardTitle>
-          <SmartIssues issues={plan.issues} sheets={run.sheets} />
+          <SmartIssues
+            issues={plan.issues.filter((i) => !JOIN_CODES.has(i.code))}
+            sheets={run.sheets}
+          />
         </Card>
 
         <Card>
@@ -419,6 +510,7 @@ export async function SmartDone({ base, run }: { base: Base; run: SmartRun }) {
           </CardTitle>
           <ul className="flex flex-col gap-1 text-sm" data-testid="smart-result">
             {line('families', s.families)}
+            {line('linked', s.linked)}
             {line('children', s.children)}
             {line('divers', s.divers)}
             {line('staff', s.staff)}

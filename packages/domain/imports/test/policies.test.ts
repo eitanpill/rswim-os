@@ -14,6 +14,7 @@ import {
   parseMoney,
   planImport,
   readEmail,
+  nameKey,
   splitName,
   type ImportContext,
 } from '../src/policies';
@@ -380,5 +381,155 @@ describe('planning divers and staff', () => {
     });
     expect(plan.people[1]).toMatchObject({ firstName: 'דן', employmentType: 'employee' });
     expect(plan.balanceAgorot).toBe(0);
+  });
+});
+
+describe('joining families (the smart import)', () => {
+  const mapping: ImportMapping = {
+    '0': 'childFullName',
+    '1': 'parentFullName',
+    '2': 'phone',
+    '3': 'parent2Phone',
+    '4': 'balance',
+    '5': 'notes',
+    '6': 'email',
+  };
+  const known = {
+    householdId: 'hh-1',
+    name: 'משפחת גל',
+    children: ['רוני'],
+  };
+  const linking = (over: Partial<ImportContext> = {}) =>
+    ctx({
+      phones: new Set(['+972507100001', '+972507100009']),
+      families: new Map([['+972507100001', known]]),
+      ...over,
+    });
+
+  it('orders a name’s words so the same parent matches either way round', () => {
+    expect(nameKey('משה', 'כהן')).toBe(nameKey('כהן', 'משה'));
+    expect(nameKey(' "משה" ', 'כהן')).toBe('כהן משה');
+  });
+
+  it('joins a known phone to its family: new children only, no balance, said once', () => {
+    const plan = planImport(
+      'families',
+      [
+        ['רוני גל', 'מיכל גל', '0507100001', '', '90', ''],
+        ['ים גל', 'מיכל גל', '0507100001', '', '', ''],
+        ['', 'מיכל גל', '0507100001', '', '', ''],
+        ['צוות', 'x', '0507100009', '', '', ''],
+      ],
+      mapping,
+      linking(),
+    );
+    expect(plan).toMatchObject({ records: 1, linked: 1, children: 1, skipped: 1, merges: [] });
+    expect(plan.families[0]).toMatchObject({
+      householdId: 'hh-1',
+      displayName: 'משפחת גל',
+      parent2: null,
+      balanceAgorot: 0,
+    });
+    expect(plan.issues.map((i) => i.code)).toEqual([
+      'linked',
+      'balanceLinked',
+      'alreadyThere',
+      'exists',
+    ]);
+  });
+
+  it('makes one family of two parents on their own rows, and lets the owner keep them apart', () => {
+    const rows = [
+      ['אורי נבון', 'דפנה נבון', '0507100002', '0507100003', '50', 'א'],
+      ['עלמה נבון', 'אבי נבון', '0507100003', '', '50', 'ב'],
+      ['אורי נבון', 'אבי נבון', '0507100003', '', '', ''],
+      ['', 'אחר', '0507100004', '0507100004', '', ''],
+      ['', 'ריק', '0507100005', '', '', 'ג'],
+      ['', 'שני הורים', '0507100006', '0507100005', '', ''],
+    ];
+    const plan = planImport('families', rows, mapping, linking());
+    const navon = plan.families.find((f) => f.displayName === 'נבון');
+    expect(navon?.children.map((c) => c.firstName)).toEqual(['אורי', 'עלמה']);
+    expect(navon?.parent2).toMatchObject({
+      firstName: 'אבי',
+      phone: '+972507100003',
+    });
+    expect(navon?.notes).toBe('א\nב');
+    expect(navon?.balanceAgorot).toBe(5000);
+    // The parent named second already had a first name, so it stays; one with only a phone gets the name.
+    const twoParents = plan.families.find((f) => f.parent.phone === '+972507100006');
+    expect(twoParents?.parent2).toMatchObject({ firstName: 'ריק', phone: '+972507100005' });
+    expect(twoParents?.notes).toBe('ג');
+    expect(plan.merges).toEqual([
+      { key: 'p2:3', row: 3, why: 'secondParent', into: 'נבון' },
+      { key: 'p2:6', row: 6, why: 'secondParent', into: 'הורים' },
+    ]);
+    const apart = planImport('families', rows, mapping, linking({ keepApart: new Set(['p2:3']) }));
+    expect(apart.records).toBe(plan.records + 1);
+  });
+
+  it('keeps the name of the second parent when the sheet already gives it', () => {
+    const named = {
+      0: 'childFullName',
+      1: 'parentFullName',
+      2: 'phone',
+      3: 'parent2Phone',
+      4: 'parent2FullName',
+    } as const;
+    const plan = planImport(
+      'families',
+      [
+        ['גיל לוי', 'שירה לוי', '0507100008', '0507100010', 'משה לוי'],
+        ['נוי לוי', 'מוישה לוי', '0507100010', '', ''],
+      ],
+      named,
+      linking(),
+    );
+    expect(plan.families).toHaveLength(1);
+    expect(plan.families[0]?.parent2).toMatchObject({ firstName: 'משה', phone: '+972507100010' });
+    expect(plan.merges).toHaveLength(1);
+    expect(plan.families[0]?.children).toHaveLength(2);
+  });
+
+  it('joins a row without a phone to the one family with that parent name, and only then', () => {
+    const rows = [
+      ['נועם שקד', 'רותם שקד', '0507100007', '', '', ''],
+      ['יואב שקד', 'שקד רותם', '', '', '', ''],
+      ['איש', 'אין כזה', '', '', '', ''],
+      ['ילד', 'רק שם', '', '', '', ''],
+      ['תום', 'רותם שקד', '', '', '', ''],
+    ];
+    const twice = [...rows, ['עוד', 'רותם שקד', '', '', '', '', 'x@example.test']];
+    const plan = planImport('families', rows, mapping, linking());
+    expect(plan.families[0]?.children.map((c) => c.firstName)).toEqual(['נועם', 'יואב', 'תום']);
+    expect(plan.merges.map((m) => m.key)).toEqual(['name:3', 'name:6']);
+    expect(plan.issues.filter((i) => i.code === 'noContact').map((i) => i.row)).toEqual([4, 5]);
+    // Two families with that name: no guessing.
+    const ambiguous = planImport('families', twice, mapping, linking());
+    expect(ambiguous.merges).toEqual([]);
+    // Kept apart, the row has no way to reach the family and is left out.
+    const apart = planImport(
+      'families',
+      rows,
+      mapping,
+      linking({ keepApart: new Set(['name:3']) }),
+    );
+    expect(apart.issues).toContainEqual({ row: 3, code: 'noContact', severity: 'error' });
+    // Without linking (the one-file import) such a row is left out as before.
+    expect(planImport('families', rows, mapping, ctx()).merges).toEqual([]);
+  });
+
+  it('never joins by name to a family that was already in the system', () => {
+    const plan = planImport(
+      'families',
+      [
+        ['רוני גל', 'מיכל גל', '0507100001', '', '', ''],
+        ['ים גל', 'מיכל גל', '', '', '', ''],
+      ],
+      mapping,
+      linking(),
+    );
+    expect(plan.merges).toEqual([]);
+    expect(plan.issues).toContainEqual({ row: 3, code: 'noContact', severity: 'error' });
   });
 });

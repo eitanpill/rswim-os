@@ -18,7 +18,13 @@ import {
 import { sql, type Tx } from '@rswim/db';
 import { DomainError, toDomainError, type ServiceContext } from '@rswim/domain-core';
 import { canUndo } from './policies';
-import { commitPlan, importContext, removeCreated, type ImportCreated } from './services';
+import {
+  commitPlan,
+  existingFamilies,
+  importContext,
+  removeCreated,
+  type ImportCreated,
+} from './services';
 import {
   correctSheet,
   planSmart,
@@ -38,6 +44,8 @@ export interface SmartRun {
   status: string;
   fileName: string | null;
   sheets: SmartSheet[];
+  /** Joinings the owner undid (`Merge.key`). */
+  keepApart: string[];
   stats: Record<string, number>;
   report: SmartIssue[];
   created: ImportCreated;
@@ -51,7 +59,7 @@ interface SmartRow {
   id: string;
   status: string;
   fileName: string | null;
-  source: { sheets?: SmartSheet[] } | null;
+  source: { sheets?: SmartSheet[]; keepApart?: string[] } | null;
   stats: Record<string, number>;
   report: SmartIssue[];
   created: ImportCreated;
@@ -70,6 +78,7 @@ function toSmart(r: SmartRow): SmartRun {
     status: r.status,
     fileName: r.fileName,
     sheets: r.source?.sheets ?? [],
+    keepApart: r.source?.keepApart ?? [],
     stats: r.stats ?? {},
     report: Array.isArray(r.report) ? r.report : [],
     created: r.created ?? {},
@@ -101,12 +110,24 @@ export async function listSmartImports(tx: Tx, limit = 20): Promise<SmartRun[]> 
   return r.map(toSmart);
 }
 
-/** The kinds a draft's sheets hold, and what each kind's rows are checked against. */
-async function contextsFor(tx: Tx, sheets: readonly SmartSheet[]) {
-  const kinds = [...new Set(sheets.map((s) => s.kind))].filter(
+/**
+ * The kinds a draft's sheets hold, and what each kind's rows are checked against. Families also get the families
+ * already in the system, so a known phone joins its family (one brought in from GHL, say) instead of being refused.
+ */
+async function contextsFor(tx: Tx, run: SmartRun) {
+  const kinds = [...new Set(run.sheets.map((s) => s.kind))].filter(
     (k): k is ImportKind => k !== 'skip',
   );
-  const entries = await Promise.all(kinds.map(async (k) => [k, await importContext(tx, k)]));
+  const entries = await Promise.all(
+    kinds.map(async (k) => {
+      const ctx = await importContext(tx, k);
+      if (k !== 'families') return [k, ctx];
+      return [
+        k,
+        { ...ctx, families: await existingFamilies(tx), keepApart: new Set(run.keepApart) },
+      ];
+    }),
+  );
   return Object.fromEntries(entries) as Parameters<typeof planSmart>[1];
 }
 
@@ -117,7 +138,7 @@ export async function previewSmartImport(
 ): Promise<{ run: SmartRun; plan: SmartPlan }> {
   const run = await getSmartImport(tx, id);
   if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
-  return { run, plan: planSmart(run.sheets, await contextsFor(tx, run.sheets)) };
+  return { run, plan: planSmart(run.sheets, await contextsFor(tx, run)) };
 }
 
 // ─── Draft ──────────────────────────────────────────────────────────────────
@@ -184,8 +205,30 @@ export async function saveSmartSheet(tx: Tx, input: SmartSheetInput): Promise<vo
   const sheets = run.sheets.map((s) =>
     s.key === input.sheet ? correctSheet(s, input.kind, input.columns) : s,
   );
+  // The rows the owner's earlier "keep apart" choices named may now be other rows: they start over.
   await tx.execute(
-    sql`update import_runs set source = ${JSON.stringify({ sheets })}::jsonb where id = ${run.id}`,
+    sql`update import_runs set source = ${JSON.stringify({ sheets, keepApart: [] })}::jsonb where id = ${run.id}`,
+  );
+}
+
+export const KeepApartInput = z.object({
+  importId: z.uuid(),
+  key: z.string().regex(/^(name|p2):\d+$/),
+  /** 'apart' undoes the joining; 'join' lets it stand again. */
+  choice: z.enum(['apart', 'join']),
+});
+export type KeepApartInput = z.infer<typeof KeepApartInput>;
+
+/** The owner undoes one of the plan's joinings (or lets it stand again). */
+export async function keepApart(tx: Tx, input: KeepApartInput): Promise<void> {
+  const run = await getSmartImport(tx, input.importId);
+  if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
+  const set = new Set(run.keepApart);
+  if (input.choice === 'apart') set.add(input.key);
+  else set.delete(input.key);
+  await tx.execute(
+    sql`update import_runs set source = source || ${JSON.stringify({ keepApart: [...set] })}::jsonb
+        where id = ${run.id}`,
   );
 }
 

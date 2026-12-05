@@ -14,6 +14,8 @@ import {
   discardSmartImport,
   getSmartImport,
   importMandates,
+  keepApart,
+  KeepApartInput,
   listSmartImports,
   previewSmartImport,
   readSheetByRules,
@@ -226,13 +228,16 @@ describe('a smart import', () => {
     ).toBe('common.errors.notFound');
   });
 
-  it('a second upload of the same people finds them already in the system', async () => {
+  it('a second upload of the same people joins them to their families instead of doubling them', async () => {
     const again = await owner(async (tx) =>
       createSmartDraft(tx, ctx, { fileNames: ['again.xlsx'], sheets: await readUpload() }),
     );
     const { plan } = await owner((tx) => previewSmartImport(tx, again));
-    expect(plan.totals.families).toBe(0);
-    expect(plan.issues.filter((i) => i.code === 'exists').length).toBeGreaterThan(0);
+    expect(plan.totals).toMatchObject({ families: 2, linked: 2, children: 0, staff: 0 });
+    expect(plan.issues.filter((i) => i.code === 'alreadyThere')).toHaveLength(3);
+    expect(plan.issues.filter((i) => i.code === 'linked')).toHaveLength(2);
+    // The team member's phone is known too: team members are not joined, only reported.
+    expect(plan.issues).toContainEqual(expect.objectContaining({ sheet: 's3', code: 'exists' }));
     await owner((tx) => discardSmartImport(tx, again));
     expect((await owner((tx) => getSmartImport(tx, again)))?.status).toBe('failed');
   });
@@ -270,5 +275,120 @@ describe('a smart import', () => {
         ),
       ),
     ).toBe('imports.errors.nothing');
+  });
+});
+
+describe('cleaning up and joining people', () => {
+  let id = '';
+  let ghlFamily = '';
+
+  beforeAll(async () => {
+    // A family that came in from GHL earlier: a parent and a phone, no children yet.
+    const [hh] = await q(
+      `insert into households (organization_id, display_name) values ($1, 'משפחת גל (דמו)') returning id`,
+      [ctx.orgId],
+    );
+    ghlFamily = hh.id;
+    await q(
+      `insert into guardians (organization_id, household_id, first_name, last_name, phone_e164)
+       values ($1, $2, 'מיכל', 'גל', '+972507100001')`,
+      [ctx.orgId, hh.id],
+    );
+    const sheet = (key: string, headers: string[], rows: string[][]): SmartSheet => {
+      const r = readSheetByRules(IMPORT_KINDS_BY_VERTICAL.swim, headers, null);
+      return {
+        key,
+        fileName: `${key}.csv`,
+        sheetName: null,
+        headers,
+        rows,
+        kind: r.kind,
+        mapping: r.mapping,
+        by: 'rules',
+        why: null,
+        matched: r.matched,
+      };
+    };
+    const sheets = [
+      sheet(
+        's1',
+        ['שם הילד', 'שם הורה', 'טלפון', 'טלפון הורה 2', 'חוב'],
+        [
+          // The GHL family's child, with a debt the office checks by hand.
+          ['רוני גל', 'מיכל גל', '050-710-0001', '', '90'],
+          // Two parents of one family, each on their own row.
+          ['אורי נבון', 'דפנה נבון', '050-710-0002', '050-710-0003', ''],
+          ['', 'אבי נבון', '050-710-0003', '', ''],
+          ['עלמה נבון', 'אבי נבון', '050-710-0003', '', ''],
+        ],
+      ),
+      // A group's list with no phones: the parent's name finds the family.
+      sheet(
+        's2',
+        ['שם הילד', 'שם הורה', 'טלפון'],
+        [
+          ['שחר נבון', 'נבון דפנה', ''],
+          ['זר לגמרי', 'מישהו אחר', ''],
+        ],
+      ),
+    ];
+    id = await owner((tx) => createSmartDraft(tx, ctx, { fileNames: ['clean.csv'], sheets }));
+  });
+
+  it('joins a known phone to its family, two parents into one family, and a phone-less row by name', async () => {
+    const { plan } = await owner((tx) => previewSmartImport(tx, id));
+    const fams = plan.plans.families?.families ?? [];
+    expect(plan.totals).toMatchObject({ families: 2, linked: 1, children: 4 });
+    expect(fams.find((f) => f.householdId === ghlFamily)?.children.map((c) => c.firstName)).toEqual(
+      ['רוני'],
+    );
+    const navon = fams.find((f) => f.displayName === 'נבון');
+    expect(navon?.children.map((c) => c.firstName)).toEqual(['אורי', 'עלמה', 'שחר']);
+    expect(plan.merges).toEqual([
+      expect.objectContaining({ why: 'secondParent', sheet: 's1', row: 4, into: 'נבון' }),
+      expect.objectContaining({ why: 'name', sheet: 's2', row: 2, into: 'נבון' }),
+    ]);
+    expect(plan.issues).toContainEqual(
+      expect.objectContaining({ sheet: 's1', row: 2, code: 'balanceLinked' }),
+    );
+    expect(plan.issues).toContainEqual(
+      expect.objectContaining({ sheet: 's2', row: 3, code: 'noContact', severity: 'error' }),
+    );
+  });
+
+  it('lets the owner keep a joining apart, and let it stand again', async () => {
+    const byName = (await owner((tx) => previewSmartImport(tx, id))).plan.merges[1]!;
+    await owner((tx) =>
+      keepApart(tx, KeepApartInput.parse({ importId: id, key: byName.key, choice: 'apart' })),
+    );
+    let { plan } = await owner((tx) => previewSmartImport(tx, id));
+    expect(plan.merges).toHaveLength(1);
+    expect(plan.totals.children).toBe(3);
+    await owner((tx) =>
+      keepApart(tx, KeepApartInput.parse({ importId: id, key: byName.key, choice: 'join' })),
+    );
+    ({ plan } = await owner((tx) => previewSmartImport(tx, id)));
+    expect(plan.merges).toHaveLength(2);
+  });
+
+  it('adds the children to the family that was there, and takes only them back', async () => {
+    await owner((tx) => commitSmartImport(tx, ctx, { importId: id, whatsappOptIn: false }, TEXTS));
+    const kids = await q(`select first_name from students where household_id = $1`, [ghlFamily]);
+    expect(kids.map((k) => k.first_name)).toEqual(['רוני']);
+    const [{ owed }] = await q(
+      `select coalesce(sum(amount_agorot), 0)::int owed from ledger_entries where household_id = $1`,
+      [ghlFamily],
+    );
+    expect(owed).toBe(0);
+    const [{ guardians }] = await q(
+      `select count(*)::int guardians from guardians g join households h on h.id = g.household_id
+       where h.display_name = 'נבון'`,
+    );
+    expect(guardians).toBe(2);
+    const r = await owner((tx) => undoSmartImport(tx, id));
+    expect(r).toEqual({ removed: 2, kept: 0 });
+    const [{ n }] = await q(`select count(*)::int n from households where id = $1`, [ghlFamily]);
+    expect(n).toBe(1);
+    expect(await q(`select 1 from students where household_id = $1`, [ghlFamily])).toHaveLength(0);
   });
 });

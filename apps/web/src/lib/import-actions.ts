@@ -23,6 +23,8 @@ import {
   createSmartDraft,
   discardImport,
   discardSmartImport,
+  keepApart,
+  KeepApartInput,
   fetchSheet,
   MappingInput,
   readSheets,
@@ -252,4 +254,11 @@ export async function undoSmartImportAction(_: FormState, fd: FormData) {
       success: (r, tr) => tr('imports.undone', { removed: r.removed, kept: r.kept }),
     },
   );
+}
+
+export async function keepApartAction(_: FormState, fd: FormData) {
+  const to = base(fd);
+  return runForm(fd, KeepApartInput, (tx, _ctx, input) => keepApart(tx, input), {
+    revalidate: `${to}/${String(fd.get('importId'))}`,
+  });
 }
