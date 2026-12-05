@@ -3,7 +3,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import {
   IMPORT_FIELDS,
   IMPORT_GROUP_DEFAULTS,
-  IMPORT_KINDS_BY_VERTICAL,
+  SMART_KINDS_BY_VERTICAL,
   IMPORT_UNDO_HOURS,
   SMART_MAX_FILES,
   SMART_MAX_ROWS,
@@ -475,18 +475,21 @@ async function SheetCard({
 export async function SmartDraft({ base, id }: { base: Base; id: string }) {
   const t = await getTranslations('imports');
   const session = await getSession();
-  const kinds = IMPORT_KINDS_BY_VERTICAL[session?.vertical ?? 'swim'];
+  const kinds = SMART_KINDS_BY_VERTICAL[session?.vertical ?? 'swim'];
   const { run, plan, setup } = await withSession((tx) => previewSmartImport(tx, id));
   const missing = new Map(plan.sheets.map((s) => [s.key, s.missing as string[]]));
   const tt = plan.totals;
-  const people = tt.families + tt.divers + tt.staff;
+  const people = tt.families + tt.divers + tt.staff + tt.mandates;
   const found = [
     tt.families ? t('smart.found.families', { count: tt.families }) : null,
     tt.children ? t('smart.found.children', { count: tt.children }) : null,
     tt.divers ? t('smart.found.divers', { count: tt.divers }) : null,
     tt.staff ? t('smart.found.staff', { count: tt.staff }) : null,
+    tt.mandates ? t('smart.found.mandates', { count: tt.mandates }) : null,
   ].filter(Boolean);
-  const optIn = kinds.some((k) => k !== 'staff' && (plan.plans[k]?.records ?? 0) > 0);
+  const optIn = kinds.some(
+    (k) => k !== 'staff' && k !== 'mandates' && (plan.plans[k]?.records ?? 0) > 0,
+  );
   const opening =
     setup?.groups.filter((g) => !g.groupId && !g.off && g.missing.length === 0).length ?? 0;
   const kept = run.keepApart.map((key) => {
@@ -510,6 +513,11 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
           <ul className="mt-2 flex flex-col gap-1 text-sm text-ink-muted">
             {tt.linked ? <li>{t('smart.found.linked', { count: tt.linked })}</li> : null}
             {opening ? <li>{t('smart.found.groups', { count: opening })}</li> : null}
+            {tt.mandates ? (
+              <li data-testid="smart-mandates">
+                {t('smart.found.mandatesNote', { count: tt.mandates })}
+              </li>
+            ) : null}
             {tt.balanceAgorot ? (
               <li>
                 {t('smart.found.balance')} <Money agorot={agorot(tt.balanceAgorot)} />

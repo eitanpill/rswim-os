@@ -177,7 +177,12 @@ from a first name) becomes `import_question` actions for the owner, on the revie
 (yes keeps the guess, no adds it to `keepApart` / `source.noStaff`); saving closes what is left, the done screen shows
 what is still missing, and the brain proposes `import_followup` (the app's link, template `app_invite`, and new
 standing orders) at the owner's levels. The handlers are registered in the web app (`lib/brain-modules.ts`) and the
-worker (`functions/brain.ts`); the saved import enters the brain's memory as an event after the undo window.
+worker (`functions/brain.ts`); the saved import enters the brain's memory as an event after the undo window. A sheet of
+standing orders the families already have at the processor (kind `mandates`, swim schools; `mandate-policies.ts`; Grow
+has no API that lists them, so the owner downloads the list) joins each row to a family by phone and records it with
+provider `imported` (`IMPORTED_MANDATE_PROVIDER`): that family counts as signed, the processor keeps charging it by
+itself, so runs never charge it (`chargeableMandate`), collecting sends it no link (`chargedByProcessor`) and the
+morning check proposes it none. Its monthly charges are not recorded here yet.
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`
 in `@rswim/domain-platform`); past the cap the copilot refuses, the parents' bot hands off and the worker skips Claude.

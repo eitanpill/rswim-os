@@ -1,7 +1,7 @@
 import 'server-only';
 import {
   IMPORT_FIELDS,
-  IMPORT_KINDS_BY_VERTICAL,
+  SMART_KINDS_BY_VERTICAL,
   type ClaudeUsage,
   type ImportKind,
   type ImportMapping,
@@ -92,7 +92,7 @@ export async function readSmartUpload(
   vertical: 'swim' | 'freediving',
   files: { fileName: string; sheets: NamedTable[] }[],
 ): Promise<SmartSheet[]> {
-  const kinds = IMPORT_KINDS_BY_VERTICAL[vertical];
+  const kinds = SMART_KINDS_BY_VERTICAL[vertical];
   let n = 0;
   const read = files.flatMap((f) =>
     f.sheets.map((s) => {

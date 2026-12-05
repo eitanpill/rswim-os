@@ -65,6 +65,7 @@ const TELLING: Record<ImportKind, readonly ImportField[]> = {
   ],
   divers: ['certLevel', 'certAgency', 'certNumber', 'emergencyName', 'emergencyPhone', 'city'],
   staff: ['employmentType', 'startDate'],
+  mandates: ['amount', 'chargeDay', 'cardLast4', 'reference'],
 };
 
 export interface SheetFit {
@@ -280,6 +281,8 @@ export interface SmartPlan {
     children: number;
     divers: number;
     staff: number;
+    /** Standing orders at the processor that join families (their families sign nothing new). */
+    mandates: number;
     balanceAgorot: number;
     /** Rows of the sheets that come in, and of those, rows left out for a problem. */
     rows: number;
@@ -287,6 +290,16 @@ export interface SmartPlan {
     /** Sheets with nothing to bring in, or left out for a missing column. */
     skippedSheets: number;
   };
+}
+
+/** The phones of the families a plan brings in (either parent's): a standing order with one joins that family. */
+export function familyPhones(plan: ImportPlan | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const f of plan?.families ?? []) {
+    if (f.parent.phone) out.add(f.parent.phone);
+    if (f.parent2?.phone) out.add(f.parent2.phone);
+  }
+  return out;
 }
 
 /** Everything the upload will become, sheet by sheet and in total, before anything is saved. */
@@ -304,14 +317,17 @@ export function planSmart(
     rows: s.rows.length,
     missing: s.kind === 'skip' ? [] : missingFields(s.kind, s.mapping),
   }));
-  const kinds = [...new Set(sheets.map((s) => s.kind))].filter(
-    (k): k is ImportKind => k !== 'skip',
-  );
+  // Standing orders last: they join the families the other sheets bring in.
+  const kinds = [...new Set(sheets.map((s) => s.kind))]
+    .filter((k): k is ImportKind => k !== 'skip')
+    .sort((a, b) => Number(a === 'mandates') - Number(b === 'mandates'));
   for (const kind of kinds) {
-    const ctx = contexts[kind];
-    if (!ctx) continue;
+    const base = contexts[kind];
+    if (!base) continue;
     const combined = combineSheets(kind, sheets);
     if (combined.rows.length === 0) continue;
+    const ctx =
+      kind === 'mandates' ? { ...base, newFamilyPhones: familyPhones(plans.families) } : base;
     const plan = planImport(kind, combined.rows, combined.mapping, ctx);
     plans[kind] = plan;
     refs[kind] = combined.refs;
@@ -342,6 +358,7 @@ export function planSmart(
       children: plans.families?.children ?? 0,
       divers: plans.divers?.records ?? 0,
       staff: plans.staff?.records ?? 0,
+      mandates: plans.mandates?.records ?? 0,
       balanceAgorot: plans.families?.balanceAgorot ?? 0,
       rows: Object.values(plans).reduce((a, p) => a + p.rows, 0),
       skippedRows,

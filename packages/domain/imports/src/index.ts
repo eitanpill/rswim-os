@@ -6,3 +6,4 @@ export * from './setup-policies';
 export * from './smart';
 export * from './brain-policies';
 export * from './brain';
+export * from './mandate-policies';

@@ -13,6 +13,7 @@ import { appendCaseLog, closeCaseIfPaid } from './dunning';
 import { balanceOfHousehold } from './ledger';
 import {
   chargeableMandate,
+  chargedByProcessor,
   createPendingPayment,
   failPayment,
   requestPaymentLink,
@@ -124,7 +125,8 @@ export async function createLinkAtProvider(
 
 /**
  * Collects a posted run: each household's share (no more than what it owes after credits) is charged through its
- * standing order, or a payment link goes out when there is none.
+ * standing order, or a payment link goes out when there is none. A household whose standing order the processor
+ * charges by itself (brought in from its list) gets neither.
  */
 export async function collectRun(
   tx: Tx,
@@ -134,7 +136,7 @@ export async function collectRun(
 ) {
   const [run] = await tx.select().from(billingRuns).where(eq(billingRuns.id, runId));
   if (!run || run.status !== 'posted') throw new DomainError('billing.errors.runNotPosted');
-  const out = { charged: 0, failed: 0, pending: 0, links: 0, skipped: 0 };
+  const out = { charged: 0, failed: 0, pending: 0, links: 0, skipped: 0, byProcessor: 0 };
   for (const { householdId, total } of await runTotalsByHousehold(tx, runId)) {
     const amount = Math.min(total, await balanceOfHousehold(tx, householdId));
     if (amount <= 0) {
@@ -153,6 +155,9 @@ export async function collectRun(
       if (r.status === 'succeeded') out.charged++;
       else if (r.status === 'failed') out.failed++;
       else out.pending++;
+    } else if (await chargedByProcessor(tx, householdId)) {
+      // Its standing order is charged at the processor by itself: no charge here and no link.
+      out.byProcessor++;
     } else {
       const linkId = await requestPaymentLink(
         tx,

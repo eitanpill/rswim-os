@@ -134,6 +134,7 @@ async function contextsFor(tx: Tx, run: SmartRun) {
   const entries = await Promise.all(
     kinds.map(async (k) => {
       const ctx = await importContext(tx, k);
+      if (k === 'mandates') return [k, { ...ctx, families: await existingFamilies(tx) }];
       if (k !== 'families') return [k, ctx];
       return [
         k,
@@ -305,8 +306,11 @@ export const SmartCommitInput = z.object({
 });
 export type SmartCommitInput = z.infer<typeof SmartCommitInput>;
 
-/** The order kinds are saved in: the team first, so the people who come after can point at it. */
-const SAVE_ORDER: readonly ImportKind[] = ['staff', 'families', 'divers'];
+/**
+ * The order kinds are saved in: the team first, so the people who come after can point at it; standing orders last,
+ * once their families are in.
+ */
+const SAVE_ORDER: readonly ImportKind[] = ['staff', 'families', 'divers', 'mandates'];
 
 /**
  * Saves every sheet in one transaction (a plan limit or any failure saves nothing). The sheets' rows are then dropped;
@@ -322,7 +326,8 @@ export async function commitSmartImport(
   if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
   const { plan, setup, today } = await planDraft(tx, run);
   const started = Date.now();
-  const total = plan.totals.families + plan.totals.divers + plan.totals.staff;
+  const total =
+    plan.totals.families + plan.totals.divers + plan.totals.staff + plan.totals.mandates;
   if (total === 0) throw new DomainError('imports.errors.nothing');
   const created: ImportCreated = {};
   const report: SmartIssue[] = [...plan.issues];

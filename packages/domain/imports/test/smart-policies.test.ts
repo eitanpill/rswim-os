@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { ImportMapping } from '@rswim/contracts';
 import {
   combineSheets,
+  familyPhones,
   correctSheet,
   planSmart,
   readSheetByRules,
@@ -309,5 +310,81 @@ describe('combineSheets and planSmart', () => {
   it('lists problems in the order of the sheets as uploaded', () => {
     const plan = planSmart([groupB, groupA], { families: CTX });
     expect(plan.issues[0]?.sheet).toBe('s2');
+  });
+});
+
+describe('standing orders in the smart import', () => {
+  const families = sheet({
+    key: 's1',
+    kind: 'families',
+    headers: ['שם ההורה', 'טלפון', 'שם הילד'],
+    rows: [['שירה אלון', '0507300001', 'תמר אלון']],
+    mapping: { 0: 'parentFullName', 1: 'phone', 2: 'childFullName' },
+  });
+  const mandates = sheet({
+    key: 's2',
+    kind: 'mandates',
+    headers: ['שם', 'טלפון', 'סכום'],
+    rows: [
+      ['שירה אלון', '0507300001', '300'],
+      ['גל ברק', '0507300002', '300'],
+    ],
+    mapping: { 0: 'fullName', 1: 'phone', 2: 'amount' },
+  });
+
+  it('a list of names and phones alone stays the team, not standing orders', () => {
+    const r = readSheetByRules(['families', 'staff', 'mandates'], ['שם מלא', 'נייד'], null);
+    expect(r).toMatchObject({ kind: 'staff', sure: true });
+  });
+
+  it('are read as their own kind by their headers', () => {
+    const r = readSheetByRules(
+      ['families', 'staff', 'mandates'],
+      ['שם לקוח', 'טלפון', 'סכום חודשי', 'יום חיוב', '4 ספרות', 'סטטוס'],
+      'הוראות קבע',
+    );
+    expect(r.kind).toBe('mandates');
+    expect(r.sure).toBe(true);
+  });
+
+  it('join the families the same upload brings in, whatever the sheets order', () => {
+    const plan = planSmart([mandates, families], {
+      families: { ...CTX, families: new Map() },
+      mandates: { ...CTX, families: new Map() },
+    });
+    expect(plan.totals).toMatchObject({ families: 1, mandates: 1 });
+    expect(plan.plans.mandates?.mandates[0]).toMatchObject({
+      phone: '+972507300001',
+      householdId: null,
+    });
+    expect(plan.issues).toContainEqual(
+      expect.objectContaining({ sheet: 's2', row: 3, code: 'mandateNoFamily' }),
+    );
+  });
+
+  it('collect the phones of both parents', () => {
+    expect(familyPhones(undefined).size).toBe(0);
+    const plan = planSmart(
+      [
+        sheet({
+          kind: 'families',
+          headers: ['שם ההורה', 'טלפון', 'טלפון הורה 2', 'שם הילד', 'הורה 2', 'מייל'],
+          rows: [
+            ['שירה אלון', '0507300001', '0507300003', 'תמר אלון', '', ''],
+            ['רוני אלון', '', '', 'נגה אלון', 'דן אלון', 'roni@example.com'],
+          ],
+          mapping: {
+            0: 'parentFullName',
+            1: 'phone',
+            2: 'parent2Phone',
+            3: 'childFullName',
+            4: 'parent2FullName',
+            5: 'email',
+          },
+        }),
+      ],
+      { families: { ...CTX, families: new Map() } },
+    );
+    expect([...familyPhones(plan.plans.families)]).toEqual(['+972507300001', '+972507300003']);
   });
 });

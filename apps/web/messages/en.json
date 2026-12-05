@@ -3426,6 +3426,7 @@
       "mandateAmount": "Fixed amount (optional)",
       "addMandate": "Add standing order",
       "cancelMandate": "Cancel",
+      "mandateImported": "Charged at the processor itself (brought in from its list). Cancelling here does not cancel it there.",
       "links": "Payment links",
       "noLinks": "No links",
       "requestLink": "Send a payment link",
@@ -6678,7 +6679,8 @@
     "kinds": {
       "families": "families",
       "divers": "divers",
-      "staff": "team members"
+      "staff": "team members",
+      "mandates": "Existing standing orders"
     },
     "status": {
       "draft": "Draft",
@@ -6739,7 +6741,11 @@
       "balanceLinked": "No balance from the file is recorded for a family already in the system",
       "mergedByName": "No phone, so I joined it to a family by the parent’s name",
       "mergedSecondParent": "This is the second parent of another family in the files; I joined them",
-      "groupNotOpened": "The group was not opened; its children came in without a group"
+      "groupNotOpened": "The group was not opened; its children came in without a group",
+      "mandateEnded": "No longer active at the processor, not imported",
+      "mandateNoPhone": "No phone, cannot join a family",
+      "mandateNoFamily": "No family has this phone (in the system or the files)",
+      "badChargeDay": "Charge day not 1-28, saved without it"
     },
     "commit": {
       "title": "Save",
@@ -6807,7 +6813,12 @@
       "emergencyName": "Emergency contact",
       "emergencyPhone": "Emergency phone",
       "employmentType": "Employee or self-employed",
-      "startDate": "Start date"
+      "startDate": "Start date",
+      "amount": "Monthly amount",
+      "chargeDay": "Charge day",
+      "cardLast4": "Card last 4",
+      "reference": "Processor's reference",
+      "status": "Status"
     },
     "errors": {
       "empty": "The file is empty or has no rows under the headers",
@@ -6858,7 +6869,9 @@
         "linked": "{count, plural, one {one family is already in the system and will be joined} other {# families are already in the system and will be joined}} (no duplicates)",
         "groupsOpened": "{count, plural, one {one new group} other {# new groups}}",
         "venuesOpened": "{count, plural, one {one new place} other {# new places}}",
-        "groups": "{count, plural, one {I will open one new group} other {I will open # new groups}} from the names in the files"
+        "groups": "{count, plural, one {I will open one new group} other {I will open # new groups}} from the names in the files",
+        "mandates": "{count, plural, one {one standing order at the processor} other {# standing orders at the processor}}",
+        "mandatesNote": "{count, plural, one {One family with a standing order will not be asked to sign again} other {# families with a standing order will not be asked to sign again}}. The processor keeps charging them itself."
       },
       "reviewHint": "Go over each sheet below. If Claude got a sheet or a column wrong, correct it and press the button next to it. Nothing is saved until you press \"Import\".",
       "rows": "{count, plural, one {one row} other {# rows}}",
@@ -6874,7 +6887,8 @@
         "families": "Families and children",
         "divers": "Divers",
         "staff": "Team",
-        "skip": "Don't import"
+        "skip": "Don't import",
+        "mandates": "Existing standing orders"
       },
       "kindLabel": "What does the sheet hold?",
       "kindSave": "Update",
