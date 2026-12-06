@@ -48,6 +48,8 @@ export interface SmartSheet {
   by: 'rules' | 'ai' | 'owner';
   /** Claude's sentence for the owner, when it read the sheet. */
   why: string | null;
+  /** Claude's places in the system for columns that are no field of the kind (see `withElsewhere`). */
+  aiElsewhere?: Record<string, string>;
   /** The headers that told the rules what the sheet is. */
   matched: string[];
 }
@@ -218,6 +220,7 @@ export interface SheetVerdict {
   kind: string;
   columns: Record<string, string>;
   why: string;
+  elsewhere?: Record<string, string>;
 }
 
 /**
@@ -235,18 +238,21 @@ export function withVerdict(
   const offered = verdict.kind === 'skip' || (kinds as readonly string[]).includes(verdict.kind);
   if (!offered) return sheet;
   const why = verdict.why.trim() || null;
+  const places = verdict.elsewhere ?? {};
+  const read = Object.keys(places).length
+    ? { ...sheet, why, aiElsewhere: places }
+    : { ...sheet, why };
   if (sure) {
-    if (sheet.kind === 'skip' || verdict.kind !== sheet.kind) return { ...sheet, why };
-    return { ...sheet, why, mapping: fillEmpty(sheet.kind, sheet.mapping, verdict.columns) };
+    if (sheet.kind === 'skip' || verdict.kind !== sheet.kind) return read;
+    return { ...read, mapping: fillEmpty(sheet.kind, sheet.mapping, verdict.columns) };
   }
   const kind = verdict.kind as SmartSheetKind;
-  if (kind === 'skip') return { ...sheet, kind, by: 'ai', why, matched: [] };
+  if (kind === 'skip') return { ...read, kind, by: 'ai', matched: [] };
   const base = fitToContent(kind, sheet.headers, sheet.rows, guessMapping(kind, sheet.headers));
   return {
-    ...sheet,
+    ...read,
     kind,
     by: 'ai',
-    why,
     mapping: fillEmpty(kind, base, verdict.columns),
   };
 }

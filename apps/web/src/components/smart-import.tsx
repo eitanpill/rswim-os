@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import {
+  IMPORT_CATALOG,
   IMPORT_FIELDS,
   IMPORT_GROUP_DEFAULTS,
   SMART_KINDS_BY_VERTICAL,
@@ -21,6 +22,8 @@ import {
   type SmartMerge,
   type SmartRun,
   type SmartSheet,
+  elsewhereByRules,
+  withElsewhere,
 } from '@rswim/domain-imports';
 import { agorot } from '@rswim/money';
 import { Badge, Card, CardTitle, Money, PageHeader } from '@rswim/ui';
@@ -369,6 +372,19 @@ async function SheetCard({
       .filter(Boolean)
       .slice(0, 2);
   const mapped = Object.entries(sheet.mapping).filter(([, f]) => f);
+  // Columns that are no field of the kind, and where they belong in the system (filled now, or in a coming stage).
+  const vertical = kinds.includes('divers') ? 'freediving' : 'swim';
+  const elsewhere =
+    sheet.kind === 'skip'
+      ? []
+      : Object.entries(
+          withElsewhere(
+            elsewhereByRules(sheet.headers, sheet.mapping, vertical),
+            sheet.aiElsewhere,
+            sheet.mapping,
+            vertical,
+          ),
+        );
   const reason =
     sheet.by === 'owner'
       ? t('smart.by.owner')
@@ -398,6 +414,23 @@ async function SheetCard({
         </span>{' '}
         <bdi dir="auto">{reason}</bdi>
       </p>
+      {elsewhere.length ? (
+        <div className="mt-2 text-sm" data-testid="smart-sheet-elsewhere">
+          <p className="font-medium">{t('smart.elsewhere.title')}</p>
+          <ul className="mt-1 space-y-0.5">
+            {elsewhere.map(([col, place]) => (
+              <li key={col} className="flex flex-wrap gap-x-2">
+                <bdi dir="auto">{sheet.headers[Number(col)]}</bdi>
+                <span className="text-ink-muted">
+                  {t(`smart.place.${place}`)}
+                  {' · '}
+                  {t(`smart.elsewhere.${IMPORT_CATALOG[place].status}`)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {missing.length ? (
         <p className="mt-2 rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger-ink" role="alert">
           {t('preview.missing', {

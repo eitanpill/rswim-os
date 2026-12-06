@@ -17,6 +17,13 @@ describe('the smart import’s sheet reader', () => {
             { index: 1, field: 'fullName' },
             { index: 'x', field: 'phone' },
           ],
+          elsewhere: [
+            { index: 2, place: 'pricePlan' },
+            { index: 0, place: 'note' },
+            { index: 3, place: 'moon' },
+            { index: 'y', place: 'age' },
+            { index: 4 },
+          ],
         },
         { index: 0, kind: 'staff', why: 'כפול', columns: [] },
         { index: 1, kind: 'divers', why: '', columns: [] },
@@ -25,10 +32,19 @@ describe('the smart import’s sheet reader', () => {
         { kind: 'staff' },
       ],
     });
-    expect(parseSheetReadings(raw, KINDS, new Set([0, 1, 2]))).toEqual([
-      { index: 0, kind: 'families', columns: { 0: 'childFullName' }, why: 'רשימת ילדים' },
-      { index: 2, kind: 'skip', columns: {}, why: '' },
+    expect(
+      parseSheetReadings(raw, KINDS, new Set([0, 1, 2]), new Set(['pricePlan', 'note'])),
+    ).toEqual([
+      {
+        index: 0,
+        kind: 'families',
+        columns: { 0: 'childFullName' },
+        elsewhere: { 2: 'pricePlan' },
+        why: 'רשימת ילדים',
+      },
+      { index: 2, kind: 'skip', columns: {}, elsewhere: {}, why: '' },
     ]);
+    expect(parseSheetReadings(raw, KINDS, new Set([0]))[0]?.elsewhere).toEqual({});
     expect(parseSheetReadings('nope', KINDS, new Set([0]))).toEqual([]);
     expect(parseSheetReadings('{"sheets":3}', KINDS, new Set([0]))).toEqual([]);
   });
@@ -73,9 +89,16 @@ describe('the smart import’s sheet reader', () => {
         },
       ],
     });
-    expect(out).toEqual([{ index: 0, kind: 'staff', columns: {}, why: 'מדריכים' }]);
+    expect(out).toEqual([{ index: 0, kind: 'staff', columns: {}, elsewhere: {}, why: 'מדריכים' }]);
     expect(sent).not.toMatch(/\d{3}/);
     expect(sent).toContain('###-#######');
+    await ai.read({
+      business: 'swim school',
+      kinds: KINDS,
+      places: { pricePlan: 'the subscription a child is on' },
+      sheets: [{ index: 0, fileName: 'a', sheetName: null, rowCount: 1, columns: [] }],
+    });
+    expect(JSON.parse(sent).places).toEqual({ pricePlan: 'the subscription a child is on' });
   });
 
   it('gives up quietly when Claude does not finish', async () => {

@@ -165,7 +165,11 @@ found by its words (a title above it is skipped; a sheet whose first row is alre
 a roster laid out in sections ("קבוצת מתחילים | 16:20", "סוג מנוי | יום שני") gets a `קבוצה` column for the rows under
 each section, empty numbered seats go, and each row keeps its number in the sheet (`rowNumbers`); the columns are then
 checked against what they hold (`fitToContent`: a phone header over emails moves to the phones, a bare "שם מלא" next
-to a parent's name is the child, a list with no headers reads child then parent). Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+to a parent's name is the child, a list with no headers reads child then parent). The import brain knows everything the system holds
+(`IMPORT_CATALOG` in `@rswim/contracts`, `catalog-policies.ts`): a column that is no field of the sheet's kind (a
+subscription type, a paid tick, a health declaration, an age) is placed by its header or by Claude (`elsewhere`) and
+shown on the sheet as filled now or in a coming stage; `ContactTokens` turns phones, emails and ID numbers into
+tokens (`[phone#1]`, the same across sheets) before anything goes to Claude. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new
