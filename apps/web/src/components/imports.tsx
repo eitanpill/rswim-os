@@ -36,7 +36,7 @@ import {
   SelectField,
   SubmitButton,
 } from './form';
-import { SmartDone, SmartDraft, SmartHistory, SmartUpload } from './smart-import';
+import { SmartDone, SmartDraft, SmartHistory, SmartResync, SmartUpload } from './smart-import';
 
 import { MandatesCard, type Base } from './import-mandates';
 
@@ -56,6 +56,7 @@ export async function ImportHome({ base, kinds }: { base: Base; kinds: readonly 
     <>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4" data-testid="import-home">
+        <SmartResync base={base} />
         <SmartUpload base={base} />
         <SmartHistory base={base} />
         <details className="rounded-3xl border border-line/70 p-4" data-testid="import-by-kind">

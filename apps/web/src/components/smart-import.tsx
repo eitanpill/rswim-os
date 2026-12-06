@@ -14,6 +14,7 @@ import {
 } from '@rswim/contracts';
 import {
   importMandates,
+  lastSheetImport,
   listSmartImports,
   previewSmartImport,
   refOf,
@@ -22,6 +23,7 @@ import {
   type SmartMerge,
   type SmartRun,
   type SmartSheet,
+  type SmartSync,
   elsewhereByRules,
   factSummary,
   withElsewhere,
@@ -34,6 +36,7 @@ import {
   commitSmartImportAction,
   discardSmartImportAction,
   keepApartAction,
+  resyncSmartImportAction,
   setupChoiceAction,
   saveSmartSheetAction,
   undoSmartImportAction,
@@ -82,6 +85,76 @@ export async function SmartUpload({ base }: { base: Base }) {
           <SubmitButton data-testid="smart-upload-submit">{t('upload.submit')}</SubmitButton>
         </div>
       </ActionForm>
+    </Card>
+  );
+}
+
+/** The Google sheet read last time, to read again: what changed comes as a new draft to review (stage ב׳ 4). */
+export async function SmartResync({ base }: { base: Base }) {
+  const last = await withSession((tx) => lastSheetImport(tx));
+  if (!last?.committedAt) return null;
+  const t = await getTranslations('imports.smart.resync');
+  const format = await getFormatter();
+  return (
+    <Card data-testid="smart-resync">
+      <CardTitle>{t('title')}</CardTitle>
+      <p className="mb-3 text-sm text-ink-muted">
+        {t('hint', {
+          when: format.dateTime(last.committedAt, { dateStyle: 'short', timeStyle: 'short' }),
+        })}
+      </p>
+      <ActionForm action={resyncSmartImportAction} testId="smart-resync-form">
+        <input type="hidden" name="base" value={base} />
+        <input type="hidden" name="importId" value={last.id} />
+        <div>
+          <SubmitButton data-testid="smart-resync-submit">{t('submit')}</SubmitButton>
+        </div>
+      </ActionForm>
+    </Card>
+  );
+}
+
+/** What changed in the sheet since it was read last time. */
+async function SmartSyncCard({ sync }: { sync: SmartSync | null }) {
+  if (!sync) return null;
+  const t = await getTranslations('imports.smart.sync');
+  const format = await getFormatter();
+  const lines = [
+    sync.newFamilies
+      ? t('newFamilies', { count: sync.newFamilies, children: sync.newFamilyChildren })
+      : null,
+    sync.addedChildren
+      ? t('addedChildren', { count: sync.addedChildren, families: sync.grownFamilies })
+      : null,
+    sync.stillThere ? t('stillThere', { count: sync.stillThere }) : null,
+  ].filter(Boolean);
+  return (
+    <Card data-testid="smart-sync">
+      <CardTitle>
+        {sync.since
+          ? t('title', { when: format.dateTime(sync.since, { dateStyle: 'short' }) })
+          : t('titleNoDate')}
+      </CardTitle>
+      {lines.length || sync.gone.length ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {lines.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm">{t('nothing')}</p>
+      )}
+      {sync.gone.length ? (
+        <div className="mt-3" data-testid="smart-sync-gone">
+          <p className="text-sm font-medium">{t('gone', { count: sync.gone.length })}</p>
+          <ul className="ms-4 list-disc text-sm" dir="auto">
+            {sync.gone.map((g) => (
+              <li key={g.id}>{g.name}</li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-ink-muted">{t('goneHint')}</p>
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -511,7 +584,7 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
   const t = await getTranslations('imports');
   const session = await getSession();
   const kinds = SMART_KINDS_BY_VERTICAL[session?.vertical ?? 'swim'];
-  const { run, plan, setup } = await withSession((tx) => previewSmartImport(tx, id));
+  const { run, plan, setup, sync } = await withSession((tx) => previewSmartImport(tx, id));
   const missing = new Map(plan.sheets.map((s) => [s.key, s.missing as string[]]));
   const tt = plan.totals;
   const people = tt.families + tt.divers + tt.staff + tt.mandates;
@@ -599,6 +672,8 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
           </ul>
           <p className="mt-3 text-sm text-ink-muted">{t('smart.reviewHint')}</p>
         </Card>
+
+        <SmartSyncCard sync={sync} />
 
         <ImportQuestions base={base} importId={run.id} />
 
