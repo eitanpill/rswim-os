@@ -8,6 +8,7 @@ import {
   rowBatches,
   rowFactsFrom,
   rowId,
+  rowNote,
   sheetsForRowReading,
   withRowFacts,
 } from '../src/row-policies';
@@ -180,5 +181,29 @@ describe('the sheets with their rows read', () => {
     expect(out[0]).toMatchObject({ rowFacts: facts.s1, rowsRead: 2 });
     expect(out[1]).toMatchObject({ rowFacts: {}, rowsRead: 2 });
     expect(out[2]).toBe(c);
+  });
+});
+
+describe('what a row keeps as a note on saving', () => {
+  it('keeps the notes column, place columns by header, and facts no such column gave', () => {
+    const s = sheet({
+      headers: ['שם הילד', 'טלפון', 'סוג מנוי', 'הערות', 'משהו', ''],
+      mapping: { 0: 'childFullName', 1: 'phone', 2: '', 3: 'notes', 4: '', 5: '' },
+      aiElsewhere: { 5: 'age' },
+      rows: [['נועה', '050', 'כרטיסייה', 'מחכה לטופס', 'בגדי ים', '6'], ['יואב'], []],
+      rowFacts: {
+        0: [
+          { place: 'consent', text: 'מחכה לטופס הבריאות', column: 3 },
+          { place: 'preferredTime', text: 'מעדיפים שלישי', column: 4 },
+          { place: 'note', text: 'מחכה לטופס' },
+          { place: 'privateLesson', text: 'רוצים גם פרטי' },
+        ],
+      },
+    });
+    expect(rowNote(s, 0, 'swim')).toBe(
+      'סוג מנוי: כרטיסייה\nמחכה לטופס\n6\nמעדיפים שלישי\nרוצים גם פרטי',
+    );
+    expect(rowNote(s, 1, 'swim')).toBeNull();
+    expect(rowNote(s, 5, 'swim')).toBeNull();
   });
 });

@@ -6955,7 +6955,7 @@
       "elsewhere": {
         "title": "More columns the brain understood:",
         "ready": "comes in now",
-        "next": "gets its place in the next stage of the import"
+        "next": "Kept in the notes for now; gets its own place in the next stage"
       },
       "place": {
         "family": "Family",
@@ -6983,7 +6983,7 @@
         "none": "The brain read {read} of {total} rows and found nothing more in them.",
         "place": "{place}: {count, plural, one {in one row} other {in # rows}}",
         "example": "Row {row}: {text}",
-        "note": "Phones, emails and ID numbers were not sent to Claude. None of this is saved before you approve."
+        "note": "Phones, emails and ID numbers were not sent to Claude. What has no place of its own yet is kept in the notes, and only after you approve."
       }
     }
   },

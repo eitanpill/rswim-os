@@ -6,7 +6,7 @@
  */
 import { sheetGroupText } from './setup-policies';
 import { isContact } from './layout-policies';
-import type { RowFact } from './row-policies';
+import { rowNote, type RowFact } from './row-policies';
 import {
   IMPORT_FIELDS,
   SHEET_NAME_HINTS,
@@ -330,6 +330,7 @@ export function combineSheets(
   const mapping: ImportMapping = Object.fromEntries(fields.map((f, i) => [String(i), f]));
   const rows: string[][] = [];
   const refs: SheetRef[] = [];
+  const vertical = sheets.some((s) => s.kind === 'divers') ? 'freediving' : 'swim';
   for (const sheet of sheets) {
     if (sheet.kind !== kind || missingFields(kind, sheet.mapping).length) continue;
     const colOf = new Map<ImportField, number>();
@@ -343,6 +344,8 @@ export function combineSheets(
     sheet.rows.forEach((r, i) => {
       rows.push(
         fields.map((f) => {
+          // The note keeps what the system has no place for yet: the notes column, place columns, the row's facts.
+          if (f === 'notes') return rowNote(sheet, i, vertical) ?? '';
           const col = colOf.get(f);
           if (col === undefined) return f === 'group' && named ? named : '';
           return r[col] ?? '';
