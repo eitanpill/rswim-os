@@ -28,6 +28,7 @@ import {
   guessMapping,
   missingFields,
   planImport,
+  type ChildSeats,
   type ExistingFamily,
   type ImportContext,
   type ImportPlan,
@@ -57,6 +58,8 @@ export interface ImportCreated {
   setupVenues?: string[];
   /** Standing orders brought in from the processor's list (provider `imported`). */
   standingOrders?: string[];
+  /** Places a sheet read again moved a child to (each linked to the place it ended; undo puts the child back). */
+  moved?: string[];
 }
 
 export interface ImportRun {
@@ -180,7 +183,10 @@ export async function importContext(tx: Tx, kind: ImportKind): Promise<ImportCon
 }
 
 /** Families already in the system by each guardian's phone, with their children's names (the smart import links). */
-export async function existingFamilies(tx: Tx): Promise<Map<string, ExistingFamily>> {
+export async function existingFamilies(
+  tx: Tx,
+  withSeats = false,
+): Promise<Map<string, ExistingFamily>> {
   const list = await rows<{ phone: string; id: string; name: string; kids: string[] }>(
     tx,
     sql`select g.phone_e164 as phone, h.id, h.display_name as name,
@@ -188,10 +194,39 @@ export async function existingFamilies(tx: Tx): Promise<Map<string, ExistingFami
         from guardians g join households h on h.id = g.household_id
         where g.phone_e164 is not null`,
   );
+  // A sheet read again: each child's groups today, so a child the sheet places elsewhere can move (stage ב׳ 4).
+  const seats = new Map<string, Record<string, ChildSeats>>();
+  if (withSeats) {
+    const today = await todayIL(tx);
+    const kids = await rows<{
+      household: string;
+      student: string;
+      first: string;
+      groups: { id: string; name: string }[];
+    }>(
+      tx,
+      sql`select s.household_id as household, s.id as student, s.first_name as first,
+                 coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by t.name)
+                   from enrollments e join class_templates t on t.id = e.class_template_id
+                   where e.student_id = s.id and e.status = 'active' and e.starts_on <= ${today}::date
+                     and (e.ends_on is null or e.ends_on > ${today}::date)), '[]'::jsonb) as groups
+          from students s`,
+    );
+    for (const k of kids) {
+      const of = seats.get(k.household) ?? {};
+      of[normalizeHeader(k.first)] = { studentId: k.student, groups: k.groups };
+      seats.set(k.household, of);
+    }
+  }
   return new Map(
     list.map((r) => [
       r.phone,
-      { householdId: r.id, name: r.name, children: r.kids.map((k) => normalizeHeader(k)) },
+      {
+        householdId: r.id,
+        name: r.name,
+        children: r.kids.map((k) => normalizeHeader(k)),
+        ...(withSeats ? { seats: seats.get(r.id) ?? {} } : {}),
+      },
     ]),
   );
 }
@@ -304,10 +339,13 @@ async function commitFamilies(
   opts: { optIn: boolean; runId: string; balanceDescription: string },
 ) {
   const { optIn, runId } = opts;
-  const created: Required<Pick<ImportCreated, 'households' | 'students' | 'linkedStudents'>> = {
+  const created: Required<
+    Pick<ImportCreated, 'households' | 'students' | 'linkedStudents' | 'moved'>
+  > = {
     households: [],
     students: [],
     linkedStudents: [],
+    moved: [],
   };
   const extra: Issue[] = [];
   let placed = 0;
@@ -337,6 +375,31 @@ async function commitFamilies(
     return (levelId && programs.level.get(levelId)) || programs.first;
   };
   for (const fam of plan.families) {
+    // A child the sheet read again places in another group moves there today (the old place ends, linked to it).
+    for (const move of fam.moves ?? []) {
+      if (move.off) continue;
+      try {
+        const r = await tx.transaction((sp) =>
+          placeStudent(sp as unknown as Tx, ctx, {
+            studentId: move.studentId,
+            toTemplateId: move.to.groupId,
+            fromTemplateId: move.from.groupId,
+            onDate: today,
+            status: 'active',
+          }),
+        );
+        created.moved.push(r.enrollmentId);
+      } catch (e) {
+        const de = toDomainError(e);
+        if (!de) throw e;
+        extra.push({
+          row: move.row,
+          code: 'notMoved',
+          severity: 'warning',
+          value: `${move.to.groupName}|${de.code}`,
+        });
+      }
+    }
     const householdId = fam.householdId ?? (await newHousehold(tx, ctx, fam, optIn));
     if (!fam.householdId) created.households.push(householdId);
     const p2 = fam.parent2;
@@ -433,7 +496,7 @@ async function commitFamilies(
       });
     }
   }
-  return { created, extra, stats: { placed, waiting } };
+  return { created, extra, stats: { placed, waiting, moved: created.moved.length } };
 }
 
 async function commitPeople(tx: Tx, ctx: ServiceContext, plan: ImportPlan) {
@@ -654,6 +717,23 @@ export async function removeCreated(
         'waitlist_entries',
       ]),
     );
+  }
+  // A move is taken back: the new place goes and the place it ended is open again.
+  for (const id of created.moved ?? []) {
+    // A place used since (a lesson marked, another move) stays.
+    const back = await rows<{ previous: string | null }>(
+      tx,
+      sql`delete from enrollments where id = ${id}
+            and not app.referenced_elsewhere('enrollments'::regclass, ${id}::uuid, '{}'::text[])
+          returning previous_enrollment_id as previous`,
+    );
+    const previous = back[0]?.previous;
+    if (previous) {
+      await tx.execute(
+        sql`update enrollments set ends_on = null, status = 'active' where id = ${previous}`,
+      );
+    }
+    count(back.length > 0);
   }
   for (const id of created.divers ?? []) count(await removeIfUnused(tx, 'dive_divers', id, []));
   for (const id of created.staff ?? []) count(await removeIfUnused(tx, 'staff_members', id, []));

@@ -199,7 +199,11 @@ owner's corrections from that read (`carryCorrections` in `sync-policies.ts`: he
 change, else only the kind), into a new draft (`source.syncOf`) whose review screen says what changed (`syncChanges`,
 `SmartSync`): new families, new children in families already in, and the families earlier reads of that link brought in
 or joined (`created.households` and `source.seen`, `familiesFromLink`; an undone read counts for nothing) that the sheet
-no longer has, shown only, nobody is removed. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+no longer has, shown only, nobody is removed. On a sheet read again a child already in the system whom the sheet places in one
+other group than its one group today moves there on saving (`ImportContext.moves`, `ExistingFamily.seats`,
+`PlannedFamily.moves`, issue `groupMoved`; `placeStudent` ends the old place and links the new one,
+`created.moved`, undo deletes the new place and reopens the old); the owner keeps any child where it is (`move:<row>`
+in `keepApart`), and any other difference (two groups in the sheet, none today) is only shown (`groupDiffers`). Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new
