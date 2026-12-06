@@ -3,7 +3,7 @@
  * external API and must be retried safely.
  */
 import { z } from 'zod';
-import { desc, eq, schema, sql, type Tx } from '@rswim/db';
+import { and, desc, eq, isNotNull, ne, or, schema, sql, type Tx } from '@rswim/db';
 import { emit, type ServiceContext } from '@rswim/domain-core';
 import {
   allContacts,
@@ -252,6 +252,12 @@ function reportLine(a: ImportAction): Record<string, unknown> {
 /**
  * OS → GHL for one guardian. Skips when nothing changed since the last exchange (including the echo of a GHL
  * webhook we just applied). The idempotency key is the outbox event id, so a retried event upserts once.
+ *
+ * A guardian with no GHL id goes through GHL's upsert, which dedupes on phone and email. When another guardian
+ * of the same business is already linked by that phone or email, GHL would hand back that guardian's contact:
+ * pushing would write this guardian's name over it, and saving the id would break the one-contact-per-guardian
+ * rule (guardians_org_ghl). Such a guardian is a 'duplicate': it is not pushed, and its hash is recorded so the
+ * same data is not tried again. The same holds when GHL still answers with a contact someone else holds.
  */
 export async function pushGuardian(
   tx: Tx,
@@ -259,10 +265,35 @@ export async function pushGuardian(
   client: GhlClient,
   guardianId: string,
   idempotencyKey: string,
-): Promise<'pushed' | 'unchanged' | 'missing'> {
+): Promise<'pushed' | 'unchanged' | 'missing' | 'duplicate'> {
   const [g] = await tx.select().from(guardians).where(eq(guardians.id, guardianId));
   if (!g) return 'missing';
   if (!shouldPush(g)) return 'unchanged';
+  const markDuplicate = async () => {
+    await tx
+      .update(guardians)
+      .set({ ghlSyncedHash: syncHash(g), ghlSyncedAt: new Date() })
+      .where(eq(guardians.id, guardianId));
+    return 'duplicate' as const;
+  };
+  if (!g.ghlContactId && (g.phoneE164 || g.email)) {
+    const [twin] = await tx
+      .select({ id: guardians.id })
+      .from(guardians)
+      .where(
+        and(
+          eq(guardians.organizationId, g.organizationId),
+          ne(guardians.id, g.id),
+          isNotNull(guardians.ghlContactId),
+          or(
+            g.phoneE164 ? eq(guardians.phoneE164, g.phoneE164) : undefined,
+            g.email ? eq(guardians.email, g.email) : undefined,
+          ),
+        ),
+      )
+      .limit(1);
+    if (twin) return markDuplicate();
+  }
   const { externalId } = await client.upsertContact(
     { organizationId: ctx.orgId, idempotencyKey },
     {
@@ -275,6 +306,20 @@ export async function pushGuardian(
       customFields: {},
     },
   );
+  if (externalId !== g.ghlContactId) {
+    const [holder] = await tx
+      .select({ id: guardians.id })
+      .from(guardians)
+      .where(
+        and(
+          eq(guardians.organizationId, g.organizationId),
+          eq(guardians.ghlContactId, externalId),
+          ne(guardians.id, g.id),
+        ),
+      )
+      .limit(1);
+    if (holder) return markDuplicate();
+  }
   await tx
     .update(guardians)
     .set({ ghlContactId: externalId, ghlSyncedHash: syncHash(g), ghlSyncedAt: new Date() })
