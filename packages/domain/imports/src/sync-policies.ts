@@ -4,7 +4,7 @@
  * changed since then: families that are new, children that are new in families already in, and families the earlier
  * reads brought in that the sheet no longer has (shown only: nobody is removed).
  */
-import type { PlannedFamily } from './policies';
+import type { GroupMove, PlannedFamily } from './policies';
 import { correctSheet, type SmartSheet } from './smart-policies';
 
 /** What an earlier read kept of a sheet once it was saved (its rows are dropped). */
@@ -52,6 +52,8 @@ export interface SyncChanges {
   stillThere: number;
   /** Families an earlier read brought in or found that the sheet no longer has. */
   gone: string[];
+  /** Children already in who move to another group on saving (and those the owner keeps where they are). */
+  moves: GroupMove[];
 }
 
 /**
@@ -73,5 +75,6 @@ export function syncChanges(
     addedChildren: grown.reduce((a, f) => a + f.children.length, 0),
     stillThere: still.size,
     gone: [...new Set(earlier)].filter((id) => !still.has(id)),
+    moves: linked.flatMap((f) => f.moves ?? []),
   };
 }

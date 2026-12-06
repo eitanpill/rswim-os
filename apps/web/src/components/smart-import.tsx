@@ -19,6 +19,7 @@ import {
   previewSmartImport,
   refOf,
   type SetupPlan,
+  type SheetRef,
   type SmartIssue,
   type SmartMerge,
   type SmartRun,
@@ -115,7 +116,17 @@ export async function SmartResync({ base }: { base: Base }) {
 }
 
 /** What changed in the sheet since it was read last time. */
-async function SmartSyncCard({ sync }: { sync: SmartSync | null }) {
+async function SmartSyncCard({
+  base,
+  importId,
+  sync,
+  refs,
+}: {
+  base: Base;
+  importId: string;
+  sync: SmartSync | null;
+  refs: SheetRef[];
+}) {
   if (!sync) return null;
   const t = await getTranslations('imports.smart.sync');
   const format = await getFormatter();
@@ -128,6 +139,7 @@ async function SmartSyncCard({ sync }: { sync: SmartSync | null }) {
       : null,
     sync.stillThere ? t('stillThere', { count: sync.stillThere }) : null,
   ].filter(Boolean);
+  const moving = sync.moves.filter((m) => !m.off).length;
   return (
     <Card data-testid="smart-sync">
       <CardTitle>
@@ -135,7 +147,7 @@ async function SmartSyncCard({ sync }: { sync: SmartSync | null }) {
           ? t('title', { when: format.dateTime(sync.since, { dateStyle: 'short' }) })
           : t('titleNoDate')}
       </CardTitle>
-      {lines.length || sync.gone.length ? (
+      {lines.length || sync.gone.length || sync.moves.length ? (
         <ul className="flex flex-col gap-1 text-sm">
           {lines.map((l, i) => (
             <li key={i}>{l}</li>
@@ -144,6 +156,36 @@ async function SmartSyncCard({ sync }: { sync: SmartSync | null }) {
       ) : (
         <p className="text-sm">{t('nothing')}</p>
       )}
+      {sync.moves.length ? (
+        <div className="mt-3" data-testid="smart-sync-moves">
+          <p className="text-sm font-medium">{t('moves', { count: moving })}</p>
+          <ul className="flex flex-col gap-2 text-sm">
+            {sync.moves.map((m) => {
+              const at = refOf(refs, m.row);
+              return (
+                <li key={m.key} className="flex flex-wrap items-center justify-between gap-2">
+                  <span dir="auto">
+                    {t(m.off ? 'moveOff' : 'move', {
+                      name: m.firstName,
+                      from: m.from.groupName,
+                      to: m.to.groupName,
+                    })}{' '}
+                    <span className="text-ink-muted">{t('row', { row: at.row })}</span>
+                  </span>
+                  <ActionButton
+                    action={keepApartAction}
+                    fields={{ base, importId, key: m.key, choice: m.off ? 'join' : 'apart' }}
+                    variant="ghost"
+                    data-testid={`smart-move-${m.off ? 'on' : 'off'}`}
+                  >
+                    {t(m.off ? 'moveAgain' : 'stay')}
+                  </ActionButton>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
       {sync.gone.length ? (
         <div className="mt-3" data-testid="smart-sync-gone">
           <p className="text-sm font-medium">{t('gone', { count: sync.gone.length })}</p>
@@ -600,10 +642,12 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
   );
   const opening =
     setup?.groups.filter((g) => !g.groupId && !g.off && g.missing.length === 0).length ?? 0;
-  const kept = run.keepApart.map((key) => {
-    const at = refOf(plan.refs.families ?? [], Number(key.split(':')[1]));
-    return { key, sheet: at.sheet, row: at.row };
-  });
+  const kept = run.keepApart
+    .filter((key) => !key.startsWith('move:'))
+    .map((key) => {
+      const at = refOf(plan.refs.families ?? [], Number(key.split(':')[1]));
+      return { key, sheet: at.sheet, row: at.row };
+    });
   return (
     <>
       <PageHeader title={t('smart.draftTitle')} subtitle={run.fileName ?? undefined} />
@@ -673,7 +717,7 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
           <p className="mt-3 text-sm text-ink-muted">{t('smart.reviewHint')}</p>
         </Card>
 
-        <SmartSyncCard sync={sync} />
+        <SmartSyncCard base={base} importId={run.id} sync={sync} refs={plan.refs.families ?? []} />
 
         <ImportQuestions base={base} importId={run.id} />
 

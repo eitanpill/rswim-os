@@ -213,6 +213,12 @@ export type IssueCode =
   | 'linked'
   /** This child is already in that family. */
   | 'alreadyThere'
+  /** A child already in the system is in another group in the sheet read again: moved there on saving. */
+  | 'groupMoved'
+  /** The move could not be made (the group is full or does not fit the child): the child stayed where it was. */
+  | 'notMoved'
+  /** A child already in the system is in other groups in the sheet read again, not one for one: the office looks. */
+  | 'groupDiffers'
   /** A balance for a family already in the system is not recorded (the office checks it against what is there). */
   | 'balanceLinked'
   /** A row with no phone or email joined the family with the same parent name. */
@@ -262,6 +268,11 @@ export interface ImportContext {
   families?: ReadonlyMap<string, ExistingFamily>;
   /** Merges the owner undid (`Merge.key`): those rows stay apart. */
   keepApart?: ReadonlySet<string>;
+  /**
+   * A sheet read again (stage ב׳ 4): a child already in the system whom the sheet places in one other group than the
+   * one it is in moves there on saving (`PlannedFamily.moves`).
+   */
+  moves?: boolean;
   /** Standing orders only: the phones of the families the same import brings in. */
   newFamilyPhones?: ReadonlySet<string>;
 }
@@ -271,6 +282,26 @@ export interface ExistingFamily {
   name: string;
   /** Its children's first names, normalized (`normalizeHeader`). */
   children: readonly string[];
+  /** Each child's groups today, by normalized first name (for moves, see `ImportContext.moves`). */
+  seats?: Readonly<Record<string, ChildSeats>>;
+}
+
+export interface ChildSeats {
+  studentId: string;
+  groups: readonly { id: string; name: string }[];
+}
+
+/** A child already in the system who moves from one group to another on saving (a sheet read again). */
+export interface GroupMove {
+  /** `move:<row>`: the owner can leave the child where it is (kept with the import's `keepApart`). */
+  key: string;
+  row: number;
+  studentId: string;
+  firstName: string;
+  from: { groupId: string; groupName: string };
+  to: { groupId: string; groupName: string };
+  /** The owner said the child stays where it is. */
+  off?: boolean;
 }
 
 /** A joining the plan made by itself, shown to the owner with its reason and a way to undo it. */
@@ -312,6 +343,8 @@ export interface PlannedFamily {
   children: PlannedChild[];
   balanceAgorot: number;
   notes: string | null;
+  /** Children already in the family who move to another group (a sheet read again). */
+  moves?: GroupMove[];
 }
 
 export interface PlannedPerson {
@@ -388,7 +421,14 @@ export function nameKey(first: string, last: string): string {
   return normalizeHeader(`${first} ${last}`).split(' ').filter(Boolean).sort().join(' ');
 }
 
-type Family = PlannedFamily & { balances: number[]; known: Set<string> };
+type Family = PlannedFamily & {
+  balances: number[];
+  known: Set<string>;
+  /** The family's children today and their groups (a family already in the system). */
+  seats?: Readonly<Record<string, ChildSeats>>;
+  /** The groups the sheet names for children already in it, by normalized first name. */
+  sheetGroups?: Map<string, { row: number; name: string; groupId: string; groupName: string }[]>;
+};
 
 /**
  * Families file: one row per child (or per family), siblings found by the parent's phone, email or name. With the
@@ -468,7 +508,16 @@ function planFamilies(
     else if (balance) fam.balances.push(balance);
     if (!childName.first) return;
     const first = normalizeHeader(childName.first);
-    if (fam.known.has(first)) return warn('alreadyThere', childName.first);
+    if (fam.known.has(first)) {
+      const group = ctx.moves && c.group ? ctx.groups.get(normalizeHeader(c.group)) : undefined;
+      if (group) {
+        fam.sheetGroups ??= new Map();
+        const seen = fam.sheetGroups.get(first) ?? [];
+        seen.push({ row: n, name: childName.first, groupId: group, groupName: c.group as string });
+        fam.sheetGroups.set(first, seen);
+      }
+      return warn('alreadyThere', childName.first);
+    }
     const dob = readOptional(c.childDob, (v) => notAfter(parseDate(v), ctx.today), warn, 'badDate');
     const level = c.level ? ctx.levels.get(normalizeHeader(c.level)) : undefined;
     if (c.level && !level) warn('unknownLevel', c.level);
@@ -567,6 +616,7 @@ function planFamilies(
         balanceAgorot: 0,
         balances: [],
         known: new Set(existing?.children ?? []),
+        seats: existing?.seats,
         notes: null,
       };
       byKey.set(key, fam);
@@ -647,6 +697,7 @@ function planFamilies(
   }
 
   for (const fam of families) {
+    planMoves(fam, apart, issues);
     const distinct = [...new Set(fam.balances)];
     fam.balanceAgorot = distinct.reduce((a, b) => a + b, 0);
     if (distinct.length > 1) {
@@ -654,8 +705,45 @@ function planFamilies(
     }
     delete (fam as Partial<Family>).balances;
     delete (fam as Partial<Family>).known;
+    delete (fam as Partial<Family>).seats;
+    delete (fam as Partial<Family>).sheetGroups;
   }
   return { families: families as PlannedFamily[], dataRows, skipped, merges };
+}
+
+/**
+ * A sheet read again: a child already in the family whom the sheet places in one group, while it is in one other
+ * group today, moves there. Any other difference (two groups in the sheet, none today) is shown, not acted on.
+ */
+function planMoves(fam: Family, apart: ReadonlySet<string>, issues: Issue[]) {
+  for (const [first, seen] of fam.sheetGroups ?? []) {
+    const seat = fam.seats?.[first];
+    if (!seat) continue;
+    const sheet = [...new Map(seen.map((g) => [g.groupId, g])).values()];
+    const now = seat.groups;
+    if (sheet.length === now.length && sheet.every((g) => now.some((o) => o.id === g.groupId))) {
+      continue;
+    }
+    const at = seen[0] as (typeof seen)[number];
+    const [to] = sheet;
+    const [from] = now;
+    if (sheet.length !== 1 || now.length !== 1 || !to || !from) {
+      issues.push({ row: at.row, code: 'groupDiffers', severity: 'warning', value: at.name });
+      continue;
+    }
+    const key = `move:${at.row}`;
+    const off = apart.has(key);
+    (fam.moves ??= []).push({
+      ...(off ? { off } : {}),
+      key,
+      row: at.row,
+      studentId: seat.studentId,
+      firstName: at.name,
+      from: { groupId: from.id, groupName: from.name },
+      to: { groupId: to.groupId, groupName: to.groupName },
+    });
+    if (!off) issues.push({ row: at.row, code: 'groupMoved', severity: 'warning', value: at.name });
+  }
 }
 
 /** Divers or staff: one row per person, matched on their own phone. */

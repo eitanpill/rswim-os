@@ -654,3 +654,90 @@ describe('joining families (the smart import)', () => {
     expect(plan.issues).toContainEqual({ row: 3, code: 'noContact', severity: 'error' });
   });
 });
+
+describe('a sheet read again moves a child who changed group (stage ב׳ 4)', () => {
+  const mapping: ImportMapping = {
+    '0': 'childFullName',
+    '1': 'parentFullName',
+    '2': 'phone',
+    '3': 'group',
+  };
+  const groups = new Map([
+    ['כרישים א', 'grp-1'],
+    ['כרישים ב', 'grp-2'],
+    ['דולפינים', 'grp-3'],
+  ]);
+  const seat = (studentId: string, ...ids: string[]) => ({
+    studentId,
+    groups: ids.map((id) => ({ id, name: [...groups].find(([, g]) => g === id)?.[0] ?? id })),
+  });
+  const family = {
+    householdId: 'hh-1',
+    name: 'גל',
+    children: ['רוני', 'ים', 'נוי', 'טל', 'דן'],
+    seats: {
+      רוני: seat('st-1', 'grp-1'),
+      ים: seat('st-2', 'grp-1'),
+      נוי: seat('st-3', 'grp-1'),
+      טל: seat('st-4'),
+    },
+  };
+  const rows = [
+    // Moves from א to ב.
+    ['רוני גל', 'מיכל גל', '0507100001', 'כרישים ב'],
+    // Stays where it is.
+    ['ים גל', 'מיכל גל', '0507100001', 'כרישים א'],
+    // Two groups in the sheet, one today: shown only.
+    ['נוי גל', 'מיכל גל', '0507100001', 'כרישים ב'],
+    ['נוי גל', 'מיכל גל', '0507100001', 'דולפינים'],
+    // No group today: shown only.
+    ['טל גל', 'מיכל גל', '0507100001', 'כרישים ב'],
+    // Known by name but with no seats read.
+    ['דן גל', 'מיכל גל', '0507100001', 'כרישים ב'],
+  ];
+  const read = (over: Partial<ImportContext> = {}) =>
+    planImport(
+      'families',
+      rows,
+      mapping,
+      ctx({
+        phones: new Set(['+972507100001']),
+        groups,
+        families: new Map([['+972507100001', family]]),
+        moves: true,
+        ...over,
+      }),
+    );
+
+  it('moves a child the sheet places in one other group, and shows the rest', () => {
+    const plan = read();
+    expect(plan.families[0]?.moves).toEqual([
+      {
+        key: 'move:2',
+        row: 2,
+        studentId: 'st-1',
+        firstName: 'רוני',
+        from: { groupId: 'grp-1', groupName: 'כרישים א' },
+        to: { groupId: 'grp-2', groupName: 'כרישים ב' },
+      },
+    ]);
+    const codes = plan.issues
+      .filter((i) => i.code === 'groupMoved' || i.code === 'groupDiffers')
+      .map((i) => `${i.row}:${i.code}:${i.value}`);
+    expect(codes).toEqual(['2:groupMoved:רוני', '4:groupDiffers:נוי', '6:groupDiffers:טל']);
+  });
+
+  it('keeps a child where it is when the owner says so', () => {
+    const plan = read({ keepApart: new Set(['move:2']) });
+    expect(plan.families[0]?.moves?.[0]).toMatchObject({ key: 'move:2', off: true });
+    expect(plan.issues.some((i) => i.code === 'groupMoved')).toBe(false);
+  });
+
+  it('moves nobody on a first read', () => {
+    expect(read({ moves: false }).families[0]?.moves).toBeUndefined();
+    expect(
+      read({ families: new Map([['+972507100001', { ...family, seats: undefined }]]) }).families[0]
+        ?.moves,
+    ).toBeUndefined();
+  });
+});

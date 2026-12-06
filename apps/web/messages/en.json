@@ -6750,7 +6750,10 @@
       "sameChild": "The same child as an earlier row: what was missing there was added from this one",
       "conflictDob": "The same child with another birth date on another row. The first stays, worth checking",
       "conflictLevel": "The same child with another level on another row. The first stays, worth checking",
-      "secondGroup": "The same child in another group: placed in both"
+      "secondGroup": "The same child in another group: placed in both",
+      "groupMoved": "The child is in another group in the sheet and moves there on saving",
+      "groupDiffers": "The child's groups in the sheet differ from the system's, worth a look",
+      "notMoved": "Not moved to the new group (full or not suitable), stayed where it was"
     },
     "commit": {
       "title": "Save",
@@ -7010,7 +7013,13 @@
         "stillThere": "{count, plural, one {One family is already in} other {# families are already in}}: they are not doubled",
         "nothing": "Nothing new in the sheet.",
         "gone": "{count, plural, one {One family that was in the sheet is no longer there} other {# families that were in the sheet are no longer there}}:",
-        "goneHint": "Nobody is removed. If they left, handle it from the family's page."
+        "goneHint": "Nobody is removed. If they left, handle it from the family's page.",
+        "moves": "{count, plural, =0 {No child changes group} one {One child changes group on saving} other {# children change group on saving}}:",
+        "move": "{name} moves from {from} to {to}",
+        "moveOff": "{name} stays in {from} (sheet: {to})",
+        "row": "(row {row})",
+        "stay": "Keep where it is",
+        "moveAgain": "Move anyway"
       }
     }
   },

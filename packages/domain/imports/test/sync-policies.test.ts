@@ -80,7 +80,19 @@ describe('syncChanges', () => {
       [
         family({ children: [child('רוני'), child('נועה')] }),
         family({ householdId: 'h1', children: [child('עמית')] }),
-        family({ householdId: 'h2' }),
+        family({
+          householdId: 'h2',
+          moves: [
+            {
+              key: 'move:3',
+              row: 3,
+              studentId: 's1',
+              firstName: 'עמית',
+              from: { groupId: 'g1', groupName: 'א' },
+              to: { groupId: 'g2', groupName: 'ב' },
+            },
+          ],
+        }),
       ],
       ['h1', 'h2', 'h3', 'h3'],
     );
@@ -91,6 +103,7 @@ describe('syncChanges', () => {
       addedChildren: 1,
       stillThere: 2,
       gone: ['h3'],
+      moves: [expect.objectContaining({ key: 'move:3' })],
     });
   });
 });

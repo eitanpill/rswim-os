@@ -206,7 +206,12 @@ async function contextsFor(tx: Tx, run: SmartRun) {
       if (k !== 'families') return [k, ctx];
       return [
         k,
-        { ...ctx, families: await existingFamilies(tx), keepApart: new Set(run.keepApart) },
+        {
+          ...ctx,
+          families: await existingFamilies(tx, Boolean(run.syncOf)),
+          keepApart: new Set(run.keepApart),
+          moves: Boolean(run.syncOf),
+        },
       ];
     }),
   );
@@ -355,7 +360,7 @@ export async function saveSmartSheet(tx: Tx, input: SmartSheetInput): Promise<vo
 
 export const KeepApartInput = z.object({
   importId: z.uuid(),
-  key: z.string().regex(/^(name|p2):\d+$/),
+  key: z.string().regex(/^(name|p2|child|move):\d+$/),
   /** 'apart' undoes the joining; 'join' lets it stand again. */
   choice: z.enum(['apart', 'join']),
 });
@@ -429,6 +434,12 @@ export async function commitSmartImport(
       );
       const opened = await openSetup(tx, ctx, fresh.groups, known, today);
       for (const fam of p.families) {
+        for (const move of fam.moves ?? []) {
+          if (!move.to.groupId.startsWith('new:')) continue;
+          const id = opened.ids.get(move.to.groupId);
+          if (id) move.to.groupId = id;
+          else move.off = true;
+        }
         for (const child of fam.children) {
           child.alsoGroups = child.alsoGroups?.flatMap((g) => {
             if (!g.groupId.startsWith('new:')) return [g];

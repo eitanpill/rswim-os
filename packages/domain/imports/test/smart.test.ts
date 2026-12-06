@@ -454,6 +454,9 @@ describe('opening the groups the files name', () => {
   let id: string;
   let venue: string;
   let existing: string;
+  let pool: string;
+  let lanes: string[];
+  let program: string;
 
   beforeAll(async () => {
     const one = async (text: string, params: unknown[]) => (await q(text, params))[0].id as string;
@@ -461,11 +464,11 @@ describe('opening the groups the files name', () => {
       `insert into venues (organization_id, name, kind) values ($1, 'גבעת זאב', 'municipal') returning id`,
       [ctx.orgId],
     );
-    const pool = await one(
+    pool = await one(
       `insert into pools (organization_id, venue_id, name) values ($1, $2, 'בריכה') returning id`,
       [ctx.orgId, venue],
     );
-    const lanes = [
+    lanes = [
       await one(
         `insert into lanes (organization_id, pool_id, label, ordinal) values ($1, $2, '1', 1) returning id`,
         [ctx.orgId, pool],
@@ -486,7 +489,7 @@ describe('opening the groups the files name', () => {
         [ctx.orgId, pool, window, lane],
       );
     }
-    const program = await one(
+    program = await one(
       `insert into programs (organization_id, code, kind, name_he, default_duration_min, default_capacity)
        values ($1, 'kids', 'group_kids', 'קבוצות ילדים', 45, 8) returning id`,
       [ctx.orgId],
@@ -645,6 +648,102 @@ describe('opening the groups the files name', () => {
     expect(await q(`select 1 from venues where name = 'בריכת אפרת'`)).toHaveLength(0);
     expect(await q(`select 1 from class_templates where name = 'רביעי 16.00'`)).toHaveLength(0);
     expect(await q(`select 1 from class_templates where id = $1`, [existing])).toHaveLength(1);
+  });
+
+  it('moves a child the sheet read again places in another group, and undo puts it back (stage ב׳ 4)', async () => {
+    const early = await owner((tx) =>
+      createGroup(
+        tx,
+        ctx,
+        TemplateInput.parse({
+          name: 'שלישי מוקדם',
+          programId: program,
+          venueId: venue,
+          poolId: pool,
+          weekday: 2,
+          startsAt: '16:00',
+          durationMin: 45,
+          laneIds: lanes,
+          admittedGender: 'mixed',
+          capacity: 8,
+          effectiveFrom: '2026-01-01',
+        }),
+      ),
+    );
+    const LINK = 'https://docs.google.com/spreadsheets/d/demo-moves/edit';
+    const headers = ['שם הילד', 'שם הורה', 'טלפון', 'קבוצה'];
+    const read = (group: string): SmartSheet[] => {
+      const r = readSheetByRules(IMPORT_KINDS_BY_VERTICAL.swim, headers, null);
+      return [
+        {
+          key: 's1',
+          fileName: 'Google Sheets',
+          sheetName: 'קבוצות',
+          headers,
+          rows: [['ליאור מור', 'אלה מור', '050-730-0001', group]],
+          kind: r.kind,
+          mapping: r.mapping,
+          by: 'rules',
+          why: null,
+          matched: r.matched,
+        },
+      ];
+    };
+    const first = await owner((tx) =>
+      createSmartDraft(tx, ctx, {
+        fileNames: ['Google Sheets'],
+        link: LINK,
+        sheets: read('שלישי אחה"צ'),
+      }),
+    );
+    await owner((tx) =>
+      commitSmartImport(tx, ctx, { importId: first, whatsappOptIn: false }, TEXTS),
+    );
+    const seats = () =>
+      q(
+        `select t.name, e.status, e.ends_on is null as open from enrollments e
+         join students s on s.id = e.student_id join class_templates t on t.id = e.class_template_id
+         where s.first_name = 'ליאור' order by e.created_at`,
+      );
+    expect(await seats()).toEqual([{ name: 'שלישי אחה"צ', status: 'active', open: true }]);
+
+    const again = await owner((tx) =>
+      createSmartDraft(tx, ctx, {
+        fileNames: ['Google Sheets'],
+        link: LINK,
+        syncOf: first,
+        sheets: read('שלישי מוקדם'),
+      }),
+    );
+    let { sync } = await owner((tx) => previewSmartImport(tx, again));
+    expect(sync?.moves).toEqual([
+      expect.objectContaining({
+        key: 'move:2',
+        firstName: 'ליאור',
+        from: { groupId: existing, groupName: 'שלישי אחה"צ' },
+        to: { groupId: early, groupName: 'שלישי מוקדם' },
+      }),
+    ]);
+    // The owner keeps the child where it is, then lets the move stand again.
+    await owner((tx) =>
+      keepApart(tx, KeepApartInput.parse({ importId: again, key: 'move:2', choice: 'apart' })),
+    );
+    ({ sync } = await owner((tx) => previewSmartImport(tx, again)));
+    expect(sync?.moves[0]?.off).toBe(true);
+    await owner((tx) =>
+      keepApart(tx, KeepApartInput.parse({ importId: again, key: 'move:2', choice: 'join' })),
+    );
+    await owner((tx) =>
+      commitSmartImport(tx, ctx, { importId: again, whatsappOptIn: false }, TEXTS),
+    );
+    expect((await owner((tx) => getSmartImport(tx, again)))?.stats.moved).toBe(1);
+    expect(await seats()).toEqual([
+      { name: 'שלישי אחה"צ', status: 'completed', open: false },
+      { name: 'שלישי מוקדם', status: 'active', open: true },
+    ]);
+    await owner((tx) => undoSmartImport(tx, ctx, again));
+    expect(await seats()).toEqual([{ name: 'שלישי אחה"צ', status: 'active', open: true }]);
+    await owner((tx) => undoSmartImport(tx, ctx, first));
   });
 });
 
