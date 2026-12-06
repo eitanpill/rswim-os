@@ -228,7 +228,14 @@ export type IssueCode =
   /** No family has the standing order's phone, in the system or in this import. */
   | 'mandateNoFamily'
   /** A charge day that is not 1-28: the standing order comes in without it. */
-  | 'badChargeDay';
+  | 'badChargeDay'
+  /** The same child as an earlier row of the family: its details fill in what the earlier row left blank. */
+  | 'sameChild'
+  /** The same child with another birth date (or level) on another row: the first stays, the other is shown. */
+  | 'conflictDob'
+  | 'conflictLevel'
+  /** The same child in another group on another row: placed in both. */
+  | 'secondGroup';
 
 /** error: the row is left out; warning: the row comes in, without the value named. */
 export interface Issue {
@@ -287,6 +294,10 @@ export interface PlannedChild {
   groupName: string | null;
   /** The waiting list on saving (the smart import: no group, and days or a place asked for). */
   waitlist?: { weekdays: number[]; note: string };
+  /** More rows that were the same child (same family, same first name); their details filled in what was missing. */
+  moreRows?: number[];
+  /** More groups the same child is in (another row placed it in another group: twice a week). */
+  alsoGroups?: { groupId: string; groupName: string }[];
 }
 
 export interface PlannedFamily {
@@ -409,21 +420,44 @@ function planFamilies(
     if (!childName.first) return;
     const first = normalizeHeader(childName.first);
     if (fam.known.has(first)) return warn('alreadyThere', childName.first);
-    if (fam.children.some((k) => normalizeHeader(k.firstName) === first)) {
-      issues.push({ row: n, code: 'duplicate', severity: 'warning', value: childName.first });
-      return;
-    }
     const dob = readOptional(c.childDob, (v) => notAfter(parseDate(v), ctx.today), warn, 'badDate');
     const level = c.level ? ctx.levels.get(normalizeHeader(c.level)) : undefined;
     if (c.level && !level) warn('unknownLevel', c.level);
     const group = c.group ? ctx.groups.get(normalizeHeader(c.group)) : undefined;
     if (c.group && !group) warn('unknownGroup', c.group);
+    const gender = readOptional(c.childGender, parseGender, warn, 'badGender');
+    const same = fam.children.find((k) => normalizeHeader(k.firstName) === first);
+    if (same) {
+      // One child, many rows (a roster, a sign-up form, a second group): each row adds what the others left blank.
+      warn('sameChild', childName.first);
+      same.moreRows = [...(same.moreRows ?? []), n];
+      if (dob && same.dob && dob !== same.dob) warn('conflictDob', dob);
+      else same.dob ??= dob;
+      if (level && same.levelId && level !== same.levelId) warn('conflictLevel', c.level as string);
+      else if (level) same.levelId ??= level;
+      same.gender ??= gender;
+      if (group && !same.groupId) {
+        same.groupId = group;
+        same.groupName = c.group as string;
+      } else if (
+        group &&
+        group !== same.groupId &&
+        !same.alsoGroups?.some((g) => g.groupId === group)
+      ) {
+        warn('secondGroup', c.group as string);
+        same.alsoGroups = [
+          ...(same.alsoGroups ?? []),
+          { groupId: group, groupName: c.group as string },
+        ];
+      }
+      return;
+    }
     fam.children.push({
       row: n,
       firstName: childName.first,
       lastName: childName.last || fam.parent.lastName,
       dob,
-      gender: readOptional(c.childGender, parseGender, warn, 'badGender'),
+      gender,
       levelId: level ?? null,
       groupId: group ?? null,
       groupName: group ? (c.group as string) : null,

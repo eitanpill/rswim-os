@@ -346,6 +346,11 @@ export async function commitSmartImport(
       const opened = await openSetup(tx, ctx, fresh.groups, known, today);
       for (const fam of p.families) {
         for (const child of fam.children) {
+          child.alsoGroups = child.alsoGroups?.flatMap((g) => {
+            if (!g.groupId.startsWith('new:')) return [g];
+            const id = opened.ids.get(g.groupId);
+            return id ? [{ ...g, groupId: id }] : [];
+          });
           if (!child.groupId?.startsWith('new:')) continue;
           child.groupId = opened.ids.get(child.groupId) ?? null;
           if (!child.groupId) child.groupName = null;

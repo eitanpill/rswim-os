@@ -257,7 +257,7 @@ describe('planning a families file', () => {
     expect(plan.issues.map((i) => `${i.row}:${i.code}:${i.severity}`)).toEqual([
       '3:unknownLevel:warning',
       '3:unknownGroup:warning',
-      '4:duplicate:warning',
+      '4:sameChild:warning',
       '6:badPhone:error',
       '7:badPhone:warning',
       '7:badPhone:warning',
@@ -362,6 +362,60 @@ describe('planning divers and staff', () => {
       '5:duplicate',
       '6:missingName',
       '7:exists',
+    ]);
+  });
+
+  it('makes one child of the same child on several rows, each row filling what was blank', () => {
+    const mapping: ImportMapping = {
+      0: 'childFullName',
+      1: 'childDob',
+      2: 'phone',
+      3: 'level',
+      4: 'group',
+      5: 'childGender',
+    };
+    const two = ctx({
+      groups: new Map([
+        ['כרישים א', 'grp-1'],
+        ['דולפינים', 'grp-2'],
+      ]),
+      levels: new Map([
+        ['שלב 1', 'lvl-1'],
+        ['שלב 2', 'lvl-2'],
+      ]),
+    });
+    const plan = planImport(
+      'families',
+      [
+        ['נועה כהן', '', '0501234567', '', '', ''],
+        ['נועה', '5/3/2018', '0501234567', 'שלב 1', 'כרישים א', 'בת'],
+        ['נועה', '6/3/2018', '0501234567', 'שלב 2', 'דולפינים', 'בן'],
+        ['נועה', '', '0501234567', '', 'דולפינים', ''],
+        ['נועה', '', '0501234567', '', 'כרישים א', ''],
+      ],
+      mapping,
+      two,
+    );
+    expect(plan.children).toBe(1);
+    expect(plan.families[0]!.children[0]).toMatchObject({
+      row: 2,
+      moreRows: [3, 4, 5, 6],
+      dob: '2018-03-05',
+      gender: 'female',
+      levelId: 'lvl-1',
+      groupId: 'grp-1',
+      groupName: 'כרישים א',
+      alsoGroups: [{ groupId: 'grp-2', groupName: 'דולפינים' }],
+    });
+    expect(plan.issues.map((i) => `${i.row}:${i.code}`)).toEqual([
+      '2:parentNameMissing',
+      '3:sameChild',
+      '4:sameChild',
+      '4:conflictDob',
+      '4:conflictLevel',
+      '4:secondGroup',
+      '5:sameChild',
+      '6:sameChild',
     ]);
   });
 

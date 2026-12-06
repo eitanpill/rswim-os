@@ -413,13 +413,13 @@ export interface SubscriptionSummary {
 
 /** The subscriptions of a families plan: one line per plan name (case and spaces aside), most children first. */
 export function subscriptionsOf(
-  families: readonly { children: readonly { row: number }[] }[],
+  families: readonly { children: readonly { row: number; moreRows?: number[] }[] }[],
   plans: readonly (RowPlan | null)[],
 ): SubscriptionSummary[] {
   const by = new Map<string, { labels: string[]; amounts: number[]; children: number }>();
   for (const fam of families)
     for (const child of fam.children) {
-      const p = plans[child.row - 2];
+      const p = [child.row, ...(child.moreRows ?? [])].map((r) => plans[r - 2]).find(Boolean);
       if (!p) continue;
       const key = (p.label ?? '').toLowerCase().replace(/\s+/g, ' ');
       const entry = by.get(key) ?? { labels: [], amounts: [], children: 0 };
@@ -523,9 +523,11 @@ export function planSmart(
     const plan = planImport(kind, combined.rows, combined.mapping, ctx);
     for (const fam of plan.families)
       for (const child of fam.children) {
-        const wait = combined.waits[child.row - 2];
+        // A child on several rows takes the first wait and the first age any of them tells.
+        const rows = [child.row, ...(child.moreRows ?? [])];
+        const wait = rows.map((r) => combined.waits[r - 2]).find(Boolean);
         if (wait && !child.groupId) child.waitlist = wait;
-        const age = combined.ages[child.row - 2];
+        const age = rows.map((r) => combined.ages[r - 2]).find((a) => a != null);
         if (age != null && !child.dob) {
           child.dob = dobFromAge(age, ctx.today);
           child.dobFromAge = true;

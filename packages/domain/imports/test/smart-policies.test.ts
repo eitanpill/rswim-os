@@ -286,6 +286,26 @@ describe('combineSheets and planSmart', () => {
       families: CTX,
     });
     expect(plan.totals.waitlist).toBe(1);
+    // The same child on two rows: the wait and the age of the second row count.
+    const twice = planSmart(
+      [
+        sheet({
+          kind: 'families',
+          headers: ['שם הילד', 'טלפון', 'יום מועדף', 'גיל'],
+          mapping: { 0: 'childFullName', 1: 'phone', 2: '', 3: '' },
+          rows: [
+            ['נועה', '0503333333', '', ''],
+            ['נועה', '0503333333', 'ימי רביעי', '6'],
+          ],
+        }),
+      ],
+      { families: CTX },
+    );
+    expect(twice.plans.families?.families[0]?.children[0]).toMatchObject({
+      moreRows: [3],
+      waitlist: { weekdays: [3], note: 'ימי רביעי' },
+      dobFromAge: true,
+    });
     expect(plan.totals.ageDob).toBe(0);
     const aged = planSmart(
       [

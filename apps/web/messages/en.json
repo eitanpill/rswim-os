@@ -6745,7 +6745,11 @@
       "mandateEnded": "No longer active at the processor, not imported",
       "mandateNoPhone": "No phone, cannot join a family",
       "mandateNoFamily": "No family has this phone (in the system or the files)",
-      "badChargeDay": "Charge day not 1-28, saved without it"
+      "badChargeDay": "Charge day not 1-28, saved without it",
+      "sameChild": "The same child as an earlier row: what was missing there was added from this one",
+      "conflictDob": "The same child with another birth date on another row. The first stays, worth checking",
+      "conflictLevel": "The same child with another level on another row. The first stays, worth checking",
+      "secondGroup": "The same child in another group: placed in both"
     },
     "commit": {
       "title": "Save",
