@@ -174,7 +174,9 @@ tokens (`[phone#1]`, the same across sheets) before anything goes to Claude. Cla
 field takes, or a notes or group column, go in batches of 40 tokenised rows, six calls at once for at most 40 seconds
 of the upload (1,500 rows at most); each row's facts (a note split by place: a form it waits for, a preferred day, a
 subscription) come back with the tokens put back, sit on the sheet (`rowFacts`, `rowsRead`) for the owner to review,
-and are dropped with the rows on saving until the coming stages fill their places. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+and on saving whatever has no place of its own yet goes into the family's (diver's, staff member's) note
+(`rowNote`: the notes column, each place column as "header: value", then the facts no such column gave), until the coming
+stages fill their places. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new

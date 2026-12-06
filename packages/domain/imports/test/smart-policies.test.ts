@@ -260,6 +260,29 @@ describe('combineSheets and planSmart', () => {
     expect(c.rows[2]?.[Number(phone)]).toBe('0502222222');
     expect(refOf(c.refs, 3)).toEqual({ sheet: 's1', row: 3 });
     expect(refOf(c.refs, 40)).toEqual({ sheet: '', row: 40 });
+  });
+
+  it('keeps what has no place yet in the note: a subscription column and what the rows told', () => {
+    const swim = sheet({
+      kind: 'families',
+      headers: ['שם הילד', 'טלפון', 'סוג מנוי'],
+      mapping: { 0: 'childFullName', 1: 'phone', 2: '' },
+      rows: [['נועה', '0501111111', 'כרטיסייה']],
+      rowFacts: { 0: [{ place: 'preferredTime', text: 'מעדיפים שלישי' }] },
+    });
+    const c = combineSheets('families', [swim]);
+    const notes = Object.entries(c.mapping).find(([, f]) => f === 'notes')?.[0] as string;
+    expect(c.rows[0]?.[Number(notes)]).toBe('סוג מנוי: כרטיסייה\nמעדיפים שלישי');
+    const diver = sheet({
+      kind: 'divers',
+      headers: ['שם מלא', 'טלפון', 'הערות'],
+      mapping: { 0: 'fullName', 1: 'phone', 2: 'notes' },
+      rows: [['דנה', '0502222222', 'צוללת בלילה']],
+    });
+    const d = combineSheets('divers', [diver]);
+    const dn = Object.entries(d.mapping).find(([, f]) => f === 'notes')?.[0] as string;
+    expect(d.rows[0]?.[Number(dn)]).toBe('צוללת בלילה');
+    const phone = Object.entries(c.mapping).find(([, f]) => f === 'phone')?.[0] as string;
     const short = sheet({ ...groupA, rows: [['רק שם']] });
     expect(combineSheets('families', [short]).rows[0]?.[Number(phone)]).toBe('');
   });

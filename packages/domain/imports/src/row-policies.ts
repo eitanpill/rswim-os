@@ -218,3 +218,37 @@ export function withRowFacts(
     return { ...s, rowFacts: facts[s.key] ?? {}, rowsRead: n };
   });
 }
+
+/**
+ * What a row's family (or person) keeps as a note when the import saves (stage ב׳ 2, first part): the sheet's notes
+ * column, then each place column the system has no field for yet ("סוג מנוי: כרטיסייה 10"), then what Claude read in
+ * the row that no such column already gave. Nothing the brain understood is lost on saving; the coming stages move
+ * each piece from the note to its own place. Null when the row has nothing of that.
+ */
+export function rowNote(sheet: SmartSheet, index: number, vertical: Vertical): string | null {
+  const row = sheet.rows[index] ?? [];
+  const places = withElsewhere(
+    elsewhereByRules(sheet.headers, sheet.mapping, vertical),
+    sheet.aiElsewhere,
+    sheet.mapping,
+    vertical,
+  );
+  const lines: string[] = [];
+  const told = new Set<number>();
+  sheet.headers.forEach((header, col) => {
+    const cell = (row[col] ?? '').trim();
+    if (!cell) return;
+    if (sheet.mapping[String(col)] === 'notes') {
+      lines.push(cell);
+      told.add(col);
+    } else if (places[String(col)]) {
+      lines.push(header.trim() ? `${header.trim()}: ${cell}` : cell);
+      told.add(col);
+    }
+  });
+  for (const f of sheet.rowFacts?.[String(index)] ?? []) {
+    if (f.column !== undefined && told.has(f.column)) continue;
+    if (!lines.includes(f.text)) lines.push(f.text);
+  }
+  return lines.length ? lines.join('\n') : null;
+}
