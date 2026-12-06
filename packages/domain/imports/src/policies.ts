@@ -219,6 +219,8 @@ export type IssueCode =
   | 'mergedByName'
   /** Two families were one: one's second parent is the other's phone. */
   | 'mergedSecondParent'
+  /** Two families had the same child (each parent with their own phone): one family, the second parent added. */
+  | 'mergedByChild'
   /** Saved, but its group did not take the child (full, age, level): set by the service. */
   | 'notPlaced'
   | 'groupNotOpened'
@@ -228,7 +230,14 @@ export type IssueCode =
   /** No family has the standing order's phone, in the system or in this import. */
   | 'mandateNoFamily'
   /** A charge day that is not 1-28: the standing order comes in without it. */
-  | 'badChargeDay';
+  | 'badChargeDay'
+  /** The same child as an earlier row of the family: its details fill in what the earlier row left blank. */
+  | 'sameChild'
+  /** The same child with another birth date (or level) on another row: the first stays, the other is shown. */
+  | 'conflictDob'
+  | 'conflictLevel'
+  /** The same child in another group on another row: placed in both. */
+  | 'secondGroup';
 
 /** error: the row is left out; warning: the row comes in, without the value named. */
 export interface Issue {
@@ -266,10 +275,10 @@ export interface ExistingFamily {
 
 /** A joining the plan made by itself, shown to the owner with its reason and a way to undo it. */
 export interface Merge {
-  /** Stable for the same file: `name:<row>` or `p2:<row>` (rows of the plan's table). */
+  /** Stable for the same file: `name:<row>`, `p2:<row>` or `child:<row>` (rows of the plan's table). */
   key: string;
   row: number;
-  why: 'name' | 'secondParent';
+  why: 'name' | 'secondParent' | 'child';
   /** The family it joined. */
   into: string;
 }
@@ -287,6 +296,10 @@ export interface PlannedChild {
   groupName: string | null;
   /** The waiting list on saving (the smart import: no group, and days or a place asked for). */
   waitlist?: { weekdays: number[]; note: string };
+  /** More rows that were the same child (same family, same first name); their details filled in what was missing. */
+  moreRows?: number[];
+  /** More groups the same child is in (another row placed it in another group: twice a week). */
+  alsoGroups?: { groupId: string; groupName: string }[];
 }
 
 export interface PlannedFamily {
@@ -382,6 +395,53 @@ type Family = PlannedFamily & { balances: number[]; known: Set<string> };
  * smart import's linking (`ctx.families`) a known phone joins its family, and the plan joins rows and families that
  * are clearly one (see `ImportContext`), each joining listed in `merges` for the owner to undo.
  */
+/**
+ * The same child seen again (another row, or another family that turned out to be this one): what `other` knows fills
+ * what `same` left blank. A different birth date or level keeps the first and is reported; another group is a second
+ * seat (a child who swims twice a week).
+ */
+function absorbChild(
+  same: PlannedChild,
+  other: PlannedChild,
+  warn: (code: IssueCode, value: string) => void,
+  levelText: string,
+): void {
+  same.moreRows = [...(same.moreRows ?? []), other.row, ...(other.moreRows ?? [])];
+  if (other.dob && same.dob && other.dob !== same.dob) warn('conflictDob', other.dob);
+  else same.dob ??= other.dob;
+  if (other.levelId && same.levelId && other.levelId !== same.levelId) {
+    warn('conflictLevel', levelText);
+  } else same.levelId ??= other.levelId;
+  same.gender ??= other.gender;
+  const seats = [
+    ...(other.groupId ? [{ groupId: other.groupId, groupName: other.groupName as string }] : []),
+    ...(other.alsoGroups ?? []),
+  ];
+  for (const seat of seats) {
+    if (!same.groupId) {
+      same.groupId = seat.groupId;
+      same.groupName = seat.groupName;
+    } else if (
+      seat.groupId !== same.groupId &&
+      !same.alsoGroups?.some((g) => g.groupId === seat.groupId)
+    ) {
+      warn('secondGroup', seat.groupName);
+      same.alsoGroups = [...(same.alsoGroups ?? []), seat];
+    }
+  }
+}
+
+/**
+ * The same child in two families: first and last name alike, and the same birth date or the same group (a name alone
+ * is not enough: a school can have two children of that name).
+ */
+function sameChild(a: PlannedChild, b: PlannedChild): boolean {
+  return (
+    nameKey(a.firstName, a.lastName) === nameKey(b.firstName, b.lastName) &&
+    ((a.dob !== null && a.dob === b.dob) || (a.groupId !== null && a.groupId === b.groupId))
+  );
+}
+
 function planFamilies(
   rows: readonly (readonly string[])[],
   mapping: ImportMapping,
@@ -409,25 +469,38 @@ function planFamilies(
     if (!childName.first) return;
     const first = normalizeHeader(childName.first);
     if (fam.known.has(first)) return warn('alreadyThere', childName.first);
-    if (fam.children.some((k) => normalizeHeader(k.firstName) === first)) {
-      issues.push({ row: n, code: 'duplicate', severity: 'warning', value: childName.first });
-      return;
-    }
     const dob = readOptional(c.childDob, (v) => notAfter(parseDate(v), ctx.today), warn, 'badDate');
     const level = c.level ? ctx.levels.get(normalizeHeader(c.level)) : undefined;
     if (c.level && !level) warn('unknownLevel', c.level);
     const group = c.group ? ctx.groups.get(normalizeHeader(c.group)) : undefined;
     if (c.group && !group) warn('unknownGroup', c.group);
-    fam.children.push({
+    const gender = readOptional(c.childGender, parseGender, warn, 'badGender');
+    const child: PlannedChild = {
       row: n,
       firstName: childName.first,
       lastName: childName.last || fam.parent.lastName,
       dob,
-      gender: readOptional(c.childGender, parseGender, warn, 'badGender'),
+      gender,
       levelId: level ?? null,
       groupId: group ?? null,
       groupName: group ? (c.group as string) : null,
-    });
+    };
+    const same = fam.children.find((k) => normalizeHeader(k.firstName) === first);
+    if (!same) return void fam.children.push(child);
+    // One child, many rows (a roster, a sign-up form, a second group): each row adds what the others left blank.
+    warn('sameChild', childName.first);
+    absorbChild(same, child, warn, c.level as string);
+  };
+
+  // A family that joins another brings its children: the same child is one child.
+  const takeChildren = (into: Family, from: Family) => {
+    for (const child of from.children) {
+      const first = normalizeHeader(child.firstName);
+      const same = into.children.find((k) => normalizeHeader(k.firstName) === first);
+      // Another level is named by the child: the other family's row has the level's own words.
+      if (same) absorbChild(same, child, warnAt(child.row), child.firstName);
+      else into.children.push(child);
+    }
   };
 
   rows.forEach((row, i) => {
@@ -519,11 +592,7 @@ function planFamilies(
         into.parent2 = { ...p2, firstName: from.parent.firstName, lastName: from.parent.lastName };
       }
       if (from.notes) into.notes = into.notes ? `${into.notes}\n${from.notes}` : from.notes;
-      for (const child of from.children) {
-        const first = normalizeHeader(child.firstName);
-        if (into.children.some((k) => normalizeHeader(k.firstName) === first)) continue;
-        into.children.push(child);
-      }
+      takeChildren(into, from);
       const row = from.rows[0] as number;
       merges.push({ key, row, why: 'secondParent', into: into.displayName });
       issues.push({
@@ -547,6 +616,33 @@ function planFamilies(
       merges.push({ key: `name:${r.n}`, row: r.n, why: 'name', into: fam.displayName });
       issues.push({ row: r.n, code: 'mergedByName', severity: 'warning', value: fam.displayName });
       addRow(fam, r.n, r.c, r.child);
+    }
+    // Two new families with the same child (its name, and its birth date or group) are one family whose
+    // parents were each written with their own phone (a roster with the mother, a form with the father).
+    for (const from of [...families]) {
+      if (from.householdId) continue;
+      const into = families.find(
+        (f) =>
+          !f.householdId &&
+          families.indexOf(f) < families.indexOf(from) &&
+          f.children.some((k) => from.children.some((o) => sameChild(k, o))) &&
+          (!f.parent2 || f.parent2.phone === from.parent.phone),
+      );
+      const row = from.rows[0] as number;
+      const key = `child:${row}`;
+      if (!into || apart.has(key)) continue;
+      families.splice(families.indexOf(from), 1);
+      into.rows.push(...from.rows);
+      into.balances.push(...from.balances);
+      into.parent2 = {
+        firstName: from.parent.firstName,
+        lastName: from.parent.lastName,
+        phone: from.parent.phone,
+      };
+      into.notes = [into.notes, from.notes].filter(Boolean).join('\n') || null;
+      takeChildren(into, from);
+      merges.push({ key, row, why: 'child', into: into.displayName });
+      issues.push({ row, code: 'mergedByChild', severity: 'warning', value: into.displayName });
     }
   }
 

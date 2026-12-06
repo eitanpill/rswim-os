@@ -544,7 +544,11 @@ describe('opening the groups the files name', () => {
         fileName: 'groups.xlsx',
         sheetName: 'רביעי 16.00',
         headers: ['שם הילד', 'שם הורה', 'טלפון'],
-        rows: [['דור רון', 'מאיה רון', '050-720-0002']],
+        // אביב is in the Tuesday group too: one child, placed in both (stage ב׳ 3).
+        rows: [
+          ['דור רון', 'מאיה רון', '050-720-0002'],
+          ['אביב טל', 'שקד טל', '050-720-0001'],
+        ],
         kind: wednesday.kind,
         mapping: wednesday.mapping,
         by: 'rules',
@@ -595,7 +599,7 @@ describe('opening the groups the files name', () => {
       `select s.first_name, t.name, t.weekday, t.starts_at::text, v.name venue
        from enrollments e join students s on s.id = e.student_id
        join class_templates t on t.id = e.class_template_id join venues v on v.id = t.venue_id
-       order by s.first_name`,
+       order by s.first_name, t.weekday`,
     );
     expect(placed).toEqual([
       {
@@ -603,6 +607,13 @@ describe('opening the groups the files name', () => {
         name: 'שלישי אחה"צ',
         weekday: 2,
         starts_at: '17:00:00',
+        venue: 'גבעת זאב',
+      },
+      {
+        first_name: 'אביב',
+        name: 'רביעי 16.00',
+        weekday: 3,
+        starts_at: '16:00:00',
         venue: 'גבעת זאב',
       },
       {

@@ -393,26 +393,32 @@ async function commitFamilies(
         continue;
       }
       // A group that is full or does not fit the child (age, level) is reported; the child still comes in.
-      try {
-        await tx.transaction((sp) =>
-          placeStudent(sp as unknown as Tx, ctx, {
-            studentId,
-            toTemplateId: child.groupId as string,
-            fromTemplateId: null,
-            onDate: today,
-            status: 'active',
-          }),
-        );
-        placed++;
-      } catch (e) {
-        const de = toDomainError(e);
-        if (!de) throw e;
-        extra.push({
-          row: child.row,
-          code: 'notPlaced',
-          severity: 'warning',
-          value: `${child.groupName ?? ''}|${de.code}`,
-        });
+      const seats = [
+        { groupId: child.groupId, groupName: child.groupName ?? '' },
+        ...(child.alsoGroups ?? []),
+      ];
+      for (const seat of seats) {
+        try {
+          await tx.transaction((sp) =>
+            placeStudent(sp as unknown as Tx, ctx, {
+              studentId,
+              toTemplateId: seat.groupId,
+              fromTemplateId: null,
+              onDate: today,
+              status: 'active',
+            }),
+          );
+          placed++;
+        } catch (e) {
+          const de = toDomainError(e);
+          if (!de) throw e;
+          extra.push({
+            row: child.row,
+            code: 'notPlaced',
+            severity: 'warning',
+            value: `${seat.groupName}|${de.code}`,
+          });
+        }
       }
     }
     if (fam.balanceAgorot !== 0) {

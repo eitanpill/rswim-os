@@ -277,7 +277,7 @@ async function SmartSetup({
 }
 
 /** Shown on the joins card instead of the problems list. */
-const JOIN_CODES = new Set<string>(['mergedByName', 'mergedSecondParent']);
+const JOIN_CODES = new Set<string>(['mergedByName', 'mergedSecondParent', 'mergedByChild']);
 
 /** The joins the plan made (same family twice, the second parent, a name), each with the way to keep them apart. */
 async function SmartJoins({

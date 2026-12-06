@@ -29,8 +29,8 @@ export function importQuestions(
   const byKey = new Map(sheets.map((s) => [s.key, s]));
   const out: ImportQuestion[] = [];
   for (const m of plan.merges) {
-    // A second parent's phone is certain; a name alone is a guess.
-    if (m.why !== 'name' || keepApart.has(m.key)) continue;
+    // A second parent's phone is certain; a parent's name or a shared child is a guess.
+    if (m.why === 'secondParent' || keepApart.has(m.key)) continue;
     out.push({
       about: 'join',
       key: m.key,
