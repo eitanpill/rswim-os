@@ -242,6 +242,14 @@ describe('platform billing', () => {
     await admin((tx) =>
       updateSchool(tx, { organizationId: orgId, action: 'endTrial' }, '2026-10-06'),
     );
+    // While the platform has no processor, the invoice waits: no card could have been saved, nothing is locked.
+    expect(
+      await system((tx) => billSchool(tx, ctx(), '2026-11-01', null, '2026-11-01')),
+    ).toMatchObject({ billed: true, status: 'open', code: null });
+    expect(await owner((tx) => accountState(tx))).toMatchObject({
+      status: 'active',
+      locked: false,
+    });
     // No payment method yet: the invoice fails and the school is past due.
     expect(
       await system((tx) => billSchool(tx, ctx(), '2026-11-01', payments, '2026-11-01')),
