@@ -721,3 +721,67 @@ describe('standing orders already at the processor', () => {
     expect(await q(`select 1 from households where id = $1`, [hh.id])).toHaveLength(1);
   });
 });
+
+describe('places filled on saving (stage ב׳ 2)', () => {
+  it('puts a child with no group on the waiting list with the days asked for, keeps the rest in the note, and undo takes it back', async () => {
+    const [program] = await q(
+      `select id from programs where organization_id = $1 and active order by created_at limit 1`,
+      [ctx.orgId],
+    );
+    const programId =
+      program?.id ??
+      (
+        await q(
+          `insert into programs (organization_id, code, kind, name_he, default_duration_min, default_capacity)
+           values ($1, 'wl', 'group', 'קבוצות (דמו)', 45, 8) returning id`,
+          [ctx.orgId],
+        )
+      )[0].id;
+    const headers = ['שם הילד', 'שם הורה', 'טלפון', 'רשימת המתנה', 'סוג מנוי'];
+    const r = readSheetByRules(SMART_KINDS_BY_VERTICAL.swim, headers, 'נרשמים');
+    const sheets: SmartSheet[] = [
+      {
+        key: 's1',
+        fileName: 'signups.xlsx',
+        sheetName: 'נרשמים',
+        headers,
+        rows: [['מאיה גל', 'רונית גל', '050-760-0001', 'מעדיפים שני או רביעי', 'כרטיסייה 10']],
+        kind: r.kind,
+        mapping: r.mapping,
+        by: 'rules',
+        why: null,
+        matched: r.matched,
+        rowFacts: { 0: [{ place: 'consent', text: 'מחכה להצהרת בריאות' }] },
+        rowsRead: 1,
+      },
+    ];
+    expect(sheets[0]?.kind).toBe('families');
+    const id = await owner((tx) =>
+      createSmartDraft(tx, ctx, { fileNames: ['signups.xlsx'], sheets }),
+    );
+    const { plan } = await owner((tx) => previewSmartImport(tx, id));
+    expect(plan.totals.waitlist).toBe(1);
+    await owner((tx) => commitSmartImport(tx, ctx, { importId: id, whatsappOptIn: false }, TEXTS));
+    const waiting = await q(
+      `select w.program_id, w.preferred_weekdays, w.notes, s.first_name
+       from waitlist_entries w join students s on s.id = w.student_id`,
+    );
+    expect(waiting).toEqual([
+      {
+        program_id: programId,
+        preferred_weekdays: [1, 3],
+        notes: 'מעדיפים שני או רביעי',
+        first_name: 'מאיה',
+      },
+    ]);
+    const [hh] = await q(
+      `select h.notes from households h join students s on s.household_id = h.id where s.first_name = 'מאיה'`,
+    );
+    expect(hh.notes).toBe(
+      'רשימת המתנה: מעדיפים שני או רביעי\nסוג מנוי: כרטיסייה 10\nמחכה להצהרת בריאות',
+    );
+    await owner((tx) => undoSmartImport(tx, ctx, id));
+    expect(await q(`select 1 from waitlist_entries`)).toHaveLength(0);
+    expect(await q(`select 1 from students where first_name = 'מאיה'`)).toHaveLength(0);
+  });
+});

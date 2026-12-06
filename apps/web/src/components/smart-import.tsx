@@ -548,6 +548,11 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
           <ul className="mt-2 flex flex-col gap-1 text-sm text-ink-muted">
             {tt.linked ? <li>{t('smart.found.linked', { count: tt.linked })}</li> : null}
             {opening ? <li>{t('smart.found.groups', { count: opening })}</li> : null}
+            {tt.waitlist ? (
+              <li data-testid="smart-waitlist">
+                {t('smart.found.waitlist', { count: tt.waitlist })}
+              </li>
+            ) : null}
             {tt.mandates ? (
               <li data-testid="smart-mandates">
                 {t('smart.found.mandatesNote', { count: tt.mandates })}

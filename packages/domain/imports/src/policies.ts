@@ -283,6 +283,8 @@ export interface PlannedChild {
   levelId: string | null;
   groupId: string | null;
   groupName: string | null;
+  /** The waiting list on saving (the smart import: no group, and days or a place asked for). */
+  waitlist?: { weekdays: number[]; note: string };
 }
 
 export interface PlannedFamily {

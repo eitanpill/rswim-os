@@ -252,3 +252,70 @@ export function rowNote(sheet: SmartSheet, index: number, vertical: Vertical): s
   }
   return lines.length ? lines.join('\n') : null;
 }
+
+// ─── Stage ב׳ 2b: places that are filled on saving ───────────────────────────
+
+const WEEKDAY =
+  /(^|[\s,(/ו-])(?:יום\s*|ימי\s*|ב)?(ראשון|שני|שלישי|רביעי|חמישי|שישי)(?=$|[\s,)/.-])/g;
+const WEEKDAY_OF: Record<string, number> = {
+  ראשון: 0,
+  שני: 1,
+  שלישי: 2,
+  רביעי: 3,
+  חמישי: 4,
+  שישי: 5,
+};
+
+/** The weekdays a Hebrew text names ("מעדיפים שני או ברביעי" → [1, 3]), in week order, each once. */
+export function weekdaysIn(text: string): number[] {
+  const days = new Set<number>();
+  for (const m of text.matchAll(WEEKDAY)) days.add(WEEKDAY_OF[m[2] as string] as number);
+  return [...days].sort((a, b) => a - b);
+}
+
+/** What puts a child on the waiting list when saving: the days asked for, and the words they came in. */
+export interface RowWait {
+  weekdays: number[];
+  note: string;
+}
+
+const WAIT_PLACES: ReadonlySet<string> = new Set(['waitlist', 'preferredTime']);
+
+/**
+ * A row that waits for a place: a cell of a waiting-list or preferred-time column, or a fact Claude read of that kind.
+ * Only rows with no group (the caller checks) go on the list; one entry per child, with every day named.
+ */
+export function rowWait(sheet: SmartSheet, index: number, vertical: Vertical): RowWait | null {
+  const row = sheet.rows[index] ?? [];
+  const places = withElsewhere(
+    elsewhereByRules(sheet.headers, sheet.mapping, vertical),
+    sheet.aiElsewhere,
+    sheet.mapping,
+    vertical,
+  );
+  const texts: string[] = [];
+  for (const [col, place] of Object.entries(places)) {
+    const cell = (row[Number(col)] ?? '').trim();
+    if (cell && WAIT_PLACES.has(place)) texts.push(cell);
+  }
+  for (const f of sheet.rowFacts?.[String(index)] ?? [])
+    if (WAIT_PLACES.has(f.place) && !texts.includes(f.text)) texts.push(f.text);
+  if (texts.length === 0) return null;
+  const note = texts.join(' · ').slice(0, 300);
+  return { weekdays: weekdaysIn(note), note };
+}
+
+/**
+ * The level a row tells when its sheet has no level column: the first swimming-background column's cell (it is read
+ * against the school's levels like any level, and an unknown one stays a warning and in the note).
+ */
+export function rowLevel(sheet: SmartSheet, index: number, vertical: Vertical): string {
+  const places = withElsewhere(
+    elsewhereByRules(sheet.headers, sheet.mapping, vertical),
+    sheet.aiElsewhere,
+    sheet.mapping,
+    vertical,
+  );
+  const col = Object.entries(places).find(([, p]) => p === 'swimBackground')?.[0];
+  return col === undefined ? '' : (sheet.rows[index]?.[Number(col)] ?? '').trim();
+}
