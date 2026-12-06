@@ -286,6 +286,54 @@ describe('combineSheets and planSmart', () => {
       families: CTX,
     });
     expect(plan.totals.waitlist).toBe(1);
+    expect(plan.totals.ageDob).toBe(0);
+    const aged = planSmart(
+      [
+        sheet({
+          kind: 'families',
+          headers: ['שם הילד', 'טלפון', 'גיל', 'תאריך לידה'],
+          mapping: { 0: 'childFullName', 1: 'phone', 2: '', 3: 'childDob' },
+          rows: [
+            ['נועה', '0503333333', '7', ''],
+            ['יואב', '0503333334', '7', '1.1.2019'],
+          ],
+        }),
+      ],
+      { families: CTX },
+    );
+    expect(aged.totals.ageDob).toBe(1);
+    expect(aged.subscriptions).toEqual([]);
+    expect(aged.totals.paid).toBe(0);
+    const subs = planSmart(
+      [
+        sheet({
+          kind: 'families',
+          headers: ['שם הילד', 'טלפון', 'סוג מנוי', 'שולם'],
+          mapping: { 0: 'childFullName', 1: 'phone', 2: '', 3: '' },
+          rows: [
+            ['נועה', '0503333333', 'שנתי 2400', 'כן'],
+            ['יואב', '0503333334', 'שנתי  2400', ''],
+            ['דני', '0503333335', 'שנתי', 'כן'],
+            ['מאיה', '0503333338', 'שנתי 2500', ''],
+            ['רון', '0503333336', '350 ש"ח', ''],
+            ['גל', '0503333337', '', ''],
+          ],
+        }),
+      ],
+      { families: CTX },
+    );
+    expect(subs.subscriptions).toEqual([
+      { label: 'שנתי', children: 4, amountAgorot: 240000 },
+      { label: null, children: 1, amountAgorot: 35000 },
+    ]);
+    expect(subs.totals.paid).toBe(2);
+    const kids = aged.plans.families?.families.flatMap((f) => f.children) ?? [];
+    expect(kids.find((k) => k.firstName === 'נועה')).toMatchObject({
+      dob: '2019-06-01',
+      dobFromAge: true,
+    });
+    expect(kids.find((k) => k.firstName === 'יואב')).toMatchObject({ dob: '2019-01-01' });
+    expect(kids.find((k) => k.firstName === 'יואב')?.dobFromAge).toBeUndefined();
     expect(plan.plans.families?.families[0]?.children[0]?.waitlist).toEqual({
       weekdays: [1],
       note: 'ימי שני',

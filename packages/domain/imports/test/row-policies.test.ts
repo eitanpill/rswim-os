@@ -2,6 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { ContactTokens } from '../src/catalog-policies';
 import {
+  dobFromAge,
+  readAge,
+  rowAge,
+  rowPaid,
+  rowPlan,
   FACTS_PER_ROW,
   FACT_LENGTH,
   factSummary,
@@ -247,5 +252,62 @@ describe('the places filled on saving', () => {
     expect(rowLevel(s, 0, 'swim')).toBe('מתקדמת');
     expect(rowLevel(s, 9, 'swim')).toBe('');
     expect(rowLevel(sheet(), 0, 'swim')).toBe('');
+  });
+
+  it('reads an age the way it is written and turns it into an approximate birth date', () => {
+    expect(readAge('7')).toBe(7);
+    expect(readAge('בן 7 וחצי')).toBe(7.5);
+    expect(readAge('6.5')).toBe(6.5);
+    expect(readAge('0')).toBeNull();
+    expect(readAge('אין')).toBeNull();
+    expect(dobFromAge(7, '2026-12-06')).toBe('2019-06-01');
+    expect(dobFromAge(7.5, '2026-12-06')).toBe('2018-12-01');
+    expect(dobFromAge(4, '2027-01-15')).toBe('2022-07-01');
+    const a = sheet({
+      headers: ['שם הילד', 'טלפון', 'גיל'],
+      mapping: { 0: 'childFullName', 1: 'phone', 2: '' },
+      rows: [
+        ['נועה', '050', 'בת 8'],
+        ['יואב', '050', 'לא ידוע'],
+        ['דני', '050', ''],
+      ],
+      rowFacts: { 1: [{ place: 'age', text: 'בן 5' }], 2: [{ place: 'note', text: 'אחר' }] },
+    });
+    expect(rowAge(a, 0, 'swim')).toBe(8);
+    expect(rowAge(a, 1, 'swim')).toBe(5);
+    expect(rowAge(a, 2, 'swim')).toBeNull();
+    expect(rowAge(a, 9, 'swim')).toBeNull();
+  });
+
+  it('reads a subscription with its price, and a paid tick', () => {
+    const p = sheet({
+      headers: ['שם הילד', 'טלפון', 'סוג מנוי', 'מחיר מנוי', 'שולם'],
+      mapping: { 0: 'childFullName', 1: 'phone', 2: '', 3: '', 4: '' },
+      rows: [
+        ['נועה', '050', 'שנתי 2,400 ש"ח', '', 'כן'],
+        ['יואב', '050', '2 פעמים בשבוע', '', 'לא'],
+        ['דני', '050', '', '', ''],
+        ['רון', '050', 'כרטיסייה 12 שיעורים', '', 'V'],
+        ['גל', '050', 'חודשי 35 ₪', '', ''],
+      ],
+      rowFacts: {
+        1: [{ place: 'pricePlan', text: '350.50' }],
+        2: [{ place: 'paymentStatus', text: 'שולם' }],
+      },
+    });
+    expect(rowPlan(p, 0, 'swim')).toEqual({ label: 'שנתי', amountAgorot: 240000 });
+    expect(rowPlan(p, 1, 'swim')).toEqual({ label: '2 פעמים בשבוע', amountAgorot: 35050 });
+    expect(rowPlan(p, 2, 'swim')).toBeNull();
+    expect(rowPlan(p, 3, 'swim')).toEqual({ label: 'כרטיסייה 12 שיעורים', amountAgorot: null });
+    expect(rowPlan(p, 4, 'swim')).toEqual({ label: 'חודשי', amountAgorot: 3500 });
+    const onlyPrice = sheet({ ...p, rows: [['נועה', '050', '300', '400', '']] });
+    expect(rowPlan(onlyPrice, 0, 'swim')).toEqual({ label: null, amountAgorot: 30000 });
+    expect([0, 1, 2, 3, 4].map((i) => rowPaid(p, i, 'swim'))).toEqual([
+      true,
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 });

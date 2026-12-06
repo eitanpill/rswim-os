@@ -553,6 +553,12 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
                 {t('smart.found.waitlist', { count: tt.waitlist })}
               </li>
             ) : null}
+            {tt.ageDob ? (
+              <li data-testid="smart-age-dob">{t('smart.found.ageDob', { count: tt.ageDob })}</li>
+            ) : null}
+            {tt.paid ? (
+              <li data-testid="smart-paid">{t('smart.found.paid', { count: tt.paid })}</li>
+            ) : null}
             {tt.mandates ? (
               <li data-testid="smart-mandates">
                 {t('smart.found.mandatesNote', { count: tt.mandates })}
@@ -561,6 +567,25 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
             {tt.balanceAgorot ? (
               <li>
                 {t('smart.found.balance')} <Money agorot={agorot(tt.balanceAgorot)} />
+              </li>
+            ) : null}
+            {(plan.subscriptions ?? []).length ? (
+              <li data-testid="smart-subscriptions">
+                {t('smart.found.subscriptions')}
+                <ul className="ms-4 list-disc">
+                  {(plan.subscriptions ?? []).map((sub, i) => (
+                    <li key={i}>
+                      {sub.label ?? t('smart.found.subscriptionNoName')} ·{' '}
+                      {t('smart.found.subscriptionChildren', { count: sub.children })}
+                      {sub.amountAgorot !== null ? (
+                        <>
+                          {' · '}
+                          <Money agorot={agorot(sub.amountAgorot)} />
+                        </>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
               </li>
             ) : null}
             {tt.skippedRows ? (

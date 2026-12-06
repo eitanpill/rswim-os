@@ -180,7 +180,12 @@ stages fill their places. Stage ב׳ 2b fills the first places: a child with no 
 place (a waiting-list or preferred-time column, or such a fact) goes on the waiting list on saving (`rowWait`,
 `weekdaysIn`, `PlannedChild.waitlist`; the program of its level, else the school's first active one; shown on the
 review screen as `totals.waitlist`), and a sheet with no level column reads the level from a swimming-background
-column (`rowLevel`). Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+column (`rowLevel`). Stage ב׳ 2c: a child with an age and no birth date (an age column, or an age fact) gets an
+approximate birth date, the middle of the year it could have been born in (`rowAge`, `dobFromAge`,
+`PlannedChild.dobFromAge`, `totals.ageDob`); the age as written stays in the note. The review screen also lists the subscriptions the
+files name (`rowPlan`, `subscriptionsOf`, `SmartPlan.subscriptions`: name, children, the price most were written with)
+and counts the families marked paid (`rowPaid`, `totals.paid`); both stay in the family's note and billing is not
+touched (no per-child plan exists: a price comes from the group's program). Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new

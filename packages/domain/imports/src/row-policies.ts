@@ -319,3 +319,95 @@ export function rowLevel(sheet: SmartSheet, index: number, vertical: Vertical): 
   const col = Object.entries(places).find(([, p]) => p === 'swimBackground')?.[0];
   return col === undefined ? '' : (sheet.rows[index]?.[Number(col)] ?? '').trim();
 }
+
+/**
+ * A child's age as a row tells it with no birth date (an age column's cell, or an age fact Claude read): "7", "7.5",
+ * "בן 7", "7 וחצי". Ages from 1 to 99; anything else is null.
+ */
+export function rowAge(sheet: SmartSheet, index: number, vertical: Vertical): number | null {
+  for (const t of placeTexts(sheet, index, vertical, 'age')) {
+    const age = readAge(t);
+    if (age !== null) return age;
+  }
+  return null;
+}
+
+/** The first number in the text as an age (a half from "וחצי" or ".5"), within 1–99. */
+export function readAge(text: string): number | null {
+  const m = /(\d{1,2})(?:[.,](\d))?/.exec(text);
+  if (!m) return null;
+  const half = m[2] !== undefined ? Number(m[2]) / 10 : /וחצי/.test(text) ? 0.5 : 0;
+  const age = Number(m[1]) + half;
+  return age >= 1 && age < 100 ? age : null;
+}
+
+/**
+ * An approximate birth date from an age on `today` (YYYY-MM-DD): the middle of the year the child could have been
+ * born in, on the first of its month. A child of 7 on 2026-12-06 was born between 2018-12-07 and 2019-12-06: 2019-06-01.
+ */
+export function dobFromAge(age: number, today: string): string {
+  const [y, m] = today.split('-').map(Number) as [number, number];
+  const months = y * 12 + (m - 1) - Math.round(age * 12) - 6;
+  return `${Math.floor(months / 12)}-${String((months % 12) + 1).padStart(2, '0')}-01`;
+}
+
+/** Every text a row gives for one place: its place columns' cells, then the facts Claude read for it. */
+function placeTexts(
+  sheet: SmartSheet,
+  index: number,
+  vertical: Vertical,
+  place: ImportDestination,
+): string[] {
+  const row = sheet.rows[index] ?? [];
+  const places = withElsewhere(
+    elsewhereByRules(sheet.headers, sheet.mapping, vertical),
+    sheet.aiElsewhere,
+    sheet.mapping,
+    vertical,
+  );
+  const texts = Object.entries(places)
+    .filter(([, p]) => p === place)
+    .map(([col]) => (row[Number(col)] ?? '').trim())
+    .filter(Boolean);
+  for (const f of sheet.rowFacts?.[String(index)] ?? [])
+    if (f.place === place && !texts.includes(f.text)) texts.push(f.text);
+  return texts;
+}
+
+export interface RowPlan {
+  /** The plan's words without the price ("שנתי", "פעמיים בשבוע"); null when the file gave only a price. */
+  label: string | null;
+  /** A price written with it or in its own column, in agorot. */
+  amountAgorot: number | null;
+}
+
+const PRICE = /(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\s*(?:₪|ש"ח|ש״ח|שח|nis|ils)?/i;
+
+/**
+ * The subscription a row tells (a price-plan column, or such a fact): its words, and a price (100 shekels or more, or 10 or more with ₪ or ש"ח)
+ * written in it or in another price-plan cell. Null when the row tells none.
+ */
+export function rowPlan(sheet: SmartSheet, index: number, vertical: Vertical): RowPlan | null {
+  const texts = placeTexts(sheet, index, vertical, 'pricePlan');
+  if (texts.length === 0) return null;
+  let label: string | null = null;
+  let amountAgorot: number | null = null;
+  for (const t of texts) {
+    const m = PRICE.exec(t);
+    const shekels = m ? Number((m[1] as string).replace(/,/g, '')) : 0;
+    const marked = m !== null && /(₪|ש"ח|ש״ח|שח|nis|ils)\s*$/i.test(m[0]);
+    if (m && (shekels >= 100 || (marked && shekels >= 10))) {
+      amountAgorot ??= Math.round(Number(m[0].replace(/[^\d.]/g, '')) * 100);
+      const rest = t.replace(m[0], '').replace(/\s+/g, ' ').trim();
+      if (rest) label ??= rest;
+    } else label ??= t;
+  }
+  return { label, amountAgorot };
+}
+
+const PAID_YES = /^(כן|v|✓|✔|x|שולם|שילם|שילמה|שילמו|paid|yes|true|1)$/i;
+
+/** Whether the row marks this month or the registration as paid (a payment-status cell or fact that says yes). */
+export function rowPaid(sheet: SmartSheet, index: number, vertical: Vertical): boolean {
+  return placeTexts(sheet, index, vertical, 'paymentStatus').some((t) => PAID_YES.test(t.trim()));
+}

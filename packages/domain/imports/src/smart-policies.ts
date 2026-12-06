@@ -6,7 +6,18 @@
  */
 import { sheetGroupText } from './setup-policies';
 import { isContact } from './layout-policies';
-import { rowLevel, rowNote, rowWait, type RowFact, type RowWait } from './row-policies';
+import {
+  dobFromAge,
+  rowAge,
+  rowLevel,
+  rowNote,
+  rowPaid,
+  rowPlan,
+  rowWait,
+  type RowFact,
+  type RowPlan,
+  type RowWait,
+} from './row-policies';
 import {
   IMPORT_FIELDS,
   SHEET_NAME_HINTS,
@@ -325,12 +336,23 @@ export interface SmartMerge extends Merge {
 export function combineSheets(
   kind: ImportKind,
   sheets: readonly SmartSheet[],
-): { rows: string[][]; mapping: ImportMapping; refs: SheetRef[]; waits: (RowWait | null)[] } {
+): {
+  rows: string[][];
+  mapping: ImportMapping;
+  refs: SheetRef[];
+  waits: (RowWait | null)[];
+  ages: (number | null)[];
+  plans: (RowPlan | null)[];
+  paid: boolean[];
+} {
   const fields = IMPORT_FIELDS[kind];
   const mapping: ImportMapping = Object.fromEntries(fields.map((f, i) => [String(i), f]));
   const rows: string[][] = [];
   const refs: SheetRef[] = [];
   const waits: (RowWait | null)[] = [];
+  const ages: (number | null)[] = [];
+  const plans: (RowPlan | null)[] = [];
+  const paid: boolean[] = [];
   const vertical = sheets.some((s) => s.kind === 'divers') ? 'freediving' : 'swim';
   for (const sheet of sheets) {
     if (sheet.kind !== kind || missingFields(kind, sheet.mapping).length) continue;
@@ -359,9 +381,14 @@ export function combineSheets(
       // A child with no group who asked for days or a place goes on the waiting list on saving.
       const group = colOf.has('group') ? (r[colOf.get('group') as number] ?? '').trim() : named;
       waits.push(kind === 'families' && !group ? rowWait(sheet, i, vertical) : null);
+      // An age with no birth date becomes an approximate birth date on saving (the note keeps the age as written).
+      ages.push(kind === 'families' ? rowAge(sheet, i, vertical) : null);
+      // The subscription and the "paid" tick are shown to the owner and kept in the note; billing is not touched.
+      plans.push(rowPlan(sheet, i, vertical));
+      paid.push(rowPaid(sheet, i, vertical));
     });
   }
-  return { rows, mapping, refs, waits };
+  return { rows, mapping, refs, waits, ages, plans, paid };
 }
 
 /** A combined row number (as the plan reports it, data from 2) back to its sheet and row. */
@@ -377,12 +404,60 @@ export interface SmartSheetSummary {
   missing: ImportField[];
 }
 
+export interface SubscriptionSummary {
+  /** The plan's words as most rows wrote them; null for a price written with no words. */
+  label: string | null;
+  children: number;
+  amountAgorot: number | null;
+}
+
+/** The subscriptions of a families plan: one line per plan name (case and spaces aside), most children first. */
+export function subscriptionsOf(
+  families: readonly { children: readonly { row: number }[] }[],
+  plans: readonly (RowPlan | null)[],
+): SubscriptionSummary[] {
+  const by = new Map<string, { labels: string[]; amounts: number[]; children: number }>();
+  for (const fam of families)
+    for (const child of fam.children) {
+      const p = plans[child.row - 2];
+      if (!p) continue;
+      const key = (p.label ?? '').toLowerCase().replace(/\s+/g, ' ');
+      const entry = by.get(key) ?? { labels: [], amounts: [], children: 0 };
+      if (p.label) entry.labels.push(p.label);
+      if (p.amountAgorot !== null) entry.amounts.push(p.amountAgorot);
+      entry.children += 1;
+      by.set(key, entry);
+    }
+  return [...by.values()]
+    .map((e) => ({
+      label: mostCommon(e.labels),
+      children: e.children,
+      amountAgorot: mostCommon(e.amounts),
+    }))
+    .sort((a, b) => b.children - a.children);
+}
+
+function mostCommon<T>(values: readonly T[]): T | null {
+  const counts = new Map<T, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let best: T | null = null;
+  let n = 0;
+  for (const [v, c] of counts)
+    if (c > n) {
+      best = v;
+      n = c;
+    }
+  return best;
+}
+
 export interface SmartPlan {
   plans: Partial<Record<ImportKind, ImportPlan>>;
   refs: Partial<Record<ImportKind, SheetRef[]>>;
   issues: SmartIssue[];
   merges: SmartMerge[];
   sheets: SmartSheetSummary[];
+  /** The subscriptions the files name, with how many children and the price most of them were written with. */
+  subscriptions: SubscriptionSummary[];
   totals: {
     families: number;
     /** Of the families, those that join one already in the system. */
@@ -390,6 +465,10 @@ export interface SmartPlan {
     children: number;
     /** Children who go on the waiting list (no group, days or a place asked for). */
     waitlist: number;
+    /** Children whose birth date is approximate, from an age in the file. */
+    ageDob: number;
+    /** Families the files mark as paid (this month or the registration); a mark only, no money is recorded. */
+    paid: number;
     divers: number;
     staff: number;
     /** Standing orders at the processor that join families (their families sign nothing new). */
@@ -422,6 +501,8 @@ export function planSmart(
   const refs: SmartPlan['refs'] = {};
   const issues: SmartIssue[] = [];
   const merges: SmartMerge[] = [];
+  let subscriptions: SubscriptionSummary[] = [];
+  let paid = 0;
   const summaries: SmartSheetSummary[] = sheets.map((s) => ({
     key: s.key,
     kind: s.kind,
@@ -444,9 +525,18 @@ export function planSmart(
       for (const child of fam.children) {
         const wait = combined.waits[child.row - 2];
         if (wait && !child.groupId) child.waitlist = wait;
+        const age = combined.ages[child.row - 2];
+        if (age != null && !child.dob) {
+          child.dob = dobFromAge(age, ctx.today);
+          child.dobFromAge = true;
+        }
       }
     plans[kind] = plan;
     refs[kind] = combined.refs;
+    if (kind === 'families') {
+      subscriptions = subscriptionsOf(plan.families, combined.plans);
+      paid = plan.families.filter((f) => f.rows.some((r) => combined.paid[r - 2])).length;
+    }
     for (const i of plan.issues) {
       const at = refOf(combined.refs, i.row);
       issues.push({ ...i, sheet: at.sheet, row: at.row });
@@ -468,6 +558,7 @@ export function planSmart(
     issues,
     merges,
     sheets: summaries,
+    subscriptions,
     totals: {
       families: plans.families?.records ?? 0,
       linked: plans.families?.linked ?? 0,
@@ -476,6 +567,11 @@ export function planSmart(
         (a, f) => a + f.children.filter((c) => c.waitlist).length,
         0,
       ),
+      ageDob: (plans.families?.families ?? []).reduce(
+        (a, f) => a + f.children.filter((c) => c.dobFromAge).length,
+        0,
+      ),
+      paid,
       divers: plans.divers?.records ?? 0,
       staff: plans.staff?.records ?? 0,
       mandates: plans.mandates?.records ?? 0,
