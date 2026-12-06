@@ -36,6 +36,7 @@ import {
 import { openSetup, removeSetup, setupIssues, setupKnown } from './setup';
 import { planSetup, type SetupPlan } from './setup-policies';
 import { syncChanges, type SyncChanges } from './sync-policies';
+import { learnFrom, type Learned, type TaughtSheet } from './learn-policies';
 
 const PROVIDER = 'files';
 
@@ -134,6 +135,20 @@ export async function listSmartImports(tx: Tx, limit = 20): Promise<SmartRun[]> 
         and status <> 'failed' order by created_at desc limit ${limit}`,
   );
   return r.map(toSmart);
+}
+
+/**
+ * What the owner's corrections of earlier smart imports teach (stage ב׳ 5): the sheets she corrected and saved, or
+ * saved and took back (her correction still stands), newest first.
+ */
+export async function learnedFromImports(tx: Tx): Promise<Learned> {
+  const r = await rows<{ sheets: TaughtSheet[] | null }>(
+    tx,
+    sql`select source->'sheets' as sheets from import_runs
+        where provider = ${PROVIDER} and kind = 'smart' and status in ('succeeded', 'undone')
+        order by coalesce(committed_at, created_at) desc limit 30`,
+  );
+  return learnFrom(r.flatMap((x) => x.sheets ?? []));
 }
 
 /** The newest saved smart import that read a shared Google sheet: the sheet the owner can read again. */

@@ -68,6 +68,8 @@ export interface SmartSheet {
   rowsRead?: number;
   /** The headers that told the rules what the sheet is. */
   matched: string[];
+  /** What was read the way the owner corrected an earlier import (stage ב׳ 5): the kind, and these headers. */
+  taught?: { kind: boolean; headers: string[] };
 }
 
 /** Fields that only a kind has: finding them says more than a name or a phone column, which every kind has. */
@@ -296,8 +298,10 @@ export function correctSheet(
   columns: Record<string, string> | null,
 ): SmartSheet {
   const width = sheet.headers.length;
+  // What the owner says now is hers: nothing on it was taught any more.
+  const { taught: _taught, ...own } = sheet;
   if (kind === 'skip') {
-    return { ...sheet, kind, by: 'owner', mapping: cleanEmpty(width) };
+    return { ...own, kind, by: 'owner', mapping: cleanEmpty(width) };
   }
   const mapping =
     kind !== sheet.kind
@@ -305,7 +309,7 @@ export function correctSheet(
       : columns === null
         ? sheet.mapping
         : cleanMapping(kind, width, columns);
-  return { ...sheet, kind, by: 'owner', mapping };
+  return { ...own, kind, by: 'owner', mapping };
 }
 
 const cleanEmpty = (width: number): ImportMapping =>

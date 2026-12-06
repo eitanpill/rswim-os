@@ -16,6 +16,8 @@ export default defineConfig({
         'src/layout-policies.ts',
         'src/catalog-policies.ts',
         'src/row-policies.ts',
+        'src/sync-policies.ts',
+        'src/learn-policies.ts',
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

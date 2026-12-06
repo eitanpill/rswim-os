@@ -15,6 +15,7 @@ import {
   createSmartDraft,
   discardSmartImport,
   familiesFromLink,
+  learnedFromImports,
   lastSheetImport,
   getSmartImport,
   importMandates,
@@ -1008,5 +1009,10 @@ describe('reading the same sheet again (stage ב׳ 4)', () => {
       'שמש',
     ]);
     expect((await owner((tx) => lastSheetImport(tx)))?.id).toBe(first);
+  });
+  it('learns from what the owner corrected (stage ב׳ 5)', async () => {
+    const learned = await owner((tx) => learnedFromImports(tx));
+    expect(learned.columns.get('families')?.get('הערה פנימית')).toBe('');
+    expect(learned.sheets.get('הערה פנימית|טלפון|שם הורה|שם הילד')).toBe('families');
   });
 });
