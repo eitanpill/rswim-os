@@ -6,6 +6,7 @@
  */
 import { sheetGroupText } from './setup-policies';
 import { isContact } from './layout-policies';
+import type { RowFact } from './row-policies';
 import {
   IMPORT_FIELDS,
   SHEET_NAME_HINTS,
@@ -50,6 +51,10 @@ export interface SmartSheet {
   why: string | null;
   /** Claude's places in the system for columns that are no field of the kind (see `withElsewhere`). */
   aiElsewhere?: Record<string, string>;
+  /** What single rows told beyond the columns (Claude reading every row, contacts as tokens), by row index. */
+  rowFacts?: Record<string, RowFact[]>;
+  /** How many of its rows Claude read (the rest were past the upload's limit or its time); unset when none went. */
+  rowsRead?: number;
   /** The headers that told the rules what the sheet is. */
   matched: string[];
 }

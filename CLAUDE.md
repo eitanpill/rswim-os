@@ -169,7 +169,12 @@ to a parent's name is the child, a list with no headers reads child then parent)
 (`IMPORT_CATALOG` in `@rswim/contracts`, `catalog-policies.ts`): a column that is no field of the sheet's kind (a
 subscription type, a paid tick, a health declaration, an age) is placed by its header or by Claude (`elsewhere`) and
 shown on the sheet as filled now or in a coming stage; `ContactTokens` turns phones, emails and ID numbers into
-tokens (`[phone#1]`, the same across sheets) before anything goes to Claude. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+tokens (`[phone#1]`, the same across sheets) before anything goes to Claude. Claude then reads every row (stage ב׳ 1b, `row-policies.ts`,
+`ClaudeRowReader` in `rows-ai.ts`, `FakeRowReader` with `RSWIM_IMPORT_AI_FAKE=1`): sheets of people with a column no
+field takes, or a notes or group column, go in batches of 40 tokenised rows, six calls at once for at most 40 seconds
+of the upload (1,500 rows at most); each row's facts (a note split by place: a form it waits for, a preferred day, a
+subscription) come back with the tokens put back, sit on the sheet (`rowFacts`, `rowsRead`) for the owner to review,
+and are dropped with the rows on saving until the coming stages fill their places. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new

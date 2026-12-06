@@ -13,6 +13,12 @@ import {
   readSheetByRules,
   withVerdict,
   destinationsFor,
+  rowBatches,
+  rowFactsFrom,
+  withRowFacts,
+  ContactTokens,
+  type RowBatch,
+  type RowReadingIn,
   type NamedTable,
   type SmartSheet,
   type Table,
@@ -20,10 +26,13 @@ import {
 import { aiAllowed, recordAiUsage } from '@rswim/domain-platform';
 import {
   ClaudeColumnSuggester,
+  ClaudeRowReader,
   ClaudeSheetReader,
+  FakeRowReader,
   FakeSheetReader,
   trackUsage,
   type ColumnSuggester,
+  type RowReader,
   type SheetReader,
 } from '@rswim/integrations';
 import { withSession } from './db';
@@ -94,6 +103,13 @@ export async function readSmartUpload(
   vertical: 'swim' | 'freediving',
   files: { fileName: string; sheets: NamedTable[] }[],
 ): Promise<SmartSheet[]> {
+  return readRows(vertical, await readSheets(vertical, files));
+}
+
+async function readSheets(
+  vertical: 'swim' | 'freediving',
+  files: { fileName: string; sheets: NamedTable[] }[],
+): Promise<SmartSheet[]> {
   const kinds = SMART_KINDS_BY_VERTICAL[vertical];
   let n = 0;
   const read = files.flatMap((f) =>
@@ -147,6 +163,65 @@ export async function readSmartUpload(
   } catch {
     // Claude unreachable or refusing: the rules' reading stands, and the owner corrects it on the next screen.
     return read.map((r) => r.sheet);
+  } finally {
+    if (usage.length > 0)
+      await withSession((tx, ctx) => recordAiUsage(tx, ctx.orgId, 'import_sheets', usage));
+  }
+}
+
+// ─── Every row (the import brain, stage ב׳ 1b) ──────────────────────────────
+
+/** Claude reads the rows with ANTHROPIC_API_KEY; RSWIM_IMPORT_AI_FAKE=1 uses the stand-in. */
+export function rowReader(): RowReader | null {
+  if (process.env.RSWIM_IMPORT_AI_FAKE === '1') return new FakeRowReader();
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  return apiKey ? new ClaudeRowReader({ apiKey }) : null;
+}
+
+/** Calls at once, and how long the upload waits for rows before it shows the owner what was read. */
+const ROW_CALLS_AT_ONCE = 6;
+const ROW_TIME_MS = 40_000;
+
+/**
+ * Claude reads every row of the sheets that hold people and have columns no field takes (Pit's decision 2026-12-06):
+ * phones, emails and ID numbers are tokens before anything is sent (`ContactTokens`, one per upload), and the facts
+ * come back with the owner's own values. The batches run a few at a time until the time is up; what was not read is
+ * shown as such. Without Claude, past the month's allowance or on a failure, the sheets stay as the columns read them.
+ */
+async function readRows(
+  vertical: 'swim' | 'freediving',
+  sheets: SmartSheet[],
+): Promise<SmartSheet[]> {
+  const reader = rowReader();
+  if (!reader) return sheets;
+  const tokens = new ContactTokens();
+  const { batches } = rowBatches(sheets, tokens, vertical);
+  if (batches.length === 0) return sheets;
+  if (!(await withSession((tx) => aiAllowed(tx)))) return sheets;
+  const places = Object.fromEntries(
+    destinationsFor(vertical).map((d) => [d, IMPORT_CATALOG[d].about]),
+  );
+  const business = vertical === 'freediving' ? 'freediving club' : 'swim school';
+  const usage: ClaudeUsage[] = [];
+  const done: RowBatch[] = [];
+  const readings: RowReadingIn[] = [];
+  const until = Date.now() + ROW_TIME_MS;
+  let next = 0;
+  const work = async () => {
+    while (next < batches.length && Date.now() < until) {
+      const batch = batches[next++] as RowBatch;
+      try {
+        const got = await trackUsage(usage, () => reader.read({ business, places, batch }));
+        readings.push(...got);
+        done.push(batch);
+      } catch {
+        // This batch stays unread; the owner sees how many rows were read.
+      }
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: ROW_CALLS_AT_ONCE }, work));
+    return withRowFacts(sheets, rowFactsFrom(readings, done, tokens, vertical), done);
   } finally {
     if (usage.length > 0)
       await withSession((tx, ctx) => recordAiUsage(tx, ctx.orgId, 'import_sheets', usage));

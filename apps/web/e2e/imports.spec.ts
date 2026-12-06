@@ -164,8 +164,8 @@ test('AC: the smart import reads several files and brings everyone in together',
         name: 'wednesday.csv',
         mimeType: 'text/csv',
         buffer: csv([
-          ['טלפון', 'שם הילד'],
-          [p1, 'יואב חכמה'],
+          ['טלפון', 'שם הילד', 'הערות'],
+          [p1, 'יואב חכמה', 'כרטיסייה 10, מעדיפים שלישי'],
         ]),
       },
       {
@@ -192,6 +192,10 @@ test('AC: the smart import reads several files and brings everyone in together',
   await expect(page.getByTestId('smart-summary')).toContainText('3 ילדים');
   await expect(page.getByTestId('smart-summary')).toContainText('איש צוות אחד');
   await expect(page.getByTestId('smart-kind-select-s4')).toHaveValue('skip');
+  // The brain read the rows too (contacts as tokens): the note in Yoav's row, shown to the owner before saving.
+  await expect(
+    page.getByTestId('smart-sheet-s2').getByTestId('smart-sheet-rowfacts'),
+  ).toContainText('כרטיסייה 10');
 
   // The owner decides the team file is not for now.
   await page.getByTestId('smart-kind-select-s3').selectOption('skip');
