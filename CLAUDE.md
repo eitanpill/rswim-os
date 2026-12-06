@@ -192,7 +192,14 @@ different birth date or level keeps the first and is shown (`conflictDob`, `conf
 the child in both (`alsoGroups`, `secondGroup`). Two new families with the same child (its first and last name, and
 its birth date or its group; a name alone is not enough) are one family whose parents were each written with their own
 phone: the second family's parent becomes the second parent (`merges` why `child`, key `child:<row>`, issue
-`mergedByChild`), the owner can keep them apart, and the brain asks about it like a join by name. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+`mergedByChild`), the owner can keep them apart, and the brain asks about it like a join by name. Stage ב׳ 4 reads the same
+Google sheet again: a draft keeps its link (`import_runs.source.link`), and the import screen offers the newest saved
+one (`lastSheetImport`, `SmartResync`, `resyncSmartImportAction`) to read again; every tab is read afresh with the
+owner's corrections from that read (`carryCorrections` in `sync-policies.ts`: her columns where the headers did not
+change, else only the kind), into a new draft (`source.syncOf`) whose review screen says what changed (`syncChanges`,
+`SmartSync`): new families, new children in families already in, and the families earlier reads of that link brought in
+or joined (`created.households` and `source.seen`, `familiesFromLink`; an undone read counts for nothing) that the sheet
+no longer has, shown only, nobody is removed. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new

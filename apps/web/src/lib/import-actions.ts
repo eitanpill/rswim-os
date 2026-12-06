@@ -18,6 +18,7 @@ import { DomainError, toDomainError } from '@rswim/domain-core';
 import { confirmCopilotAction, dismissCopilotAction } from '@rswim/domain-copilot';
 import {
   askImportQuestions,
+  carryCorrections,
   closeImportQuestions,
   CommitInput,
   commitImport,
@@ -54,6 +55,7 @@ import { runForm } from './forms';
 import { readSmartUpload, suggestMapping } from './imports';
 import { requestOrigin } from './payments';
 import { getSession } from './auth/session';
+import { withSession } from './db';
 
 const Base = z.enum(['/admin/import', '/dive/import']);
 const base = (fd: FormData) => Base.catch('/admin/import').parse(fd.get('base'));
@@ -200,7 +202,7 @@ async function readSmartSources(fd: FormData) {
       sheets: await fetchWorkbook(link),
     });
   }
-  return out;
+  return { sources: out, link: link || null };
 }
 
 export async function uploadSmartImportAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -208,8 +210,11 @@ export async function uploadSmartImportAction(_: FormState, fd: FormData): Promi
   const session = await getSession();
   let sheets: SmartSheet[];
   let fileNames: string[];
+  let link: string | null;
   try {
-    const sources = await readSmartSources(fd);
+    const read = await readSmartSources(fd);
+    const sources = read.sources;
+    link = read.link;
     fileNames = sources.map((s) => s.fileName);
     sheets = await readSmartUpload(session?.vertical ?? 'swim', sources);
   } catch (e) {
@@ -222,8 +227,52 @@ export async function uploadSmartImportAction(_: FormState, fd: FormData): Promi
     fd,
     z.object({}),
     async (tx, ctx) => {
-      const id = await createSmartDraft(tx, ctx, { fileNames, sheets });
+      const id = await createSmartDraft(tx, ctx, { fileNames, sheets, link });
       // What the plan guessed goes to the owner as questions (here and on her WhatsApp).
+      await askImportQuestions(tx, ctx, id);
+      return id;
+    },
+    { redirectTo: (id) => `${to}/${id}` },
+  );
+}
+
+/**
+ * Reads the Google sheet of a saved import again (stage ב׳ 4): every tab afresh, with the owner's corrections from
+ * that read, into a new draft whose review screen says what changed. Nothing is saved until she saves it.
+ */
+export async function resyncSmartImportAction(_: FormState, fd: FormData): Promise<FormState> {
+  const t = await getTranslations();
+  const session = await getSession();
+  const importId = z.uuid().safeParse(fd.get('importId'));
+  const earlier = importId.success
+    ? await withSession((tx) => getSmartImport(tx, importId.data))
+    : null;
+  if (!earlier?.link || earlier.status !== 'succeeded') {
+    return { ok: false, errors: {}, message: t('common.errors.notFound') };
+  }
+  const link = earlier.link;
+  let sheets: SmartSheet[];
+  try {
+    const fresh = await readSmartUpload(session?.vertical ?? 'swim', [
+      { fileName: 'Google Sheets', sheets: await fetchWorkbook(link) },
+    ]);
+    sheets = carryCorrections(fresh, earlier.sheets);
+  } catch (e) {
+    const de = toDomainError(e);
+    if (!de) throw e;
+    return { ok: false, errors: {}, message: t(de.code, de.params) };
+  }
+  const to = base(fd);
+  return runForm(
+    fd,
+    z.object({}),
+    async (tx, ctx) => {
+      const id = await createSmartDraft(tx, ctx, {
+        fileNames: ['Google Sheets'],
+        sheets,
+        link,
+        syncOf: earlier.id,
+      });
       await askImportQuestions(tx, ctx, id);
       return id;
     },

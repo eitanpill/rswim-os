@@ -6996,6 +6996,21 @@
         "place": "{place}: {count, plural, one {in one row} other {in # rows}}",
         "example": "Row {row}: {text}",
         "note": "Phones, emails and ID numbers were not sent to Claude. What has no place of its own yet is kept in the notes, and only after you approve."
+      },
+      "resync": {
+        "title": "Read the sheet again",
+        "hint": "The sheet you linked was last read on {when}. If you updated it since, Claude reads it again with the corrections you made and shows what changed before anything is saved.",
+        "submit": "Read again and show what changed"
+      },
+      "sync": {
+        "title": "What changed since the read on {when}",
+        "titleNoDate": "What changed since the last read",
+        "newFamilies": "{count, plural, one {One new family} other {# new families}} ({children, plural, one {one child} other {# children}})",
+        "addedChildren": "{count, plural, one {One new child} other {# new children}} {families, plural, one {in a family already in} other {in # families already in}}",
+        "stillThere": "{count, plural, one {One family is already in} other {# families are already in}}: they are not doubled",
+        "nothing": "Nothing new in the sheet.",
+        "gone": "{count, plural, one {One family that was in the sheet is no longer there} other {# families that were in the sheet are no longer there}}:",
+        "goneHint": "Nobody is removed. If they left, handle it from the family's page."
       }
     }
   },

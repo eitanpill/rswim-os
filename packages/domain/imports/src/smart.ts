@@ -35,6 +35,7 @@ import {
 } from './smart-policies';
 import { openSetup, removeSetup, setupIssues, setupKnown } from './setup';
 import { planSetup, type SetupPlan } from './setup-policies';
+import { syncChanges, type SyncChanges } from './sync-policies';
 
 const PROVIDER = 'files';
 
@@ -46,6 +47,12 @@ export interface SmartRun {
   status: string;
   fileName: string | null;
   sheets: SmartSheet[];
+  /** The shared Google sheet it read, kept so the owner can read the same sheet again (stage ב׳ 4). */
+  link: string | null;
+  /** A read again of the same sheet: the import whose read it repeats. */
+  syncOf: string | null;
+  /** Families already in that a saved import's rows joined (with `created.households`: what it read). */
+  seen: string[];
   /** Joinings the owner undid (`Merge.key`). */
   keepApart: string[];
   /** Groups the owner said not to open (`PlannedGroup.key`). */
@@ -67,6 +74,9 @@ interface SmartRow {
   fileName: string | null;
   source: {
     sheets?: SmartSheet[];
+    link?: string;
+    syncOf?: string;
+    seen?: string[];
     keepApart?: string[];
     setupOff?: string[];
     noStaff?: string[];
@@ -89,6 +99,9 @@ function toSmart(r: SmartRow): SmartRun {
     status: r.status,
     fileName: r.fileName,
     sheets: r.source?.sheets ?? [],
+    link: r.source?.link ?? null,
+    syncOf: r.source?.syncOf ?? null,
+    seen: r.source?.seen ?? [],
     keepApart: r.source?.keepApart ?? [],
     setupOff: r.source?.setupOff ?? [],
     noStaff: r.source?.noStaff ?? [],
@@ -121,6 +134,61 @@ export async function listSmartImports(tx: Tx, limit = 20): Promise<SmartRun[]> 
         and status <> 'failed' order by created_at desc limit ${limit}`,
   );
   return r.map(toSmart);
+}
+
+/** The newest saved smart import that read a shared Google sheet: the sheet the owner can read again. */
+export async function lastSheetImport(tx: Tx): Promise<SmartRun | null> {
+  const [r] = await rows<SmartRow>(
+    tx,
+    sql`select ${COLUMNS} from import_runs where provider = ${PROVIDER} and status = 'succeeded'
+        and source ? 'link' order by committed_at desc limit 1`,
+  );
+  return r ? toSmart(r) : null;
+}
+
+/**
+ * The families earlier saved reads of the same sheet brought in or joined, that are still in the system, by name.
+ * A read that was taken back counts for nothing.
+ */
+export async function familiesFromLink(
+  tx: Tx,
+  link: string,
+): Promise<{ id: string; name: string }[]> {
+  return rows<{ id: string; name: string }>(
+    tx,
+    sql`select h.id, h.display_name as name from households h
+        where h.id::text in (
+          select jsonb_array_elements_text(coalesce(created->'households', '[]'::jsonb) || coalesce(source->'seen', '[]'::jsonb))
+          from import_runs where provider = ${PROVIDER} and status = 'succeeded' and source->>'link' = ${link})
+        order by h.display_name`,
+  );
+}
+
+export interface SmartSync extends Omit<SyncChanges, 'gone'> {
+  /** The earlier read it repeats, and when it was saved. */
+  since: Date | null;
+  /** Families the earlier reads had that the sheet no longer has (nothing is removed). */
+  gone: { id: string; name: string }[];
+}
+
+/** What changed since the sheet was last read, for a draft that reads it again. */
+async function syncOf(tx: Tx, run: SmartRun, plan: SmartPlan): Promise<SmartSync | null> {
+  if (!run.syncOf || !run.link) return null;
+  const earlier = await familiesFromLink(tx, run.link);
+  const changes = syncChanges(
+    plan.plans.families?.families ?? [],
+    earlier.map((f) => f.id),
+  );
+  const names = new Map(earlier.map((f) => [f.id, f.name]));
+  const [prev] = await rows<{ at: string | Date | null }>(
+    tx,
+    sql`select committed_at as at from import_runs where id = ${run.syncOf}`,
+  );
+  return {
+    ...changes,
+    since: date(prev?.at ?? null),
+    gone: changes.gone.map((id) => ({ id, name: names.get(id) as string })),
+  };
 }
 
 /**
@@ -171,11 +239,11 @@ async function planDraft(tx: Tx, run: SmartRun) {
 export async function previewSmartImport(
   tx: Tx,
   id: string,
-): Promise<{ run: SmartRun; plan: SmartPlan; setup: SetupPlan | null }> {
+): Promise<{ run: SmartRun; plan: SmartPlan; setup: SetupPlan | null; sync: SmartSync | null }> {
   const run = await getSmartImport(tx, id);
   if (!run || run.status !== 'draft') throw new DomainError('common.errors.notFound');
   const { plan, setup } = await planDraft(tx, run);
-  return { run, plan, setup };
+  return { run, plan, setup, sync: await syncOf(tx, run, plan) };
 }
 
 export const SetupChoiceInput = z.object({
@@ -208,7 +276,12 @@ export async function setupChoice(tx: Tx, input: SetupChoiceInput): Promise<void
 export async function createSmartDraft(
   tx: Tx,
   ctx: ServiceContext,
-  input: { fileNames: string[]; sheets: SmartSheet[] },
+  input: {
+    fileNames: string[];
+    sheets: SmartSheet[];
+    link?: string | null;
+    syncOf?: string | null;
+  },
 ): Promise<string> {
   if (input.sheets.length === 0) throw new DomainError('imports.errors.empty');
   if (input.sheets.length > SMART_MAX_SHEETS) {
@@ -226,11 +299,21 @@ export async function createSmartDraft(
     tx,
     sql`insert into import_runs (organization_id, provider, kind, status, file_name, source, created_by)
         values (${ctx.orgId}, ${PROVIDER}, 'smart', 'draft', ${input.fileNames.join(', ').slice(0, 200)},
-                ${JSON.stringify({ sheets: input.sheets })}::jsonb, ${ctx.userId})
+                ${JSON.stringify(draftSource(input))}::jsonb, ${ctx.userId})
         returning id`,
   );
   return (r as { id: string }).id;
 }
+
+const draftSource = (input: {
+  sheets: SmartSheet[];
+  link?: string | null;
+  syncOf?: string | null;
+}) => ({
+  sheets: input.sheets,
+  ...(input.link ? { link: input.link } : {}),
+  ...(input.link && input.syncOf ? { syncOf: input.syncOf } : {}),
+});
 
 export const SmartSheetInput = z
   .object({
@@ -265,7 +348,8 @@ export async function saveSmartSheet(tx: Tx, input: SmartSheetInput): Promise<vo
   );
   // The rows the owner's earlier "keep apart" choices named may now be other rows: they start over.
   await tx.execute(
-    sql`update import_runs set source = ${JSON.stringify({ sheets, keepApart: [] })}::jsonb where id = ${run.id}`,
+    sql`update import_runs set source = source || ${JSON.stringify({ sheets, keepApart: [] })}::jsonb
+        where id = ${run.id}`,
   );
 }
 
@@ -382,6 +466,10 @@ export async function commitSmartImport(
     for (const [k, v] of Object.entries(r.stats)) stats[k] = (stats[k] ?? 0) + v;
   }
   stats.ms = Date.now() - started;
+  // The families already in that the rows joined: with what it brought in, what this read of the sheet had.
+  const seen = (plan.plans.families?.families ?? []).flatMap((f) =>
+    f.householdId ? [f.householdId] : [],
+  );
   // What each sheet was stays (the review screen of a saved import names them); the rows and what they told go.
   const kept = run.sheets.map(({ rows: _rows, rowFacts: _facts, ...s }) => ({
     ...s,
@@ -390,7 +478,7 @@ export async function commitSmartImport(
   }));
   await tx.execute(
     sql`update import_runs set status = 'succeeded', committed_at = now(), finished_at = now(),
-               source = ${JSON.stringify({ sheets: kept })}::jsonb,
+               source = ${JSON.stringify({ ...draftSource({ sheets: kept, link: run.link, syncOf: run.syncOf }), seen })}::jsonb,
                stats = ${JSON.stringify(stats)}::jsonb, report = ${JSON.stringify(report)}::jsonb,
                created = ${JSON.stringify(created)}::jsonb
         where id = ${run.id}`,

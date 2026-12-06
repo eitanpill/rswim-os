@@ -11,8 +11,11 @@ import { toDomainError, type ServiceContext } from '@rswim/domain-core';
 import { createGroup, TemplateInput } from '@rswim/domain-scheduling';
 import {
   commitSmartImport,
+  carryCorrections,
   createSmartDraft,
   discardSmartImport,
+  familiesFromLink,
+  lastSheetImport,
   getSmartImport,
   importMandates,
   keepApart,
@@ -794,5 +797,117 @@ describe('places filled on saving (stage ב׳ 2)', () => {
     await owner((tx) => undoSmartImport(tx, ctx, id));
     expect(await q(`select 1 from waitlist_entries`)).toHaveLength(0);
     expect(await q(`select 1 from students where first_name = 'מאיה'`)).toHaveLength(0);
+  });
+});
+
+describe('reading the same sheet again (stage ב׳ 4)', () => {
+  const LINK = 'https://docs.google.com/spreadsheets/d/demo-sync/edit';
+  const headers = ['שם הילד', 'שם הורה', 'טלפון', 'הערה פנימית'];
+  const read = (rows: string[][]): SmartSheet[] => {
+    const r = readSheetByRules(SMART_KINDS_BY_VERTICAL.swim, headers, 'רשימה');
+    return [
+      {
+        key: 's1',
+        fileName: 'Google Sheets',
+        sheetName: 'רשימה',
+        headers,
+        rows,
+        kind: r.kind,
+        mapping: r.mapping,
+        by: 'rules',
+        why: null,
+        matched: r.matched,
+      },
+    ];
+  };
+
+  it('keeps the link and the owner’s columns, and the next read says what changed', async () => {
+    const first = await owner((tx) =>
+      createSmartDraft(tx, ctx, {
+        fileNames: ['Google Sheets'],
+        link: LINK,
+        sheets: read([
+          ['ליה שמש', 'רותם שמש', '050-780-0001', 'לא לשים בקבוצה'],
+          ['איתי דגן', 'נגה דגן', '050-780-0002', ''],
+        ]),
+      }),
+    );
+    // The owner says the last column is nothing the system keeps.
+    await owner((tx) =>
+      saveSmartSheet(
+        tx,
+        SmartSheetInput.parse({
+          importId: first,
+          sheet: 's1',
+          kind: 'families',
+          edit: 'columns',
+          col_0: 'childFullName',
+          col_1: 'parentFullName',
+          col_2: 'phone',
+          col_3: '',
+        }),
+      ),
+    );
+    expect((await owner((tx) => getSmartImport(tx, first)))?.link).toBe(LINK);
+    expect(await owner((tx) => previewSmartImport(tx, first))).toMatchObject({ sync: null });
+    await owner((tx) =>
+      commitSmartImport(tx, ctx, { importId: first, whatsappOptIn: false }, TEXTS),
+    );
+    const last = await owner((tx) => lastSheetImport(tx));
+    expect(last).toMatchObject({ id: first, link: LINK, syncOf: null });
+    expect((await owner((tx) => familiesFromLink(tx, LINK))).map((f) => f.name).sort()).toEqual([
+      'דגן',
+      'שמש',
+    ]);
+
+    // A week later: ליה has a brother, איתי left, and a new family signed up.
+    const sheets = carryCorrections(
+      read([
+        ['ליה שמש', 'רותם שמש', '050-780-0001', 'לא לשים בקבוצה'],
+        ['עידו שמש', 'רותם שמש', '050-780-0001', ''],
+        ['תמר כהן', 'שירה כהן', '050-780-0003', ''],
+      ]),
+      last?.sheets ?? [],
+    );
+    expect(sheets[0]).toMatchObject({ by: 'owner', mapping: { 3: '' } });
+    const again = await owner((tx) =>
+      createSmartDraft(tx, ctx, {
+        fileNames: ['Google Sheets'],
+        link: LINK,
+        syncOf: first,
+        sheets,
+      }),
+    );
+    const { run, sync } = await owner((tx) => previewSmartImport(tx, again));
+    expect(run).toMatchObject({ link: LINK, syncOf: first });
+    expect(sync).toMatchObject({
+      newFamilies: 1,
+      newFamilyChildren: 1,
+      grownFamilies: 1,
+      addedChildren: 1,
+      stillThere: 1,
+      gone: [expect.objectContaining({ name: 'דגן' })],
+    });
+    expect(sync?.since).toBeInstanceOf(Date);
+    await owner((tx) =>
+      commitSmartImport(tx, ctx, { importId: again, whatsappOptIn: false }, TEXTS),
+    );
+    const kids = await q(
+      `select s.first_name from students s join households h on h.id = s.household_id
+       where h.display_name = 'שמש' order by s.first_name`,
+    );
+    expect(kids.map((k) => k.first_name)).toEqual(['ליה', 'עידו']);
+    // Nobody is removed: the family that left the sheet is still in, and the newest read is the one to repeat.
+    expect(await q(`select 1 from households where display_name = 'דגן'`)).toHaveLength(1);
+    expect((await owner((tx) => lastSheetImport(tx)))?.id).toBe(again);
+    expect(await owner((tx) => familiesFromLink(tx, LINK))).toHaveLength(3);
+
+    // A read that was taken back counts for nothing.
+    await owner((tx) => undoSmartImport(tx, ctx, again));
+    expect((await owner((tx) => familiesFromLink(tx, LINK))).map((f) => f.name).sort()).toEqual([
+      'דגן',
+      'שמש',
+    ]);
+    expect((await owner((tx) => lastSheetImport(tx)))?.id).toBe(first);
   });
 });
