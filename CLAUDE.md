@@ -208,7 +208,11 @@ learns from the owner's corrections: the sheets she corrected on saved (or saved
 (`learnedFromImports`, `learnFrom` in `learn-policies.ts`, newest first) teach the kind of the same columns
 (`columnsKey`) and each header's field per kind; an upload applies that before Claude and again after it
 (`applyLearned` in the web app's `readSheets`), and the sheet card says what was read that way (`SmartSheet.taught`,
-dropped when she corrects the sheet again). Learning stays within the school. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+dropped when she corrects the sheet again). Other schools teach too (stage ב׳ 5b): on saving, the headers she gave a
+field (words only: no number, date or hour, no row, no sheet name) go to the platform's database
+(`import_header_lessons`, written only through `app.teach_import_headers`, `teachSharedHeaders`), and an upload reads
+a header the way other schools taught it (`app.shared_import_headers`, `sharedHeaders`, `withShared`) only where at
+least three schools gave it the same field and her own school taught nothing for it (`SmartSheet.taught.others`). Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new

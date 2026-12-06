@@ -1,6 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { createdAt, id, orgId } from './_helpers';
+import {
+  check,
+  index,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { IMPORT_KINDS } from '@rswim/contracts';
+import { createdAt, id, inList, orgId } from './_helpers';
 import { organizations } from './tenancy';
 
 /** One row per import (GHL contacts, or a file of families, divers or staff): counts in `stats`, a line per source record in `report`. */
@@ -33,6 +44,32 @@ export const importRuns = pgTable(
     check(
       'import_runs_status_check',
       sql`${t.status} in ('draft', 'running', 'succeeded', 'failed', 'undone')`,
+    ),
+  ],
+);
+
+/**
+ * What schools taught the import brain about column headers (stage ב׳ 5b): one row per school, kind of sheet and
+ * header (normalized), with the field its owner gave that header when she corrected a smart import she saved. Only
+ * headers and field names, never a row. Read across schools only through `app.shared_import_headers()`, which answers
+ * a header once at least three schools taught it the same field. Control plane only: no signed-in role reads it.
+ */
+export const importHeaderLessons = pgTable(
+  'import_header_lessons',
+  {
+    organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    header: text('header').notNull(),
+    field: text('field').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.kind, t.header] }),
+    index('import_header_lessons_kind_header').on(t.kind, t.header),
+    check('import_header_lessons_kind_check', sql.raw(`kind in (${inList(IMPORT_KINDS)})`)),
+    check(
+      'import_header_lessons_size_check',
+      sql`char_length(${t.header}) between 1 and 60 and char_length(${t.field}) between 1 and 40`,
     ),
   ],
 );
