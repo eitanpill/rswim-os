@@ -253,6 +253,72 @@ describe('two-way contact sync', () => {
     );
   });
 
+  it('does not push a second guardian whose phone already belongs to a linked one', async () => {
+    // Two guardians, one phone (a sheet import beside a GHL import): GHL would dedupe onto the linked contact.
+    const linked = (
+      await t.pool.query(
+        `select id, phone_e164, ghl_contact_id from guardians where ghl_contact_id = 'c-001'`,
+      )
+    ).rows[0];
+    const h = (
+      await t.pool.query(
+        `insert into households (organization_id, display_name) values ($1, 'משפחת כפולה') returning id`,
+        [orgId],
+      )
+    ).rows[0].id;
+    const twin = (
+      await t.pool.query(
+        `insert into guardians (organization_id, household_id, first_name, last_name, phone_e164)
+         values ($1, $2, 'כפול', 'מגיליון', $3) returning id`,
+        [orgId, h, linked.phone_e164],
+      )
+    ).rows[0].id;
+    const calls = ghl.calls.length;
+    const before = { ...ghl.contacts.get('c-001') };
+    expect(
+      await system((tx) => pushGuardian(tx, { orgId, userId: null }, ghl, twin, randomUUID())),
+    ).toBe('duplicate');
+    expect(ghl.calls.length).toBe(calls);
+    expect(ghl.contacts.get('c-001')).toEqual(before);
+    // Recorded, so a redelivery does not try again; and no second guardian holds c-001.
+    expect(
+      await system((tx) => pushGuardian(tx, { orgId, userId: null }, ghl, twin, randomUUID())),
+    ).toBe('unchanged');
+    expect((await counts()).duplicate_links).toBe(0);
+  });
+
+  it('keeps the link when GHL answers with a contact another guardian holds', async () => {
+    // GHL matched on something we cannot see (here: a contact we gave the same phone after the fact).
+    const h = (
+      await t.pool.query(
+        `insert into households (organization_id, display_name) values ($1, 'משפחת שקט') returning id`,
+        [orgId],
+      )
+    ).rows[0].id;
+    const g = (
+      await t.pool.query(
+        `insert into guardians (organization_id, household_id, first_name, last_name, phone_e164)
+         values ($1, $2, 'שקט', 'חדש', '+972500000299') returning id`,
+        [orgId, h],
+      )
+    ).rows[0].id;
+    const holder = (await t.pool.query(`select id from guardians where ghl_contact_id = 'c-005'`))
+      .rows[0].id;
+    // The holder's local phone differs, but in GHL the contact carries this phone.
+    ghl.contacts.set('c-005', {
+      ...(ghl.contacts.get('c-005') as GhlContact),
+      phone: '+972500000299',
+    });
+    expect(
+      await system((tx) => pushGuardian(tx, { orgId, userId: null }, ghl, g, randomUUID())),
+    ).toBe('duplicate');
+    const rows = (
+      await t.pool.query(`select id from guardians where ghl_contact_id = 'c-005'`)
+    ).rows.map((r) => r.id);
+    expect(rows).toEqual([holder]);
+    expect((await counts()).duplicate_links).toBe(0);
+  });
+
   it('reports a missing guardian instead of failing the event', async () => {
     expect(
       await system((tx) => pushGuardian(tx, { orgId, userId: null }, ghl, randomUUID(), 'k')),
