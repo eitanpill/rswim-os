@@ -98,6 +98,19 @@ describe('withVerdict', () => {
   });
   const kinds = ['families', 'staff'] as const;
 
+  it("keeps Claude's places for the columns no field took", () => {
+    const r = withVerdict(
+      families,
+      true,
+      { kind: 'families', columns: {}, why: 'x', elsewhere: { 2: 'pricePlan' } },
+      kinds,
+    );
+    expect(r.aiElsewhere).toEqual({ 2: 'pricePlan' });
+    expect(
+      withVerdict(families, true, { kind: 'families', columns: {}, why: 'x', elsewhere: {} }, kinds)
+        .aiElsewhere,
+    ).toBeUndefined();
+  });
   it('leaves the sheet as it is without a verdict or with a kind the business lacks', () => {
     expect(withVerdict(families, true, undefined, kinds)).toBe(families);
     expect(withVerdict(families, false, { kind: 'divers', columns: {}, why: 'x' }, kinds)).toBe(

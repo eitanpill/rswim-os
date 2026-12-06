@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  IMPORT_CATALOG,
   IMPORT_FIELDS,
   SMART_KINDS_BY_VERTICAL,
   type ClaudeUsage,
@@ -11,6 +12,7 @@ import {
   mergeSuggestion,
   readSheetByRules,
   withVerdict,
+  destinationsFor,
   type NamedTable,
   type SmartSheet,
   type Table,
@@ -123,6 +125,9 @@ export async function readSmartUpload(
       reader.read({
         business: vertical === 'freediving' ? 'freediving club' : 'swim school',
         kinds: Object.fromEntries(kinds.map((k) => [k, IMPORT_FIELDS[k]])),
+        places: Object.fromEntries(
+          destinationsFor(vertical).map((d) => [d, IMPORT_CATALOG[d].about]),
+        ),
         sheets: open.map((r, i) => ({
           index: i,
           fileName: r.sheet.fileName,

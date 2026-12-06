@@ -8,3 +8,4 @@ export * from './brain-policies';
 export * from './brain';
 export * from './mandate-policies';
 export * from './layout-policies';
+export * from './catalog-policies';

@@ -25,6 +25,8 @@ export interface SheetReading {
   columns: Record<string, string>;
   /** A short Hebrew sentence for the owner: what the sheet looks like and how that was told. */
   why: string;
+  /** Column index → the place in the system it belongs to, for columns that are no field of the kind. */
+  elsewhere: Record<string, string>;
 }
 
 export interface SheetReader {
@@ -34,6 +36,8 @@ export interface SheetReader {
     business: string;
     /** kind → its fields. */
     kinds: Record<string, readonly string[]>;
+    /** Every place the system holds (place → what it is), for columns that are no field of the kind. */
+    places?: Record<string, string>;
     sheets: SheetForReading[];
   }): Promise<SheetReading[]>;
 }
@@ -57,6 +61,11 @@ columns by their samples (a Hebrew sign-up list usually goes child's name, paren
 headed "קבוצה" may have been filled from the section rows of a roster (a day, an hour and the group's name): it is
 the group. A sheet of names by weekday and hour without phones or emails is a timetable: skip it.
 
+"places" lists everything the system holds. For each column that is no field of the chosen kind, say in "elsewhere"
+which place it belongs to (for example a subscription type is "pricePlan", a paid tick is "paymentStatus", an age is
+"age", a health declaration is "consent"), or "" when none fits. Map a column either to a field or to a place, never
+both.
+
 "why" is one short Hebrew sentence for the business owner, in plain words, saying what the sheet looks like and what
 gave it away (for example: "רשימת ילדים והורים: יש עמודות של שם ילד, שם הורה וטלפון."). Never repeat sample values in it.`;
 
@@ -74,10 +83,12 @@ export class ClaudeSheetReader implements SheetReader {
   async read(input: {
     business: string;
     kinds: Record<string, readonly string[]>;
+    places?: Record<string, string>;
     sheets: SheetForReading[];
   }): Promise<SheetReading[]> {
     if (input.sheets.length === 0) return [];
     const kindNames = Object.keys(input.kinds);
+    const placeNames = Object.keys(input.places ?? {});
     const allFields = [...new Set(Object.values(input.kinds).flat())];
     const response = await this.client.messages.create({
       model: this.model,
@@ -97,7 +108,7 @@ export class ClaudeSheetReader implements SheetReader {
                 items: {
                   type: 'object',
                   additionalProperties: false,
-                  required: ['index', 'kind', 'why', 'columns'],
+                  required: ['index', 'kind', 'why', 'columns', 'elsewhere'],
                   properties: {
                     index: { type: 'integer' },
                     kind: { type: 'string', enum: [...kindNames, 'skip'] },
@@ -114,6 +125,18 @@ export class ClaudeSheetReader implements SheetReader {
                         },
                       },
                     },
+                    elsewhere: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        required: ['index', 'place'],
+                        properties: {
+                          index: { type: 'integer' },
+                          place: { type: 'string', enum: ['', ...placeNames] },
+                        },
+                      },
+                    },
                   },
                 },
               },
@@ -127,6 +150,7 @@ export class ClaudeSheetReader implements SheetReader {
           content: JSON.stringify({
             business: input.business,
             kinds: input.kinds,
+            places: input.places ?? {},
             sheets: input.sheets.map((s) => ({
               index: s.index,
               fileName: s.fileName,
@@ -146,7 +170,12 @@ export class ClaudeSheetReader implements SheetReader {
     if (response.stop_reason !== 'end_turn') return [];
     const text = response.content.find((b) => b.type === 'text');
     if (!text || text.type !== 'text') return [];
-    return parseSheetReadings(text.text, input.kinds, new Set(input.sheets.map((s) => s.index)));
+    return parseSheetReadings(
+      text.text,
+      input.kinds,
+      new Set(input.sheets.map((s) => s.index)),
+      new Set(placeNames),
+    );
   }
 }
 
@@ -155,6 +184,7 @@ export function parseSheetReadings(
   raw: string,
   kinds: Record<string, readonly string[]>,
   indexes: ReadonlySet<number>,
+  places: ReadonlySet<string> = new Set(),
 ): SheetReading[] {
   let parsed: unknown;
   try {
@@ -171,6 +201,7 @@ export function parseSheetReadings(
     kind?: unknown;
     why?: unknown;
     columns?: unknown;
+    elsewhere?: unknown;
   }[]) {
     if (typeof item.index !== 'number' || !indexes.has(item.index) || seen.has(item.index))
       continue;
@@ -186,10 +217,19 @@ export function parseSheetReadings(
         }
       }
     }
+    const elsewhere: Record<string, string> = {};
+    if (Array.isArray(item.elsewhere)) {
+      for (const c of item.elsewhere as { index?: unknown; place?: unknown }[]) {
+        if (typeof c.index !== 'number' || typeof c.place !== 'string') continue;
+        if (places.has(c.place) && !(String(c.index) in columns))
+          elsewhere[String(c.index)] = c.place;
+      }
+    }
     out.push({
       index: item.index,
       kind: item.kind as string,
       columns,
+      elsewhere,
       why: typeof item.why === 'string' ? item.why.slice(0, 300) : '',
     });
   }
@@ -222,6 +262,7 @@ export class FakeSheetReader implements SheetReader {
         index: s.index,
         kind,
         columns: {},
+        elsewhere: {},
         why: kind === 'skip' ? 'לא מצאתי כאן אנשים לייבא.' : 'לפי שמות העמודות והגיליון.',
       };
     });

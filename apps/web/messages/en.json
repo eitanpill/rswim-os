@@ -6951,6 +6951,32 @@
         "idleStaff": "{count, plural, one {One team member without groups} other {# team members without groups}}",
         "nothingMissing": "Nothing is missing. Every family has a phone, every child a group and every instructor groups.",
         "journal": "Everything is in the brain's journal"
+      },
+      "elsewhere": {
+        "title": "More columns the brain understood:",
+        "ready": "comes in now",
+        "next": "gets its place in the next stage of the import"
+      },
+      "place": {
+        "family": "Family",
+        "child": "Child",
+        "group": "Group",
+        "venue": "Pool or place",
+        "staff": "Team",
+        "diver": "Diver",
+        "mandate": "Existing standing order",
+        "pricePlan": "Subscription and price",
+        "paymentStatus": "Who paid",
+        "consent": "Health declaration and terms",
+        "age": "Age",
+        "swimBackground": "Swimming background (level)",
+        "preferredTime": "Preferred day or hour",
+        "waitlist": "Waiting list",
+        "privateLesson": "Private or pair lesson",
+        "registration": "Sign-up not yet placed",
+        "equipment": "Gear sizes",
+        "staffHours": "Instructor hours and pay",
+        "note": "Note"
       }
     }
   },

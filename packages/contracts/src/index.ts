@@ -21,6 +21,7 @@ export * from './directory';
 export * from './leads';
 export * from './starter-kits';
 export * from './imports';
+export * from './import-catalog';
 export * from './ghl-import';
 export * from './ai';
 export * from './lodging';
