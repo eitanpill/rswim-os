@@ -256,6 +256,40 @@ describe('combineSheets and planSmart', () => {
       { sheet: 's2', row: 3 },
     ]);
     expect(c.mapping[0]).toBe('parentFullName');
+    expect(c.waits.every((w) => w === null)).toBe(true);
+    const waiting = sheet({
+      kind: 'families',
+      headers: ['שם הילד', 'טלפון', 'קבוצה', 'רשימת המתנה', 'רקע בשחייה'],
+      mapping: { 0: 'childFullName', 1: 'phone', 2: 'group', 3: '', 4: '' },
+      rows: [
+        ['נועה', '0503333333', '', 'ימי שני', 'מתחילה'],
+        ['יואב', '0503333333', 'שלישי 17:00', 'ימי שני', ''],
+        ['דני'],
+      ],
+    });
+    const w = combineSheets('families', [waiting]);
+    expect(w.waits).toEqual([{ weekdays: [1], note: 'ימי שני' }, null, null]);
+    const named = sheet({
+      ...waiting,
+      sheetName: 'שלישי 17:00',
+      headers: ['שם הילד', 'טלפון', 'רשימת המתנה'],
+      mapping: { 0: 'childFullName', 1: 'phone', 2: '' },
+      rows: [['נועה', '0501111111', 'כן']],
+    });
+    expect(combineSheets('families', [named]).waits).toEqual([null]);
+    const noLevelCol = combineSheets('families', [
+      { ...waiting, mapping: { ...waiting.mapping, 2: '' } },
+    ]);
+    const lvl = Object.entries(noLevelCol.mapping).find(([, f]) => f === 'level')?.[0] as string;
+    expect(noLevelCol.rows[0]?.[Number(lvl)]).toBe('מתחילה');
+    const plan = planSmart([{ ...waiting, mapping: { ...waiting.mapping, 4: '' } }], {
+      families: CTX,
+    });
+    expect(plan.totals.waitlist).toBe(1);
+    expect(plan.plans.families?.families[0]?.children[0]?.waitlist).toEqual({
+      weekdays: [1],
+      note: 'ימי שני',
+    });
     const phone = Object.entries(c.mapping).find(([, f]) => f === 'phone')?.[0] as string;
     expect(c.rows[2]?.[Number(phone)]).toBe('0502222222');
     expect(refOf(c.refs, 3)).toEqual({ sheet: 's1', row: 3 });

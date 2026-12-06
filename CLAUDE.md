@@ -176,7 +176,11 @@ of the upload (1,500 rows at most); each row's facts (a note split by place: a f
 subscription) come back with the tokens put back, sit on the sheet (`rowFacts`, `rowsRead`) for the owner to review,
 and on saving whatever has no place of its own yet goes into the family's (diver's, staff member's) note
 (`rowNote`: the notes column, each place column as "header: value", then the facts no such column gave), until the coming
-stages fill their places. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+stages fill their places. Stage ב׳ 2b fills the first places: a child with no group whose row asks for days or a
+place (a waiting-list or preferred-time column, or such a fact) goes on the waiting list on saving (`rowWait`,
+`weekdaysIn`, `PlannedChild.waitlist`; the program of its level, else the school's first active one; shown on the
+review screen as `totals.waitlist`), and a sheet with no level column reads the level from a swimming-background
+column (`rowLevel`). Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new

@@ -19,7 +19,7 @@ import { openCheckout, postEntry } from '@rswim/domain-billing';
 import { DomainError, emit, toDomainError, type ServiceContext } from '@rswim/domain-core';
 import { addDiver } from '@rswim/domain-dive';
 import { addStudent, createHousehold, addGuardian } from '@rswim/domain-people';
-import { placeStudent, todayIL } from '@rswim/domain-scheduling';
+import { addToWaitlist, placeStudent, todayIL } from '@rswim/domain-scheduling';
 import { createStaff } from '@rswim/domain-staff';
 import type { Table } from './parse';
 import {
@@ -311,7 +311,31 @@ async function commitFamilies(
   };
   const extra: Issue[] = [];
   let placed = 0;
+  let waiting = 0;
   const today = await todayIL(tx);
+  // A waiting child waits for the program of its level, else the school's first active program.
+  let programs: { level: Map<string, string>; first: string | null } | null = null;
+  const programFor = async (levelId: string | null) => {
+    programs ??= {
+      level: new Map(
+        (
+          await rows<{ id: string; programId: string }>(
+            tx,
+            sql`select l.id, l.program_id "programId" from levels l join programs p on p.id = l.program_id
+                where p.active`,
+          )
+        ).map((r) => [r.id, r.programId]),
+      ),
+      first:
+        (
+          await rows<{ id: string }>(
+            tx,
+            sql`select id from programs where active order by created_at limit 1`,
+          )
+        )[0]?.id ?? null,
+    };
+    return (levelId && programs.level.get(levelId)) || programs.first;
+  };
   for (const fam of plan.families) {
     const householdId = fam.householdId ?? (await newHousehold(tx, ctx, fam, optIn));
     if (!fam.householdId) created.households.push(householdId);
@@ -349,7 +373,25 @@ async function commitFamilies(
       );
       created.students.push(studentId);
       if (fam.householdId) created.linkedStudents.push(studentId);
-      if (!child.groupId) continue;
+      if (!child.groupId) {
+        const wait = child.waitlist;
+        const programId = wait ? await programFor(child.levelId) : null;
+        if (wait && programId) {
+          await addToWaitlist(tx, ctx, {
+            studentId,
+            programId,
+            venueId: null,
+            classTemplateId: null,
+            preferredWeekdays: wait.weekdays,
+            earliestAt: null,
+            latestAt: null,
+            priority: 0,
+            notes: wait.note,
+          });
+          waiting++;
+        }
+        continue;
+      }
       // A group that is full or does not fit the child (age, level) is reported; the child still comes in.
       try {
         await tx.transaction((sp) =>
@@ -385,7 +427,7 @@ async function commitFamilies(
       });
     }
   }
-  return { created, extra, stats: { placed } };
+  return { created, extra, stats: { placed, waiting } };
 }
 
 async function commitPeople(tx: Tx, ctx: ServiceContext, plan: ImportPlan) {
@@ -584,7 +626,7 @@ export async function removeCreated(
   for (const id of created.households ?? []) {
     const studentsUsed = sql`exists (
       select 1 from students s where s.household_id = ${id}::uuid
-        and app.referenced_elsewhere('students'::regclass, s.id, '{enrollments,student_relations}'::text[]))
+        and app.referenced_elsewhere('students'::regclass, s.id, '{enrollments,student_relations,waitlist_entries}'::text[]))
       or exists (select 1 from guardians g where g.household_id = ${id}::uuid
         and app.referenced_elsewhere('guardians'::regclass, g.id, '{messages}'::text[]))
       or exists (select 1 from ledger_entries l where l.household_id = ${id}::uuid and l.source <> 'import')`;
@@ -599,7 +641,13 @@ export async function removeCreated(
     );
   }
   for (const id of created.linkedStudents ?? []) {
-    count(await removeIfUnused(tx, 'students', id, ['enrollments', 'student_relations']));
+    count(
+      await removeIfUnused(tx, 'students', id, [
+        'enrollments',
+        'student_relations',
+        'waitlist_entries',
+      ]),
+    );
   }
   for (const id of created.divers ?? []) count(await removeIfUnused(tx, 'dive_divers', id, []));
   for (const id of created.staff ?? []) count(await removeIfUnused(tx, 'staff_members', id, []));

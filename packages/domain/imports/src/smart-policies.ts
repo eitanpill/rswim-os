@@ -6,7 +6,7 @@
  */
 import { sheetGroupText } from './setup-policies';
 import { isContact } from './layout-policies';
-import { rowNote, type RowFact } from './row-policies';
+import { rowLevel, rowNote, rowWait, type RowFact, type RowWait } from './row-policies';
 import {
   IMPORT_FIELDS,
   SHEET_NAME_HINTS,
@@ -325,11 +325,12 @@ export interface SmartMerge extends Merge {
 export function combineSheets(
   kind: ImportKind,
   sheets: readonly SmartSheet[],
-): { rows: string[][]; mapping: ImportMapping; refs: SheetRef[] } {
+): { rows: string[][]; mapping: ImportMapping; refs: SheetRef[]; waits: (RowWait | null)[] } {
   const fields = IMPORT_FIELDS[kind];
   const mapping: ImportMapping = Object.fromEntries(fields.map((f, i) => [String(i), f]));
   const rows: string[][] = [];
   const refs: SheetRef[] = [];
+  const waits: (RowWait | null)[] = [];
   const vertical = sheets.some((s) => s.kind === 'divers') ? 'freediving' : 'swim';
   for (const sheet of sheets) {
     if (sheet.kind !== kind || missingFields(kind, sheet.mapping).length) continue;
@@ -347,14 +348,20 @@ export function combineSheets(
           // The note keeps what the system has no place for yet: the notes column, place columns, the row's facts.
           if (f === 'notes') return rowNote(sheet, i, vertical) ?? '';
           const col = colOf.get(f);
-          if (col === undefined) return f === 'group' && named ? named : '';
+          if (col === undefined) {
+            if (f === 'group' && named) return named;
+            return f === 'level' ? rowLevel(sheet, i, vertical) : '';
+          }
           return r[col] ?? '';
         }),
       );
       refs.push({ sheet: sheet.key, row: sheet.rowNumbers?.[i] ?? i + 2 });
+      // A child with no group who asked for days or a place goes on the waiting list on saving.
+      const group = colOf.has('group') ? (r[colOf.get('group') as number] ?? '').trim() : named;
+      waits.push(kind === 'families' && !group ? rowWait(sheet, i, vertical) : null);
     });
   }
-  return { rows, mapping, refs };
+  return { rows, mapping, refs, waits };
 }
 
 /** A combined row number (as the plan reports it, data from 2) back to its sheet and row. */
@@ -381,6 +388,8 @@ export interface SmartPlan {
     /** Of the families, those that join one already in the system. */
     linked: number;
     children: number;
+    /** Children who go on the waiting list (no group, days or a place asked for). */
+    waitlist: number;
     divers: number;
     staff: number;
     /** Standing orders at the processor that join families (their families sign nothing new). */
@@ -431,6 +440,11 @@ export function planSmart(
     const ctx =
       kind === 'mandates' ? { ...base, newFamilyPhones: familyPhones(plans.families) } : base;
     const plan = planImport(kind, combined.rows, combined.mapping, ctx);
+    for (const fam of plan.families)
+      for (const child of fam.children) {
+        const wait = combined.waits[child.row - 2];
+        if (wait && !child.groupId) child.waitlist = wait;
+      }
     plans[kind] = plan;
     refs[kind] = combined.refs;
     for (const i of plan.issues) {
@@ -458,6 +472,10 @@ export function planSmart(
       families: plans.families?.records ?? 0,
       linked: plans.families?.linked ?? 0,
       children: plans.families?.children ?? 0,
+      waitlist: (plans.families?.families ?? []).reduce(
+        (a, f) => a + f.children.filter((c) => c.waitlist).length,
+        0,
+      ),
       divers: plans.divers?.records ?? 0,
       staff: plans.staff?.records ?? 0,
       mandates: plans.mandates?.records ?? 0,

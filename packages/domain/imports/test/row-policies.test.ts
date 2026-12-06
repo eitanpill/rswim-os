@@ -8,7 +8,10 @@ import {
   rowBatches,
   rowFactsFrom,
   rowId,
+  rowLevel,
   rowNote,
+  rowWait,
+  weekdaysIn,
   sheetsForRowReading,
   withRowFacts,
 } from '../src/row-policies';
@@ -205,5 +208,44 @@ describe('what a row keeps as a note on saving', () => {
     );
     expect(rowNote(s, 1, 'swim')).toBeNull();
     expect(rowNote(s, 5, 'swim')).toBeNull();
+  });
+});
+
+describe('the places filled on saving', () => {
+  it('reads weekdays out of Hebrew words', () => {
+    expect(weekdaysIn('מעדיפים שני או ברביעי, ימי חמישי')).toEqual([1, 3, 4]);
+    expect(weekdaysIn('יום ראשון/שלישי')).toEqual([0, 2]);
+    expect(weekdaysIn('שישי-שישי')).toEqual([5]);
+    expect(weekdaysIn('בבוקר')).toEqual([]);
+  });
+
+  const s = sheet({
+    headers: ['שם הילד', 'טלפון', 'רשימת המתנה', 'רקע בשחייה', 'יום מועדף'],
+    mapping: { 0: 'childFullName', 1: 'phone', 2: '', 3: '', 4: '' },
+    rows: [
+      ['נועה', '050', 'כן', 'מתקדמת', ''],
+      ['יואב', '050', '', '', ''],
+      ['דני', '050', '', '', ''],
+    ],
+    rowFacts: {
+      0: [{ place: 'preferredTime', text: 'כן' }],
+      2: [
+        { place: 'preferredTime', text: 'מעדיפים שלישי' },
+        { place: 'note', text: 'אחר' },
+      ],
+    },
+  });
+
+  it('puts a row on the waiting list from its column or from what Claude read', () => {
+    expect(rowWait(s, 0, 'swim')).toEqual({ weekdays: [], note: 'כן' });
+    expect(rowWait(s, 1, 'swim')).toBeNull();
+    expect(rowWait(s, 2, 'swim')).toEqual({ weekdays: [2], note: 'מעדיפים שלישי' });
+    expect(rowWait(sheet(), 7, 'swim')).toBeNull();
+  });
+
+  it('reads a level from the swimming background column', () => {
+    expect(rowLevel(s, 0, 'swim')).toBe('מתקדמת');
+    expect(rowLevel(s, 9, 'swim')).toBe('');
+    expect(rowLevel(sheet(), 0, 'swim')).toBe('');
   });
 });

@@ -140,8 +140,9 @@ export const IMPORT_CATALOG: Record<ImportDestination, DestinationInfo> = {
     headers: ['גיל', 'age'],
   },
   swimBackground: {
-    status: 'next',
+    status: 'ready',
     verticals: SWIM,
+    kind: 'families',
     about:
       "the child's swimming experience in words (beginner, some background, advanced): suggests a level",
     headers: [
@@ -162,8 +163,9 @@ export const IMPORT_CATALOG: Record<ImportDestination, DestinationInfo> = {
     headers: ['יום מועדף', 'שעה מועדפת', 'העדפה', 'preferred day', 'preferred time'],
   },
   waitlist: {
-    status: 'next',
+    status: 'ready',
     verticals: SWIM,
+    kind: 'families',
     about: 'a child waiting for a place in a full group',
     headers: ['רשימת המתנה', 'המתנה', 'waitlist', 'waiting list'],
   },
