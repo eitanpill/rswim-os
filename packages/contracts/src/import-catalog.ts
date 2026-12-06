@@ -134,8 +134,9 @@ export const IMPORT_CATALOG: Record<ImportDestination, DestinationInfo> = {
     ],
   },
   age: {
-    status: 'next',
+    status: 'ready',
     verticals: SWIM,
+    kind: 'families',
     about: "the child's age in years (no birth date): becomes an approximate birth year",
     headers: ['גיל', 'age'],
   },

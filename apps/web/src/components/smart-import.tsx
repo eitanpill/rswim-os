@@ -553,6 +553,9 @@ export async function SmartDraft({ base, id }: { base: Base; id: string }) {
                 {t('smart.found.waitlist', { count: tt.waitlist })}
               </li>
             ) : null}
+            {tt.ageDob ? (
+              <li data-testid="smart-age-dob">{t('smart.found.ageDob', { count: tt.ageDob })}</li>
+            ) : null}
             {tt.mandates ? (
               <li data-testid="smart-mandates">
                 {t('smart.found.mandatesNote', { count: tt.mandates })}

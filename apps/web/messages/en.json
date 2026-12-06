@@ -6872,6 +6872,7 @@
         "groups": "{count, plural, one {I will open one new group} other {I will open # new groups}} from the names in the files",
         "mandates": "{count, plural, one {one standing order at the processor} other {# standing orders at the processor}}",
         "mandatesNote": "{count, plural, one {One family with a standing order will not be asked to sign again} other {# families with a standing order will not be asked to sign again}}. The processor keeps charging them itself.",
+        "ageDob": "{count, plural, one {One child has an age but no birth date: an approximate birth date is saved, and the age stays in the note} other {# children have an age but no birth date: an approximate birth date is saved, and the age stays in the note}}",
         "waitlist": "{count, plural, one {One child with no group goes on the waiting list, with the days asked for} other {# children with no group go on the waiting list, with the days asked for}}"
       },
       "reviewHint": "Go over each sheet below. If Claude got a sheet or a column wrong, correct it and press the button next to it. Nothing is saved until you press \"Import\".",

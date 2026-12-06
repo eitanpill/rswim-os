@@ -279,6 +279,8 @@ export interface PlannedChild {
   firstName: string;
   lastName: string;
   dob: string | null;
+  /** The birth date is approximate, from an age in the file (the smart import). */
+  dobFromAge?: boolean;
   gender: 'female' | 'male' | null;
   levelId: string | null;
   groupId: string | null;

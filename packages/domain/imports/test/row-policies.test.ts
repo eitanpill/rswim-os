@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { ContactTokens } from '../src/catalog-policies';
 import {
+  dobFromAge,
+  readAge,
+  rowAge,
   FACTS_PER_ROW,
   FACT_LENGTH,
   factSummary,
@@ -247,5 +250,30 @@ describe('the places filled on saving', () => {
     expect(rowLevel(s, 0, 'swim')).toBe('מתקדמת');
     expect(rowLevel(s, 9, 'swim')).toBe('');
     expect(rowLevel(sheet(), 0, 'swim')).toBe('');
+  });
+
+  it('reads an age the way it is written and turns it into an approximate birth date', () => {
+    expect(readAge('7')).toBe(7);
+    expect(readAge('בן 7 וחצי')).toBe(7.5);
+    expect(readAge('6.5')).toBe(6.5);
+    expect(readAge('0')).toBeNull();
+    expect(readAge('אין')).toBeNull();
+    expect(dobFromAge(7, '2026-12-06')).toBe('2019-06-01');
+    expect(dobFromAge(7.5, '2026-12-06')).toBe('2018-12-01');
+    expect(dobFromAge(4, '2027-01-15')).toBe('2022-07-01');
+    const a = sheet({
+      headers: ['שם הילד', 'טלפון', 'גיל'],
+      mapping: { 0: 'childFullName', 1: 'phone', 2: '' },
+      rows: [
+        ['נועה', '050', 'בת 8'],
+        ['יואב', '050', 'לא ידוע'],
+        ['דני', '050', ''],
+      ],
+      rowFacts: { 1: [{ place: 'age', text: 'בן 5' }], 2: [{ place: 'note', text: 'אחר' }] },
+    });
+    expect(rowAge(a, 0, 'swim')).toBe(8);
+    expect(rowAge(a, 1, 'swim')).toBe(5);
+    expect(rowAge(a, 2, 'swim')).toBeNull();
+    expect(rowAge(a, 9, 'swim')).toBeNull();
   });
 });

@@ -6,7 +6,15 @@
  */
 import { sheetGroupText } from './setup-policies';
 import { isContact } from './layout-policies';
-import { rowLevel, rowNote, rowWait, type RowFact, type RowWait } from './row-policies';
+import {
+  dobFromAge,
+  rowAge,
+  rowLevel,
+  rowNote,
+  rowWait,
+  type RowFact,
+  type RowWait,
+} from './row-policies';
 import {
   IMPORT_FIELDS,
   SHEET_NAME_HINTS,
@@ -325,12 +333,19 @@ export interface SmartMerge extends Merge {
 export function combineSheets(
   kind: ImportKind,
   sheets: readonly SmartSheet[],
-): { rows: string[][]; mapping: ImportMapping; refs: SheetRef[]; waits: (RowWait | null)[] } {
+): {
+  rows: string[][];
+  mapping: ImportMapping;
+  refs: SheetRef[];
+  waits: (RowWait | null)[];
+  ages: (number | null)[];
+} {
   const fields = IMPORT_FIELDS[kind];
   const mapping: ImportMapping = Object.fromEntries(fields.map((f, i) => [String(i), f]));
   const rows: string[][] = [];
   const refs: SheetRef[] = [];
   const waits: (RowWait | null)[] = [];
+  const ages: (number | null)[] = [];
   const vertical = sheets.some((s) => s.kind === 'divers') ? 'freediving' : 'swim';
   for (const sheet of sheets) {
     if (sheet.kind !== kind || missingFields(kind, sheet.mapping).length) continue;
@@ -359,9 +374,11 @@ export function combineSheets(
       // A child with no group who asked for days or a place goes on the waiting list on saving.
       const group = colOf.has('group') ? (r[colOf.get('group') as number] ?? '').trim() : named;
       waits.push(kind === 'families' && !group ? rowWait(sheet, i, vertical) : null);
+      // An age with no birth date becomes an approximate birth date on saving (the note keeps the age as written).
+      ages.push(kind === 'families' ? rowAge(sheet, i, vertical) : null);
     });
   }
-  return { rows, mapping, refs, waits };
+  return { rows, mapping, refs, waits, ages };
 }
 
 /** A combined row number (as the plan reports it, data from 2) back to its sheet and row. */
@@ -390,6 +407,8 @@ export interface SmartPlan {
     children: number;
     /** Children who go on the waiting list (no group, days or a place asked for). */
     waitlist: number;
+    /** Children whose birth date is approximate, from an age in the file. */
+    ageDob: number;
     divers: number;
     staff: number;
     /** Standing orders at the processor that join families (their families sign nothing new). */
@@ -444,6 +463,11 @@ export function planSmart(
       for (const child of fam.children) {
         const wait = combined.waits[child.row - 2];
         if (wait && !child.groupId) child.waitlist = wait;
+        const age = combined.ages[child.row - 2];
+        if (age != null && !child.dob) {
+          child.dob = dobFromAge(age, ctx.today);
+          child.dobFromAge = true;
+        }
       }
     plans[kind] = plan;
     refs[kind] = combined.refs;
@@ -474,6 +498,10 @@ export function planSmart(
       children: plans.families?.children ?? 0,
       waitlist: (plans.families?.families ?? []).reduce(
         (a, f) => a + f.children.filter((c) => c.waitlist).length,
+        0,
+      ),
+      ageDob: (plans.families?.families ?? []).reduce(
+        (a, f) => a + f.children.filter((c) => c.dobFromAge).length,
         0,
       ),
       divers: plans.divers?.records ?? 0,

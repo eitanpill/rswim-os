@@ -319,3 +319,45 @@ export function rowLevel(sheet: SmartSheet, index: number, vertical: Vertical): 
   const col = Object.entries(places).find(([, p]) => p === 'swimBackground')?.[0];
   return col === undefined ? '' : (sheet.rows[index]?.[Number(col)] ?? '').trim();
 }
+
+/**
+ * A child's age as a row tells it with no birth date (an age column's cell, or an age fact Claude read): "7", "7.5",
+ * "בן 7", "7 וחצי". Ages from 1 to 99; anything else is null.
+ */
+export function rowAge(sheet: SmartSheet, index: number, vertical: Vertical): number | null {
+  const row = sheet.rows[index] ?? [];
+  const places = withElsewhere(
+    elsewhereByRules(sheet.headers, sheet.mapping, vertical),
+    sheet.aiElsewhere,
+    sheet.mapping,
+    vertical,
+  );
+  const texts = Object.entries(places)
+    .filter(([, p]) => p === 'age')
+    .map(([col]) => (row[Number(col)] ?? '').trim());
+  for (const f of sheet.rowFacts?.[String(index)] ?? []) if (f.place === 'age') texts.push(f.text);
+  for (const t of texts) {
+    const age = readAge(t);
+    if (age !== null) return age;
+  }
+  return null;
+}
+
+/** The first number in the text as an age (a half from "וחצי" or ".5"), within 1–99. */
+export function readAge(text: string): number | null {
+  const m = /(\d{1,2})(?:[.,](\d))?/.exec(text);
+  if (!m) return null;
+  const half = m[2] !== undefined ? Number(m[2]) / 10 : /וחצי/.test(text) ? 0.5 : 0;
+  const age = Number(m[1]) + half;
+  return age >= 1 && age < 100 ? age : null;
+}
+
+/**
+ * An approximate birth date from an age on `today` (YYYY-MM-DD): the middle of the year the child could have been
+ * born in, on the first of its month. A child of 7 on 2026-12-06 was born between 2018-12-07 and 2019-12-06: 2019-06-01.
+ */
+export function dobFromAge(age: number, today: string): string {
+  const [y, m] = today.split('-').map(Number) as [number, number];
+  const months = y * 12 + (m - 1) - Math.round(age * 12) - 6;
+  return `${Math.floor(months / 12)}-${String((months % 12) + 1).padStart(2, '0')}-01`;
+}
