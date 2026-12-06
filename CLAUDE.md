@@ -203,7 +203,12 @@ no longer has, shown only, nobody is removed. On a sheet read again a child alre
 other group than its one group today moves there on saving (`ImportContext.moves`, `ExistingFamily.seats`,
 `PlannedFamily.moves`, issue `groupMoved`; `placeStudent` ends the old place and links the new one,
 `created.moved`, undo deletes the new place and reopens the old); the owner keeps any child where it is (`move:<row>`
-in `keepApart`), and any other difference (two groups in the sheet, none today) is only shown (`groupDiffers`). Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+in `keepApart`), and any other difference (two groups in the sheet, none today) is only shown (`groupDiffers`). Stage ב׳ 5
+learns from the owner's corrections: the sheets she corrected on saved (or saved and undone) smart imports
+(`learnedFromImports`, `learnFrom` in `learn-policies.ts`, newest first) teach the kind of the same columns
+(`columnsKey`) and each header's field per kind; an upload applies that before Claude and again after it
+(`applyLearned` in the web app's `readSheets`), and the sheet card says what was read that way (`SmartSheet.taught`,
+dropped when she corrects the sheet again). Learning stays within the school. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new

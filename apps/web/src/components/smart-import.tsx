@@ -504,11 +504,13 @@ async function SheetCard({
   const reason =
     sheet.by === 'owner'
       ? t('smart.by.owner')
-      : sheet.why
-        ? sheet.why
-        : sheet.kind === 'skip'
-          ? t('smart.by.nothing')
-          : t('smart.by.rules', { headers: sheet.matched.slice(0, 4).join(', ') });
+      : sheet.taught?.kind
+        ? t('smart.by.taught')
+        : sheet.why
+          ? sheet.why
+          : sheet.kind === 'skip'
+            ? t('smart.by.nothing')
+            : t('smart.by.rules', { headers: sheet.matched.slice(0, 4).join(', ') });
   return (
     <Card data-testid={`smart-sheet-${sheet.key}`}>
       <CardTitle
@@ -530,6 +532,12 @@ async function SheetCard({
         </span>{' '}
         <bdi dir="auto">{reason}</bdi>
       </p>
+      {sheet.by !== 'owner' && sheet.taught?.headers.length ? (
+        <p className="mt-2 text-sm text-ink-muted" data-testid="smart-sheet-taught">
+          {t('smart.taughtColumns', { count: sheet.taught.headers.length })}{' '}
+          <bdi dir="auto">{sheet.taught.headers.join(', ')}</bdi>
+        </p>
+      ) : null}
       {elsewhere.length ? (
         <div className="mt-2 text-sm" data-testid="smart-sheet-elsewhere">
           <p className="font-medium">{t('smart.elsewhere.title')}</p>

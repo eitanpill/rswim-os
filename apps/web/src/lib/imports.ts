@@ -17,6 +17,8 @@ import {
   rowFactsFrom,
   withRowFacts,
   ContactTokens,
+  applyLearned,
+  learnedFromImports,
   type RowBatch,
   type RowReadingIn,
   type NamedTable,
@@ -111,6 +113,9 @@ async function readSheets(
   files: { fileName: string; sheets: NamedTable[] }[],
 ): Promise<SmartSheet[]> {
   const kinds = SMART_KINDS_BY_VERTICAL[vertical];
+  // What the owner taught by correcting earlier imports comes first (stage ב׳ 5).
+  const learned = await withSession((tx) => learnedFromImports(tx));
+  const teach = (sheet: SmartSheet) => applyLearned(sheet, learned, kinds);
   let n = 0;
   const read = files.flatMap((f) =>
     f.sheets.map((s) => {
@@ -128,7 +133,8 @@ async function readSheets(
         why: null,
         matched: rules.matched,
       };
-      return { sheet, sure: rules.sure, table: s.table };
+      const taught = teach(sheet);
+      return { sheet: taught, sure: rules.sure || Boolean(taught.taught?.kind), table: s.table };
     }),
   );
   const open = read.filter((r) => !r.sure || Object.values(r.sheet.mapping).some((f) => !f));
@@ -159,7 +165,11 @@ async function readSheets(
     const decided = new Map(
       open.map((r, i) => [r.sheet.key, withVerdict(r.sheet, r.sure, byIndex.get(i), kinds)]),
     );
-    return read.map((r) => decided.get(r.sheet.key) ?? r.sheet);
+    // Claude fills what was left open; what the owner taught still wins over it.
+    return read.map((r) => {
+      const d = decided.get(r.sheet.key);
+      return d ? keepTaught(teach(d), r.sheet) : r.sheet;
+    });
   } catch {
     // Claude unreachable or refusing: the rules' reading stands, and the owner corrects it on the next screen.
     return read.map((r) => r.sheet);
@@ -167,6 +177,13 @@ async function readSheets(
     if (usage.length > 0)
       await withSession((tx, ctx) => recordAiUsage(tx, ctx.orgId, 'import_sheets', usage));
   }
+}
+
+/** A sheet read again after Claude keeps every header it was taught before. */
+function keepTaught(sheet: SmartSheet, before: SmartSheet): SmartSheet {
+  if (!before.taught) return sheet;
+  const headers = [...new Set([...before.taught.headers, ...(sheet.taught?.headers ?? [])])];
+  return { ...sheet, taught: { kind: before.taught.kind || Boolean(sheet.taught?.kind), headers } };
 }
 
 // ─── Every row (the import brain, stage ב׳ 1b) ──────────────────────────────

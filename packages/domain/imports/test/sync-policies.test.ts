@@ -46,6 +46,11 @@ describe('carryCorrections', () => {
     expect(s).toMatchObject({ kind: 'skip', by: 'owner' });
   });
 
+  it('matches a file with no tabs by its name', () => {
+    const [s] = carryCorrections([sheet({ sheetName: null })], [kept({ sheetName: null })]);
+    expect(s?.by).toBe('owner');
+  });
+
   it('reads as new a tab she did not correct, or one the earlier read did not have', () => {
     const fresh = [sheet({}), sheet({ key: 's2', sheetName: 'חדש' })];
     const out = carryCorrections(fresh, [kept({ by: 'rules', kind: 'skip' })]);

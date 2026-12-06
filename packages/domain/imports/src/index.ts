@@ -9,5 +9,6 @@ export * from './brain';
 export * from './mandate-policies';
 export * from './layout-policies';
 export * from './sync-policies';
+export * from './learn-policies';
 export * from './catalog-policies';
 export * from './row-policies';

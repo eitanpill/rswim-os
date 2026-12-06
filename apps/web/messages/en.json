@@ -6895,7 +6895,8 @@
       "by": {
         "owner": "You corrected this sheet yourself.",
         "nothing": "I found no people to import here, so this sheet will not be imported.",
-        "rules": "Recognized by the columns: {headers}."
+        "rules": "Recognized by the columns: {headers}.",
+        "taught": "I read this sheet the way you corrected a sheet with the same columns in an earlier import."
       },
       "kind": {
         "families": "Families and children",
@@ -7020,7 +7021,8 @@
         "row": "(row {row})",
         "stay": "Keep where it is",
         "moveAgain": "Move anyway"
-      }
+      },
+      "taughtColumns": "{count, plural, one {One column was read} other {# columns were read}} the way you corrected it before:"
     }
   },
   "connections": {
