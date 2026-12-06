@@ -23,6 +23,7 @@ import {
   type SmartRun,
   type SmartSheet,
   elsewhereByRules,
+  factSummary,
   withElsewhere,
 } from '@rswim/domain-imports';
 import { agorot } from '@rswim/money';
@@ -431,6 +432,7 @@ async function SheetCard({
           </ul>
         </div>
       ) : null}
+      {sheet.kind !== 'skip' && sheet.rowsRead !== undefined ? <RowFacts sheet={sheet} /> : null}
       {missing.length ? (
         <p className="mt-2 rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger-ink" role="alert">
           {t('preview.missing', {
@@ -728,5 +730,44 @@ export async function SmartDone({ base, run }: { base: Base; run: SmartRun }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** What Claude read in the rows themselves (stage ב׳ 1b): each place with how many rows told it and a few examples. */
+async function RowFacts({ sheet }: { sheet: SmartSheet }) {
+  const t = await getTranslations('imports.smart');
+  const summary = factSummary(sheet);
+  const counts = { read: sheet.rowsRead ?? 0, total: sheet.rows.length };
+  return (
+    <div className="mt-2 text-sm" data-testid="smart-sheet-rowfacts">
+      {summary.length ? (
+        <>
+          <p className="font-medium">{t('rowFacts.title', counts)}</p>
+          <ul className="mt-1 space-y-1">
+            {summary.map((s) => (
+              <li key={s.place}>
+                <span>
+                  {t('rowFacts.place', { place: t(`place.${s.place}`), count: s.rows })}
+                  {' · '}
+                  <span className="text-ink-muted">
+                    {t(`elsewhere.${IMPORT_CATALOG[s.place].status}`)}
+                  </span>
+                </span>
+                <ul className="ms-4 text-ink-muted">
+                  {s.examples.map((e, i) => (
+                    <li key={i}>
+                      <bdi dir="auto">{t('rowFacts.example', e)}</bdi>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-ink-muted">{t('rowFacts.none', counts)}</p>
+      )}
+      <p className="mt-1 text-xs text-ink-muted">{t('rowFacts.note')}</p>
+    </div>
   );
 }

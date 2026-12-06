@@ -1,0 +1,220 @@
+/**
+ * The import brain reads every row (stage ב׳ 1b, Pit's decision 2026-12-06: all rows, contacts as tokens). The rules
+ * and the sheet reading place whole columns; what a single row says beyond them (a note "waiting for the sister's
+ * form", a subscription in a free-text cell, "prefers Tuesdays", an age written in the name cell) is read by Claude
+ * row by row. Here, the pure part: which sheets and rows go, in batches, with every phone, email and ID number
+ * replaced by its token before anything leaves the code; and what comes back, checked against the business's places,
+ * with the tokens turned back into what the owner wrote. The owner reviews every fact before saving; nothing here
+ * writes anything.
+ */
+import type { ImportDestination } from '@rswim/contracts';
+import {
+  destinationsFor,
+  elsewhereByRules,
+  withElsewhere,
+  type ContactTokens,
+} from './catalog-policies';
+import type { SmartSheet } from './smart-policies';
+
+type Vertical = 'swim' | 'freediving';
+
+/** Rows per call to Claude. */
+export const ROW_BATCH = 40;
+/** Rows read per upload; the rest are left to the rules (and the owner is told how many). */
+export const ROW_LIMIT = 1500;
+/** Facts kept per row, and the length of each. */
+export const FACTS_PER_ROW = 8;
+export const FACT_LENGTH = 200;
+
+/** One fact a row told: where it belongs in the system and what it says, in the owner's words. */
+export interface RowFact {
+  place: ImportDestination;
+  text: string;
+  /** The column it came from, when one cell told it. */
+  column?: number;
+}
+
+/** A column as Claude sees it: its header, and what it already is (a field of the kind, or a place), or ''. */
+export interface RowColumn {
+  index: number;
+  header: string;
+  role: string;
+}
+
+export interface RowBatch {
+  sheetKey: string;
+  sheetTitle: string;
+  kind: string;
+  columns: RowColumn[];
+  /** Each row by its id (`<sheet key>:<row index>`) with its filled cells only, tokenised. */
+  rows: { id: string; cells: Record<string, string> }[];
+}
+
+/** What Claude said about one row. */
+export interface RowReadingIn {
+  id: string;
+  facts: { place: string; text: string; column?: number | null }[];
+}
+
+export const rowId = (sheetKey: string, index: number) => `${sheetKey}:${index}`;
+
+/** Fields whose cells are free text that can say more than the field takes (a note, "שלישי 17:00 + פרטי"). */
+export const FREE_TEXT_FIELDS: ReadonlySet<string> = new Set(['notes', 'group']);
+
+/**
+ * The sheets worth reading row by row: they hold people, and some filled column is no field of their kind or is free
+ * text.
+ */
+export function sheetsForRowReading(sheets: readonly SmartSheet[]): SmartSheet[] {
+  return sheets.filter(
+    (s) =>
+      s.kind !== 'skip' &&
+      s.headers.some((_, i) => {
+        const field = s.mapping[String(i)];
+        if (field && !FREE_TEXT_FIELDS.has(field)) return false;
+        return s.rows.some((r) => (r[i] ?? '').trim());
+      }),
+  );
+}
+
+/**
+ * The batches for Claude, rows in sheet order up to `limit`, each cell tokenised by `tokens` (one instance for the
+ * whole upload, so a phone is the same token in every sheet). `left` is how many rows did not fit.
+ */
+export function rowBatches(
+  sheets: readonly SmartSheet[],
+  tokens: ContactTokens,
+  vertical: Vertical,
+  limit = ROW_LIMIT,
+  size = ROW_BATCH,
+): { batches: RowBatch[]; left: number } {
+  const batches: RowBatch[] = [];
+  let taken = 0;
+  let left = 0;
+  for (const sheet of sheetsForRowReading(sheets)) {
+    const places = withElsewhere(
+      elsewhereByRules(sheet.headers, sheet.mapping, vertical),
+      sheet.aiElsewhere,
+      sheet.mapping,
+      vertical,
+    );
+    const columns = sheet.headers.map((header, index) => ({
+      index,
+      header: tokens.cell(header),
+      role: sheet.mapping[String(index)] || places[String(index)] || '',
+    }));
+    const title = [sheet.fileName, sheet.sheetName].filter(Boolean).join(' · ');
+    let current: RowBatch | null = null;
+    sheet.rows.forEach((row, i) => {
+      if (taken >= limit) {
+        left++;
+        return;
+      }
+      const cells: Record<string, string> = {};
+      row.forEach((c, col) => {
+        if (c.trim()) cells[String(col)] = tokens.cell(c.trim());
+      });
+      if (Object.keys(cells).length === 0) return;
+      if (!current || current.rows.length >= size) {
+        current = { sheetKey: sheet.key, sheetTitle: title, kind: sheet.kind, columns, rows: [] };
+        batches.push(current);
+      }
+      current.rows.push({ id: rowId(sheet.key, i), cells });
+      taken++;
+    });
+  }
+  return { batches, left };
+}
+
+const TOKEN = /\[(?:phone|email|id)#\d+\]/g;
+
+/**
+ * Claude's facts, kept only for rows that were sent and places this business has, with each token put back to what
+ * the owner wrote (the owner sees her own data; only Claude never did). Empty and repeated facts go. By sheet key,
+ * then row index.
+ */
+export function rowFactsFrom(
+  readings: readonly RowReadingIn[],
+  sent: readonly RowBatch[],
+  tokens: ContactTokens,
+  vertical: Vertical,
+): Record<string, Record<string, RowFact[]>> {
+  const known = new Set<string>(destinationsFor(vertical));
+  const ids = new Map<string, number>();
+  for (const b of sent) for (const r of b.rows) ids.set(r.id, b.columns.length);
+  const out: Record<string, Record<string, RowFact[]>> = {};
+  for (const reading of readings) {
+    const width = ids.get(reading.id);
+    if (width === undefined) continue;
+    const [sheetKey, index] = reading.id.split(':') as [string, string];
+    const facts: RowFact[] = [];
+    const seen = new Set<string>();
+    for (const f of reading.facts) {
+      if (facts.length >= FACTS_PER_ROW) break;
+      if (!known.has(f.place)) continue;
+      const text = f.text
+        .replace(TOKEN, (t) => tokens.value(t) ?? t)
+        .trim()
+        .slice(0, FACT_LENGTH);
+      const key = `${f.place}:${text}`;
+      if (!text || seen.has(key)) continue;
+      seen.add(key);
+      const column =
+        typeof f.column === 'number' &&
+        Number.isInteger(f.column) &&
+        f.column >= 0 &&
+        f.column < width
+          ? f.column
+          : undefined;
+      facts.push({
+        place: f.place as ImportDestination,
+        text,
+        ...(column !== undefined ? { column } : {}),
+      });
+    }
+    if (facts.length === 0) continue;
+    (out[sheetKey] ??= {})[index] = facts;
+  }
+  return out;
+}
+
+/** A sheet's facts by place, for the owner: how many rows told each, and the first few, with the row's number. */
+export function factSummary(
+  sheet: Pick<SmartSheet, 'rowNumbers'> & { rowFacts?: Record<string, RowFact[]> },
+  examples = 3,
+): { place: ImportDestination; rows: number; examples: { row: number; text: string }[] }[] {
+  const byPlace = new Map<
+    ImportDestination,
+    { rows: Set<string>; examples: { row: number; text: string }[] }
+  >();
+  for (const [index, facts] of Object.entries(sheet.rowFacts ?? {})) {
+    const row = sheet.rowNumbers?.[Number(index)] ?? Number(index) + 2;
+    for (const f of facts) {
+      const entry = byPlace.get(f.place) ?? { rows: new Set<string>(), examples: [] };
+      byPlace.set(f.place, entry);
+      entry.rows.add(index);
+      if (entry.examples.length < examples) entry.examples.push({ row, text: f.text });
+    }
+  }
+  return [...byPlace.entries()]
+    .map(([place, e]) => ({ place, rows: e.rows.size, examples: e.examples }))
+    .sort((a, b) => b.rows - a.rows);
+}
+
+/**
+ * The sheets with what their rows told: each sheet that had rows sent gets its facts and how many of its rows were read
+ * (`done` = the batches Claude answered). Sheets with nothing sent stay as they were.
+ */
+export function withRowFacts(
+  sheets: readonly SmartSheet[],
+  facts: Record<string, Record<string, RowFact[]>>,
+  done: readonly RowBatch[],
+): SmartSheet[] {
+  const read = new Map<string, number>();
+  for (const b of done) read.set(b.sheetKey, (read.get(b.sheetKey) ?? 0) + b.rows.length);
+  return sheets.map((s) => {
+    const n = read.get(s.key);
+    if (n === undefined) return s;
+    return { ...s, rowFacts: facts[s.key] ?? {}, rowsRead: n };
+  });
+}

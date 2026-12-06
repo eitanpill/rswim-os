@@ -377,8 +377,8 @@ export async function commitSmartImport(
     for (const [k, v] of Object.entries(r.stats)) stats[k] = (stats[k] ?? 0) + v;
   }
   stats.ms = Date.now() - started;
-  // What each sheet was stays (the review screen of a saved import names them); the rows go.
-  const kept = run.sheets.map(({ rows: _rows, ...s }) => ({
+  // What each sheet was stays (the review screen of a saved import names them); the rows and what they told go.
+  const kept = run.sheets.map(({ rows: _rows, rowFacts: _facts, ...s }) => ({
     ...s,
     rows: [],
     rowCount: _rows.length,

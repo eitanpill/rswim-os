@@ -15,6 +15,7 @@ export default defineConfig({
         'src/mandate-policies.ts',
         'src/layout-policies.ts',
         'src/catalog-policies.ts',
+        'src/row-policies.ts',
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },
