@@ -490,6 +490,7 @@ async function SheetCard({
   const mapped = Object.entries(sheet.mapping).filter(([, f]) => f);
   // Columns that are no field of the kind, and where they belong in the system (filled now, or in a coming stage).
   const vertical = kinds.includes('divers') ? 'freediving' : 'swim';
+  const ownTaught = (sheet.taught?.headers ?? []).filter((h) => !sheet.taught?.others?.includes(h));
   const elsewhere =
     sheet.kind === 'skip'
       ? []
@@ -532,10 +533,16 @@ async function SheetCard({
         </span>{' '}
         <bdi dir="auto">{reason}</bdi>
       </p>
-      {sheet.by !== 'owner' && sheet.taught?.headers.length ? (
+      {sheet.by !== 'owner' && ownTaught.length ? (
         <p className="mt-2 text-sm text-ink-muted" data-testid="smart-sheet-taught">
-          {t('smart.taughtColumns', { count: sheet.taught.headers.length })}{' '}
-          <bdi dir="auto">{sheet.taught.headers.join(', ')}</bdi>
+          {t('smart.taughtColumns', { count: ownTaught.length })}{' '}
+          <bdi dir="auto">{ownTaught.join(', ')}</bdi>
+        </p>
+      ) : null}
+      {sheet.by !== 'owner' && sheet.taught?.others?.length ? (
+        <p className="mt-2 text-sm text-ink-muted" data-testid="smart-sheet-shared">
+          {t('smart.sharedColumns', { count: sheet.taught.others.length })}{' '}
+          <bdi dir="auto">{sheet.taught.others.join(', ')}</bdi>
         </p>
       ) : null}
       {elsewhere.length ? (

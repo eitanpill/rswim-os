@@ -7022,7 +7022,8 @@
         "stay": "להשאיר במקום",
         "moveAgain": "להעביר בכל זאת"
       },
-      "taughtColumns": "{count, plural, one {עמודה אחת נקראה} other {# עמודות נקראו}} כמו שתיקנתם בייבוא קודם:"
+      "taughtColumns": "{count, plural, one {עמודה אחת נקראה} other {# עמודות נקראו}} כמו שתיקנתם בייבוא קודם:",
+      "sharedColumns": "{count, plural, one {עמודה אחת נקראה} other {# עמודות נקראו}} כמו שבתי ספר אחרים לימדו את המערכת:"
     }
   },
   "connections": {

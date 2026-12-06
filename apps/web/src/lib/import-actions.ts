@@ -43,6 +43,7 @@ import {
   saveSmartSheet,
   SmartCommitInput,
   SmartSheetInput,
+  teachSharedHeaders,
   undoImport,
   undoSmartImport,
   type NamedTable,
@@ -55,7 +56,7 @@ import { runForm } from './forms';
 import { readSmartUpload, suggestMapping } from './imports';
 import { requestOrigin } from './payments';
 import { getSession } from './auth/session';
-import { withSession } from './db';
+import { withControlPlane, withSession } from './db';
 
 const Base = z.enum(['/admin/import', '/dive/import']);
 const base = (fd: FormData) => Base.catch('/admin/import').parse(fd.get('base'));
@@ -318,6 +319,8 @@ export async function commitSmartImportAction(_: FormState, fd: FormData) {
       await closeImportQuestions(tx, input.importId);
       const run = await getSmartImport(tx, input.importId);
       if (run) await proposeImportFollowups(tx, ctx, run);
+      // Her corrections teach other schools too (headers only, stage ב׳ 5b); a failure here never stops the save.
+      if (run) await withControlPlane((p) => teachSharedHeaders(p, run.sheets)).catch(() => 0);
       return r;
     },
     { revalidate: [to, `${to}/${String(fd.get('importId'))}`], success: 'imports.saved' },

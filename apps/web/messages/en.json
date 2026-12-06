@@ -7022,7 +7022,8 @@
         "stay": "Keep where it is",
         "moveAgain": "Move anyway"
       },
-      "taughtColumns": "{count, plural, one {One column was read} other {# columns were read}} the way you corrected it before:"
+      "taughtColumns": "{count, plural, one {One column was read} other {# columns were read}} the way you corrected it before:",
+      "sharedColumns": "{count, plural, one {One column was read} other {# columns were read}} the way other schools taught the system:"
     }
   },
   "connections": {

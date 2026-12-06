@@ -16,6 +16,8 @@ import {
   discardSmartImport,
   familiesFromLink,
   learnedFromImports,
+  sharedHeaders,
+  teachSharedHeaders,
   lastSheetImport,
   getSmartImport,
   importMandates,
@@ -1014,5 +1016,25 @@ describe('reading the same sheet again (stage ב׳ 4)', () => {
     const learned = await owner((tx) => learnedFromImports(tx));
     expect(learned.columns.get('families')?.get('הערה פנימית')).toBe('');
     expect(learned.sheets.get('הערה פנימית|טלפון|שם הורה|שם הילד')).toBe('families');
+  });
+  it('shares the headers she gave a field with other schools, which see them once three schools agree (stage ב׳ 5b)', async () => {
+    const sheets: SmartSheet[] = [
+      {
+        key: 's1',
+        fileName: 'x.xlsx',
+        sheetName: null,
+        headers: ['נייד הורה', 'הערה פנימית'],
+        rows: [],
+        kind: 'families',
+        mapping: { 0: 'phone', 1: '' },
+        by: 'owner',
+        why: null,
+        matched: [],
+      },
+    ];
+    expect(await owner((tx) => teachSharedHeaders(tx, sheets))).toBe(1);
+    expect(await owner((tx) => teachSharedHeaders(tx, [{ ...sheets[0]!, by: 'rules' }]))).toBe(0);
+    // One school is not enough.
+    expect(await owner((tx) => sharedHeaders(tx))).toEqual([]);
   });
 });

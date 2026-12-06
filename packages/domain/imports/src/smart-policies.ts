@@ -69,7 +69,7 @@ export interface SmartSheet {
   /** The headers that told the rules what the sheet is. */
   matched: string[];
   /** What was read the way the owner corrected an earlier import (stage ב׳ 5): the kind, and these headers. */
-  taught?: { kind: boolean; headers: string[] };
+  taught?: { kind: boolean; headers: string[]; others?: string[] };
 }
 
 /** Fields that only a kind has: finding them says more than a name or a phone column, which every kind has. */

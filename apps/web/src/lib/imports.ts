@@ -19,6 +19,8 @@ import {
   ContactTokens,
   applyLearned,
   learnedFromImports,
+  sharedHeaders,
+  withShared,
   type RowBatch,
   type RowReadingIn,
   type NamedTable,
@@ -37,7 +39,7 @@ import {
   type RowReader,
   type SheetReader,
 } from '@rswim/integrations';
-import { withSession } from './db';
+import { withControlPlane, withSession } from './db';
 
 /** Claude for the columns the header rules could not place, with ANTHROPIC_API_KEY; otherwise the rules alone. */
 export function columnSuggester(): ColumnSuggester | null {
@@ -113,8 +115,13 @@ async function readSheets(
   files: { fileName: string; sheets: NamedTable[] }[],
 ): Promise<SmartSheet[]> {
   const kinds = SMART_KINDS_BY_VERTICAL[vertical];
-  // What the owner taught by correcting earlier imports comes first (stage ב׳ 5).
-  const learned = await withSession((tx) => learnedFromImports(tx));
+  // What the owner taught by correcting earlier imports comes first (stage ב׳ 5), then what other schools taught
+  // alike (stage ב׳ 5b, kept in the platform's database; without it the school's own lessons stand).
+  const own = await withSession((tx) => learnedFromImports(tx));
+  const learned = withShared(
+    own,
+    await withControlPlane((tx) => sharedHeaders(tx)).catch(() => []),
+  );
   const teach = (sheet: SmartSheet) => applyLearned(sheet, learned, kinds);
   let n = 0;
   const read = files.flatMap((f) =>

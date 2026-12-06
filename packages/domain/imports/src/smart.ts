@@ -36,7 +36,13 @@ import {
 import { openSetup, removeSetup, setupIssues, setupKnown } from './setup';
 import { planSetup, type SetupPlan } from './setup-policies';
 import { syncChanges, type SyncChanges } from './sync-policies';
-import { learnFrom, type Learned, type TaughtSheet } from './learn-policies';
+import {
+  learnFrom,
+  lessonsFrom,
+  type HeaderLesson,
+  type Learned,
+  type TaughtSheet,
+} from './learn-policies';
 
 const PROVIDER = 'files';
 
@@ -149,6 +155,26 @@ export async function learnedFromImports(tx: Tx): Promise<Learned> {
         order by coalesce(committed_at, created_at) desc limit 30`,
   );
   return learnFrom(r.flatMap((x) => x.sheets ?? []));
+}
+
+/**
+ * Shares what the owner's corrections of a saved smart import teach with other schools (stage ב׳ 5b): only the
+ * headers she gave a field, through `app.teach_import_headers` in the platform's database (`tx` runs there as her).
+ * Returns how many headers were taught.
+ */
+export async function teachSharedHeaders(tx: Tx, sheets: readonly TaughtSheet[]): Promise<number> {
+  const lessons = lessonsFrom(sheets);
+  if (lessons.length === 0) return 0;
+  const [r] = await rows<{ n: number }>(
+    tx,
+    sql`select app.teach_import_headers(${JSON.stringify(lessons)}::jsonb) as n`,
+  );
+  return r?.n ?? 0;
+}
+
+/** What at least three schools taught alike (`tx` runs in the platform's database as a school's owner or admin). */
+export async function sharedHeaders(tx: Tx): Promise<HeaderLesson[]> {
+  return rows<HeaderLesson>(tx, sql`select kind, header, field from app.shared_import_headers()`);
 }
 
 /** The newest saved smart import that read a shared Google sheet: the sheet the owner can read again. */

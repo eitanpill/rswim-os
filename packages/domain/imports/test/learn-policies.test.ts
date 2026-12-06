@@ -1,6 +1,14 @@
 /** The import brain learns from the owner's corrections (stage ב׳ 5). Invented headers only. */
 import { describe, expect, it } from 'vitest';
-import { applyLearned, columnsKey, learnFrom, type SmartSheet, type TaughtSheet } from '../src';
+import {
+  applyLearned,
+  columnsKey,
+  learnFrom,
+  lessonsFrom,
+  withShared,
+  type SmartSheet,
+  type TaughtSheet,
+} from '../src';
 
 const taught = (over: Partial<TaughtSheet>): TaughtSheet => ({
   headers: ['שם הילד', 'נייד', 'מספר חבר'],
@@ -111,5 +119,48 @@ describe('applyLearned on a sheet whose mapping leaves a column out', () => {
     );
     // What she taught wins the field: the other column guessed as the phone is nothing now.
     expect(out.mapping).toEqual({ 0: 'childFullName', 1: 'phone', 2: '', 3: '' });
+  });
+});
+
+describe('lessons shared with other schools (stage ב׳ 5b)', () => {
+  it('shares only the headers the owner gave a field, words only, newest first, once per kind', () => {
+    expect(
+      lessonsFrom([
+        taught({}),
+        // Older: the same header with another field; a number, an hour and a lone letter are not shared.
+        taught({
+          headers: ['נייד', 'שלישי 17.00', 'א'],
+          mapping: { 0: 'email', 1: 'notes', 2: 'notes' },
+        }),
+        // Not corrected, or a skipped sheet, or a field the kind does not have: nothing.
+        taught({ headers: ['טלפון'], by: 'rules', mapping: { 0: 'phone' } }),
+        taught({ kind: 'skip', mapping: { 0: 'phone' } }),
+        taught({ headers: ['קוד'], mapping: { 0: 'certLevel' } }),
+        taught({ headers: ['הערה'], mapping: {} }),
+        taught({ headers: ['טלפון'], kind: 'staff', mapping: { 0: 'phone' } }),
+      ]),
+    ).toEqual([
+      { kind: 'families', header: 'שם הילד', field: 'childFullName' },
+      { kind: 'families', header: 'נייד', field: 'phone' },
+      { kind: 'staff', header: 'טלפון', field: 'phone' },
+    ]);
+  });
+
+  it('reads a header the way other schools taught it only where the school taught nothing for it', () => {
+    const own = learnFrom([taught({ headers: ['נייד'], mapping: { 0: 'phone' } })]);
+    const learned = withShared(own, [
+      { kind: 'families', header: 'נייד', field: 'email' },
+      { kind: 'families', header: 'מספר חבר', field: 'group' },
+      // A field the kind does not have, and a kind the platform no longer knows, are left out.
+      { kind: 'families', header: 'קוד', field: 'certLevel' },
+      { kind: 'gone' as 'families', header: 'x', field: 'phone' },
+    ]);
+    const s = applyLearned(sheet({}), learned, ['families']);
+    expect(s.mapping).toEqual({ 0: 'childFullName', 1: 'phone', 2: 'group' });
+    expect(s.taught).toEqual({ kind: false, headers: ['נייד', 'מספר חבר'], others: ['מספר חבר'] });
+    // A skipped sheet takes nothing from others.
+    expect(applyLearned(sheet({ kind: 'skip', mapping: {} }), learned, ['families'])).toEqual(
+      sheet({ kind: 'skip', mapping: {} }),
+    );
   });
 });
