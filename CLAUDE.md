@@ -189,7 +189,10 @@ touched (no per-child plan exists: a price comes from the group's program). Stag
 child on several rows of a family (a roster, a sign-up form, a second group) is one child (`PlannedChild.moreRows`,
 issue `sameChild`); each row fills what the others left blank (birth date, gender, level, group, a wait, an age), a
 different birth date or level keeps the first and is shown (`conflictDob`, `conflictLevel`), and another group places
-the child in both (`alsoGroups`, `secondGroup`). Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
+the child in both (`alsoGroups`, `secondGroup`). Two new families with the same child (its first and last name, and
+its birth date or its group; a name alone is not enough) are one family whose parents were each written with their own
+phone: the second family's parent becomes the second parent (`merges` why `child`, key `child:<row>`, issue
+`mergedByChild`), the owner can keep them apart, and the brain asks about it like a join by name. Every sheet of a kind becomes one plan (a family in two sheets is one family); the owner corrects
 each sheet on `/admin/import/<id>`, everything is saved in one transaction (team first) and undone within 24h
 (`import_runs` provider `files`, kind `smart`). It also joins people (stage 2, `planFamilies` with
 `ImportContext.families` from `existingFamilies`): a phone already in the school links the row to that household (new

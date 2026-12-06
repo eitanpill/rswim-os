@@ -6741,6 +6741,7 @@
       "balanceLinked": "No balance from the file is recorded for a family already in the system",
       "mergedByName": "No phone, so I joined it to a family by the parent’s name",
       "mergedSecondParent": "This is the second parent of another family in the files; I joined them",
+      "mergedByChild": "The same child in another family of the files: I joined this parent as the second parent",
       "groupNotOpened": "The group was not opened; its children came in without a group",
       "mandateEnded": "No longer active at the processor, not imported",
       "mandateNoPhone": "No phone, cannot join a family",
@@ -6910,6 +6911,7 @@
         "hint": "When the same family appeared twice, I joined it. If I got it wrong, press \"Keep apart\".",
         "name": "A row without a phone, joined to the {into} family because the parent’s name matches",
         "secondParent": "The parent on this row is the second parent of the {into} family, so they are one family",
+        "child": "The same child appears with two parents and two phones, so I joined them to the {into} family as its second parent",
         "apart": "Keep apart",
         "keptTitle": "You kept these apart",
         "join": "Join them after all"

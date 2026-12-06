@@ -522,6 +522,73 @@ describe('joining families (the smart import)', () => {
     expect(apart.records).toBe(plan.records + 1);
   });
 
+  it('makes one family of the same child written with each parent, and only when more than the name agrees', () => {
+    const withChild: ImportMapping = {
+      0: 'childFullName',
+      1: 'parentFullName',
+      2: 'phone',
+      3: 'childDob',
+      4: 'group',
+      5: 'notes',
+      6: 'parent2Phone',
+    };
+    const rows = [
+      // A family already in the system is never joined this way.
+      ['שחר אלון', 'מיכל גל', '0507100001', '1.2.2019', '', ''],
+      // A roster with the mother, a form with the father: the same child by name and birth date.
+      ['שחר אלון', 'נטע אלון', '0507200001', '1.2.2019', '', 'רשימה'],
+      ['שחר אלון', 'עידו אלון', '0507200002', '1.2.2019', 'כרישים א', 'טופס'],
+      // The same name in the same group, no birth dates.
+      ['מאיה דור', 'רות דור', '0507200003', '', 'כרישים א', ''],
+      ['מאיה דור', 'גיא דור', '0507200004', '', 'כרישים א', ''],
+      // The same name, other birth dates: two children.
+      ['ליה בן', 'אם בן', '0507200005', '1.1.2018', '', ''],
+      ['ליה בן', 'אב בן', '0507200006', '1.1.2020', '', ''],
+      // The same name and nothing else: two children.
+      ['תום רז', 'אם רז', '0507200007', '', '', ''],
+      ['תום רז', 'אב רז', '0507200008', '', '', ''],
+      // A family that already names another second parent: left apart.
+      ['עדי שיר', 'אם שיר', '0507200009', '1.1.2019', '', '', '0507200010'],
+      ['עדי שיר', 'אב שיר', '0507200011', '1.1.2019', '', ''],
+    ];
+    const plan = planImport('families', rows, withChild, linking());
+    expect(plan.records).toBe(9);
+    const alon = plan.families.find((f) => f.parent.phone === '+972507200001');
+    expect(alon).toMatchObject({
+      parent2: { firstName: 'עידו', lastName: 'אלון', phone: '+972507200002' },
+      notes: 'רשימה\nטופס',
+    });
+    expect(alon?.children).toHaveLength(1);
+    expect(alon?.children[0]).toMatchObject({ groupId: 'grp-1', moreRows: [4] });
+    expect(plan.merges).toEqual([
+      { key: 'child:4', row: 4, why: 'child', into: 'אלון' },
+      { key: 'child:6', row: 6, why: 'child', into: 'דור' },
+    ]);
+    expect(plan.issues.filter((i) => i.code === 'mergedByChild').map((i) => i.row)).toEqual([4, 6]);
+    const apart = planImport(
+      'families',
+      rows,
+      withChild,
+      linking({ keepApart: new Set(['child:4']) }),
+    );
+    expect(apart.records).toBe(10);
+  });
+
+  it('brings in the other family’s child as the same child when two families join', () => {
+    const plan = planImport(
+      'families',
+      [
+        ['אורי נבון', 'דפנה נבון', '0507100002', '0507100003', '', ''],
+        ['אורי נבון', 'אבי נבון', '0507100003', '', '', ''],
+      ],
+      mapping,
+      linking(),
+    );
+    expect(plan.families[0]?.children).toEqual([
+      expect.objectContaining({ firstName: 'אורי', moreRows: [3] }),
+    ]);
+  });
+
   it('keeps the name of the second parent when the sheet already gives it', () => {
     const named = {
       0: 'childFullName',
