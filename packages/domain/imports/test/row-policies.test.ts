@@ -5,6 +5,8 @@ import {
   dobFromAge,
   readAge,
   rowAge,
+  rowPaid,
+  rowPlan,
   FACTS_PER_ROW,
   FACT_LENGTH,
   factSummary,
@@ -275,5 +277,37 @@ describe('the places filled on saving', () => {
     expect(rowAge(a, 1, 'swim')).toBe(5);
     expect(rowAge(a, 2, 'swim')).toBeNull();
     expect(rowAge(a, 9, 'swim')).toBeNull();
+  });
+
+  it('reads a subscription with its price, and a paid tick', () => {
+    const p = sheet({
+      headers: ['שם הילד', 'טלפון', 'סוג מנוי', 'מחיר מנוי', 'שולם'],
+      mapping: { 0: 'childFullName', 1: 'phone', 2: '', 3: '', 4: '' },
+      rows: [
+        ['נועה', '050', 'שנתי 2,400 ש"ח', '', 'כן'],
+        ['יואב', '050', '2 פעמים בשבוע', '', 'לא'],
+        ['דני', '050', '', '', ''],
+        ['רון', '050', 'כרטיסייה 12 שיעורים', '', 'V'],
+        ['גל', '050', 'חודשי 35 ₪', '', ''],
+      ],
+      rowFacts: {
+        1: [{ place: 'pricePlan', text: '350.50' }],
+        2: [{ place: 'paymentStatus', text: 'שולם' }],
+      },
+    });
+    expect(rowPlan(p, 0, 'swim')).toEqual({ label: 'שנתי', amountAgorot: 240000 });
+    expect(rowPlan(p, 1, 'swim')).toEqual({ label: '2 פעמים בשבוע', amountAgorot: 35050 });
+    expect(rowPlan(p, 2, 'swim')).toBeNull();
+    expect(rowPlan(p, 3, 'swim')).toEqual({ label: 'כרטיסייה 12 שיעורים', amountAgorot: null });
+    expect(rowPlan(p, 4, 'swim')).toEqual({ label: 'חודשי', amountAgorot: 3500 });
+    const onlyPrice = sheet({ ...p, rows: [['נועה', '050', '300', '400', '']] });
+    expect(rowPlan(onlyPrice, 0, 'swim')).toEqual({ label: null, amountAgorot: 30000 });
+    expect([0, 1, 2, 3, 4].map((i) => rowPaid(p, i, 'swim'))).toEqual([
+      true,
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 });
