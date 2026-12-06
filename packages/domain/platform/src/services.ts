@@ -538,7 +538,13 @@ export async function billSchool(
     await documentQuietly(tx, ctx, inv.id, opts.invoicing ?? null);
     return { billed: true, invoiceId: inv.id, status: 'paid', code: null };
   }
-  const decision = chargeDecision(inv, sub.mandateId, s.sub.extras.includes('manual_billing'));
+  // While the platform has no processor of its own, no school could have saved a card: its invoice waits like a
+  // school that pays by hand, instead of failing for want of a card and suspending the school.
+  const decision = chargeDecision(
+    inv,
+    sub.mandateId,
+    s.sub.extras.includes('manual_billing') || !payments,
+  );
   if (!decision.charge) {
     if (decision.code) {
       await tx
@@ -551,8 +557,7 @@ export async function billSchool(
     }
     return { billed: true, invoiceId: inv.id, status: inv.status as 'paid', code: null };
   }
-  if (!payments)
-    return { billed: true, invoiceId: inv.id, status: 'open', code: 'platform.errors.noProvider' };
+  if (!payments) return { billed: true, invoiceId: inv.id, status: 'open', code: null };
   const attempt = inv.attempts + 1;
   const result = await payments.chargeStandingOrder(
     { organizationId: ctx.orgId, idempotencyKey: `platform:${ctx.orgId}:${period}:${attempt}` },
