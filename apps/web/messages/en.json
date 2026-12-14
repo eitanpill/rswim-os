@@ -6512,8 +6512,8 @@
     "subtitle": "You don't have a place here yet. How would you like to start?",
     "found": {
       "title": "We found you at {school}",
-      "body": "{school}'s office already has your phone number. Is that you? One tap joins your family, with the schedule, payments and messages.",
-      "bodyDive": "{school} already has your phone number. Is that you? One tap shows your pass, dives and forms.",
+      "body": "{school}'s office already has your phone number or email. Is that you? One tap joins your family, with the schedule, payments and messages.",
+      "bodyDive": "{school} already has your phone number or email. Is that you? One tap shows your pass, dives and forms.",
       "yes": "Yes, that's me"
     },
     "requests": {

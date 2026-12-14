@@ -274,6 +274,40 @@ describe('we found you by phone', () => {
     });
   });
 
+  it('finds the family by the confirmed sign-in email when the account has no phone', async () => {
+    await t.pool.query(
+      `insert into guardians (organization_id, household_id, first_name, last_name, email)
+       values ($1, $2, 'נועה', 'מייל', 'Parent.Mail@Example.test')`,
+      [A.orgId, A.households.other],
+    );
+    const byEmail = randomUUID();
+    await t.pool.query(`insert into auth.users (id, email, phone) values ($1, $2, null)`, [
+      byEmail,
+      'parent.mail@example.test',
+    ]);
+    await t.pool.query(`update auth.users set email_confirmed_at = null where id = $1`, [byEmail]);
+    await as(byEmail, null, async (run) => {
+      expect(await run(`select * from public.my_phone_matches()`)).toEqual([]);
+    });
+    await t.pool.query(`update auth.users set email_confirmed_at = now() where id = $1`, [byEmail]);
+    await as(byEmail, null, async (run, c) => {
+      const found = await run<{ organization_id: string }>(
+        `select organization_id from public.my_phone_matches()`,
+      );
+      expect(found.map((r) => r.organization_id)).toEqual([A.orgId]);
+      expect(await run(`select public.claim_by_phone($1) as o`, [A.orgId])).toEqual([
+        { o: A.orgId },
+      ]);
+      await c.query('commit');
+    });
+    const m = await t.pool.query(
+      `select g.email from memberships m join guardians g on g.id = m.guardian_id
+       where m.organization_id = $1 and m.user_id = $2`,
+      [A.orgId, byEmail],
+    );
+    expect(m.rows).toEqual([{ email: 'Parent.Mail@Example.test' }]);
+  });
+
   it('ignores a phone that was never confirmed', async () => {
     // A family in A has this phone and nobody holds it: only the missing confirmation stops the match.
     await t.pool.query(
