@@ -39,6 +39,12 @@ async function joiningClub(v: FormDataEntryValue | null): Promise<string | null>
 const inviteOf = (v: FormDataEntryValue | null) =>
   typeof v === 'string' && /^[A-Za-z0-9_-]{24,64}$/.test(v) ? v : null;
 
+/** The page that sent the visitor to sign in (a staff invite, say), as a path on this site; none when it is home. */
+const nextOf = (v: FormDataEntryValue | null) => {
+  const path = safeInternalPath(v, '/');
+  return path === '/' ? null : path;
+};
+
 const phonePage = (params: Record<string, string | null>) =>
   `/login/phone?${new URLSearchParams(
     Object.entries(params).filter((e): e is [string, string] => e[1] !== null),
@@ -89,8 +95,9 @@ export async function verifyPhoneCode(formData: FormData) {
 
 const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
-/** Where a signed-in visitor goes next: back to the club's join link, or home. */
-const afterCode = (join: string | null) => (join ? `/join/${join}` : '/');
+/** Where a signed-in visitor goes next: the club's join link, the page that sent them (a staff invite), or home. */
+const afterCode = (join: string | null, next: string | null) =>
+  join ? `/join/${join}` : (next ?? '/');
 
 /**
  * While SMS waits on the provider (`RSWIM_LOGIN_CODE=email`): the same one-time code, by email. A new address becomes
@@ -98,12 +105,13 @@ const afterCode = (join: string | null) => (join ? `/join/${join}` : '/');
  */
 export async function sendEmailCode(formData: FormData) {
   const join = await joiningClub(formData.get('join'));
+  const next = nextOf(formData.get('next'));
   const email = Email.safeParse(String(formData.get('email') ?? ''));
-  if (!email.success) redirect(phonePage({ error: 'email', join, invite: null }));
+  if (!email.success) redirect(phonePage({ error: 'email', join, invite: null, next }));
   if (!(await allowCodeRequest(email.data)))
-    redirect(phonePage({ error: 'email_wait', join, invite: null }));
+    redirect(phonePage({ error: 'email_wait', join, invite: null, next }));
   const supabase = await createSupabaseServerClient();
-  if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null }));
+  if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null, next }));
   const { error } = await supabase.auth.signInWithOtp({
     email: email.data,
     options: { shouldCreateUser: true },
@@ -113,24 +121,31 @@ export async function sendEmailCode(formData: FormData) {
       code: error.code,
       status: error.status,
     });
-    redirect(phonePage({ error: sendEmailCodeError(error.code), join, invite: null }));
+    redirect(phonePage({ error: sendEmailCodeError(error.code), join, invite: null, next }));
   }
-  redirect(phonePage({ email: email.data, join, invite: null }));
+  redirect(phonePage({ email: email.data, join, invite: null, next }));
 }
 
 export async function verifyEmailCode(formData: FormData) {
   const join = await joiningClub(formData.get('join'));
+  const next = nextOf(formData.get('next'));
   const email = Email.safeParse(String(formData.get('email') ?? ''));
   const token = String(formData.get('code') ?? '').trim();
-  if (!email.success) redirect(phonePage({ error: 'email', join, invite: null }));
+  if (!email.success) redirect(phonePage({ error: 'email', join, invite: null, next }));
   if (!(await allowCodeCheck(email.data)))
-    redirect(phonePage({ email: email.data, error: 'sms_wait', join, invite: null }));
+    redirect(phonePage({ email: email.data, error: 'sms_wait', join, invite: null, next }));
   const supabase = await createSupabaseServerClient();
-  if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null }));
+  if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null, next }));
   const { error } = await supabase.auth.verifyOtp({ email: email.data, token, type: 'email' });
   if (error)
     redirect(
-      phonePage({ email: email.data, error: verifyCodeError(error.code), join, invite: null }),
+      phonePage({
+        email: email.data,
+        error: verifyCodeError(error.code),
+        join,
+        invite: null,
+        next,
+      }),
     );
-  redirect(afterCode(join));
+  redirect(afterCode(join, next));
 }

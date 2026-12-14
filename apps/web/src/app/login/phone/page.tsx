@@ -15,9 +15,10 @@ export default async function PhoneLoginPage({
     error?: string;
     join?: string;
     invite?: string;
+    next?: string;
   }>;
 }) {
-  const { phone, email, error, join, invite } = await searchParams;
+  const { phone, email, error, join, invite, next } = await searchParams;
   // Came from a club's join link: the actions check the club and send the visitor back to it. From a personal
   // invite: the visitor types the number it was sent to (the page only says how it ends: a link can be passed on,
   // and the number is the invited person's), then goes back to the invite to enter.
@@ -41,6 +42,8 @@ export default async function PhoneLoginPage({
         error={error}
         // A personal invite is tied to a phone, so by email the visitor joins through the school's link instead.
         join={join ?? invited?.slug}
+        // Sent here by another page (a staff invite): back to it once the code is right.
+        next={next}
       />
     );
   return (
@@ -102,13 +105,20 @@ async function EmailCodeLogin({
   email,
   error,
   join,
+  next,
 }: {
   email?: string;
   error?: string;
   join?: string;
+  next?: string;
 }) {
   const t = await getTranslations('login');
-  const joinField = join ? <input type="hidden" name="join" value={join} /> : null;
+  const joinField = (
+    <>
+      {join ? <input type="hidden" name="join" value={join} /> : null}
+      {next ? <input type="hidden" name="next" value={next} /> : null}
+    </>
+  );
   return (
     <LoginFrame title={t('emailTitle')} error={error}>
       {email ? (

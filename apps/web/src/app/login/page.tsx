@@ -27,7 +27,10 @@ export default async function LoginPage({
           {t('parentsTitle')}
         </h2>
         <Link
-          href="/login/phone"
+          // A page that sent the visitor here (a staff invite) is where the code sign-in returns to.
+          href={
+            next && next !== '/' ? `/login/phone?next=${encodeURIComponent(next)}` : '/login/phone'
+          }
           data-testid="parents-login"
           className={buttonVariants({ size: 'full' })}
         >
