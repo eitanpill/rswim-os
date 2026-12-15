@@ -1,6 +1,12 @@
 /** Meta's Embedded Signup, the server's half, against a recorded fetch: no call reaches Meta. */
 import { describe, expect, it } from 'vitest';
-import { FakeMetaSignup, MetaApiError, MetaGraphSignup, MetaWhatsAppAdmin } from '../src';
+import {
+  FakeMetaSignup,
+  FakeWhatsAppAdmin,
+  MetaApiError,
+  MetaGraphSignup,
+  MetaWhatsAppAdmin,
+} from '../src';
 
 const recorder = (status: number, body: unknown) => {
   const calls: { url: string; method: string; auth: string | null }[] = [];
@@ -68,5 +74,28 @@ describe('MetaWhatsAppAdmin.subscribeApp', () => {
         auth: 'Bearer tok',
       },
     ]);
+  });
+});
+
+describe('FakeWhatsAppAdmin.subscribeApp', () => {
+  it('counts the subscriptions and refuses a broken business account', async () => {
+    const ok = new FakeWhatsAppAdmin({ phoneNumberId: '1', businessAccountId: '2000001' });
+    await ok.subscribeApp();
+    expect(ok.appSubscriptions).toBe(1);
+    const broken = new FakeWhatsAppAdmin({ phoneNumberId: '1', businessAccountId: '20000000' });
+    await expect(broken.subscribeApp()).rejects.toBeInstanceOf(MetaApiError);
+  });
+});
+
+describe('MetaWhatsAppAdmin.subscribeApp refusal', () => {
+  it('throws when Meta does not say it succeeded', async () => {
+    const r = recorder(200, { success: false });
+    const admin = new MetaWhatsAppAdmin({
+      phoneNumberId: '1',
+      businessAccountId: '2000001',
+      accessToken: 'tok',
+      fetch: r.fetch,
+    });
+    await expect(admin.subscribeApp()).rejects.toBeInstanceOf(MetaApiError);
   });
 });
