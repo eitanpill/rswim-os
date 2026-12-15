@@ -8,6 +8,7 @@ import {
   createHousehold,
   GuardianInput,
   HouseholdInput,
+  optInAllFamilies,
   relateStudents,
   StudentInput,
   unrelateStudents,
@@ -104,5 +105,13 @@ export async function relateStudentsAction(householdId: string, _: FormState, fd
 export async function unrelateStudentsAction(householdId: string, _: FormState, fd: FormData) {
   return runForm(fd, Relation, (tx, _ctx, { a, b, type }) => unrelateStudents(tx, a, b, type), {
     revalidate: page(householdId),
+  });
+}
+
+/** The owner marks every family she has as agreeing to WhatsApp service messages (the button under the list). */
+export async function optInAllFamiliesAction(_: FormState, fd: FormData) {
+  return runForm(fd, z.object({}), (tx, ctx) => optInAllFamilies(tx, ctx), {
+    revalidate: '/admin/families',
+    success: (n, tr) => tr('families.optInAll.done', { n }),
   });
 }

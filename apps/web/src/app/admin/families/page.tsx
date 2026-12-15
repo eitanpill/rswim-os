@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { countHouseholds, searchHouseholds } from '@rswim/domain-people';
+import { countHouseholds, countWithoutWhatsAppOptIn, searchHouseholds } from '@rswim/domain-people';
 import { Avatar, buttonVariants, Card, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { icons } from '@/components/icons';
 import { Pager, pageFrom } from '@/components/pager';
+import { ActionButton } from '@/components/form';
+import { optInAllFamiliesAction } from './actions';
 
 const PAGE_SIZE = 50;
 
@@ -16,9 +18,11 @@ export default async function FamiliesPage({
   const { q = '', page: asked } = await searchParams;
   const page = pageFrom(asked);
   const t = await getTranslations('families');
-  const [rows, total] = await withSession(async (tx) => [
+  const [rows, total, notOptedIn] = await withSession(async (tx, _ctx, session) => [
     await searchHouseholds(tx, q, PAGE_SIZE, (page - 1) * PAGE_SIZE),
     await countHouseholds(tx, q),
+    // Only the owner decides that the families she has agree to WhatsApp service messages.
+    session.role === 'owner' ? await countWithoutWhatsAppOptIn(tx) : 0,
   ]);
   return (
     <>
@@ -103,6 +107,20 @@ export default async function FamiliesPage({
         </Card>
       )}
       <Pager path="/admin/families" page={page} pageSize={PAGE_SIZE} total={total} params={{ q }} />
+      {notOptedIn > 0 ? (
+        <Card className="mt-4" data-testid="optin-all">
+          <h2 className="mb-1 font-semibold">{t('optInAll.title')}</h2>
+          <p className="mb-3 text-sm text-ink-muted">{t('optInAll.body', { n: notOptedIn })}</p>
+          <ActionButton
+            action={optInAllFamiliesAction}
+            variant="secondary"
+            confirm={t('optInAll.confirm', { n: notOptedIn })}
+            showSuccess
+          >
+            {t('optInAll.button')}
+          </ActionButton>
+        </Card>
+      ) : null}
     </>
   );
 }

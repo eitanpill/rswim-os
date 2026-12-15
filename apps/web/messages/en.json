@@ -2347,7 +2347,14 @@
       "allDone": "Every form is signed",
       "accepted": "Recorded signatures ({n})"
     },
-    "count": "{n, plural, one {One family} other {# families}}"
+    "count": "{n, plural, one {One family} other {# families}}",
+    "optInAll": {
+      "title": "Service messages on WhatsApp",
+      "body": "{n} parents with a phone are not yet marked as agreeing to WhatsApp messages from you, so reminders, cancellations and payment requests don't reach them. If they are your existing customers, you can mark them all at once. Advertising is a different matter and is not sent from here.",
+      "button": "Mark them all",
+      "confirm": "Mark {n} parents as agreeing to WhatsApp service messages? You can undo it for any parent on the family card.",
+      "done": "{n} parents marked"
+    }
   },
   "people": {
     "errors": {

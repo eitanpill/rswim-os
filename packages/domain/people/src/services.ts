@@ -13,7 +13,7 @@ import {
   type StudentRelationType,
 } from '@rswim/contracts';
 import { and, asc, eq, ilike, inArray, or, schema, sql, type Tx } from '@rswim/db';
-import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
+import { DomainError, emit, recordAudit, type ServiceContext } from '@rswim/domain-core';
 
 const { households, guardians, students, studentRelations } = schema;
 
@@ -310,6 +310,44 @@ export async function updateGuardian(
     .returning({ id: guardians.id });
   if (updated.length === 0) throw new DomainError('common.errors.notFound');
   await guardianChanged(tx, ctx, guardianId, 'os');
+}
+
+/** Guardians with a phone not yet marked as agreeing to WhatsApp service messages (the owner's one-click offer). */
+export async function countWithoutWhatsAppOptIn(tx: Tx): Promise<number> {
+  const [r] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(guardians)
+    .where(and(eq(guardians.whatsappOptIn, false), sql`${guardians.phoneE164} is not null`));
+  return r?.n ?? 0;
+}
+
+/**
+ * The owner marks every family she already has as agreeing to service messages on WhatsApp (lesson reminders,
+ * cancellations, payments): the guardians with a phone who are not marked yet. One audit entry with the count; nothing
+ * is pushed to the CRM, which keeps no such field. Returns how many guardians were marked.
+ */
+export async function optInAllFamilies(tx: Tx, ctx: ServiceContext): Promise<number> {
+  const r = await tx.execute<{ owner: boolean }>(sql`select app.is_owner() as owner`);
+  if (!r.rows[0]?.owner) throw new DomainError('common.errors.forbidden');
+  const marked = await tx
+    .update(guardians)
+    .set({ whatsappOptIn: true })
+    .where(
+      and(
+        eq(guardians.organizationId, ctx.orgId),
+        eq(guardians.whatsappOptIn, false),
+        sql`${guardians.phoneE164} is not null`,
+      ),
+    )
+    .returning({ id: guardians.id });
+  await recordAudit(tx, {
+    organizationId: ctx.orgId,
+    actorId: ctx.userId,
+    action: 'people.whatsapp_opt_in_all',
+    subjectType: 'guardian',
+    diff: { marked: marked.length },
+  });
+  return marked.length;
 }
 
 export async function addStudent(
