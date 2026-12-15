@@ -18,6 +18,7 @@ import {
 } from './actions';
 import { GhlBridgeSection } from './ghl-bridge';
 import { WhatsAppSignupButton } from './signup-button';
+import { SIGNUP_LABELS, type SignupLabels } from './signup-labels';
 
 const quality = (q: string | null) =>
   q === 'GREEN' || q === 'YELLOW' || q === 'RED' ? q : ('NA' as const);
@@ -82,7 +83,13 @@ export async function WhatsAppConnection({
           <Card data-testid="whatsapp-signup-card">
             <CardTitle>{t('signup.title')}</CardTitle>
             <p className="mb-3 text-sm text-ink-muted">{t('signup.hint')}</p>
-            <WhatsAppSignupButton config={signup} action={signupWhatsAppAction} />
+            <WhatsAppSignupButton
+              config={signup}
+              action={signupWhatsAppAction}
+              labels={
+                Object.fromEntries(SIGNUP_LABELS.map((k) => [k, t(`signup.${k}`)])) as SignupLabels
+              }
+            />
           </Card>
         ) : null}
         {settingUp ? (

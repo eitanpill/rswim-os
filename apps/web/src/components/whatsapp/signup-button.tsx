@@ -1,11 +1,12 @@
 'use client';
 
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
 import { Button, cn } from '@rswim/ui';
 import { initialFormState, type FormState } from '@/lib/form-state';
 
 type Config = { mode: 'meta'; appId: string; configId: string } | { mode: 'fake' };
+
+import type { SignupLabels } from './signup-labels';
 
 interface FbLoginResponse {
   authResponse?: { code?: string } | null;
@@ -57,11 +58,13 @@ const fakeId = (lead: string) => lead + String(Math.floor(Math.random() * 1e9)).
 export function WhatsAppSignupButton({
   config,
   action,
+  labels,
 }: {
   config: Config;
   action: (state: FormState, fd: FormData) => Promise<FormState>;
+  labels: SignupLabels;
 }) {
-  const t = useTranslations('whatsapp.signup');
+  const t = (key: keyof SignupLabels) => labels[key];
   const [state, formAction, pending] = useActionState(action, initialFormState);
   const [opening, setOpening] = useState<null | boolean>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -93,7 +96,7 @@ export function WhatsAppSignupButton({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [config, t]);
+  }, [config, labels]);
 
   const send = (code: string, coexistence: boolean) => {
     const found = ids.current;
