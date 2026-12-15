@@ -476,6 +476,138 @@ export function parseMetaWebhook(body: unknown): {
   return out;
 }
 
+/** One chat line a number on the WhatsApp Business phone app handed over (history), or wrote from the app (echo). */
+export interface MetaAppMessage {
+  phoneNumberId: string | null;
+  id: string;
+  /** The other person in the chat. */
+  personE164: string;
+  fromBusiness: boolean;
+  text: string;
+  at: Date;
+}
+export interface MetaAppContact {
+  phoneNumberId: string | null;
+  phoneE164: string;
+  fullName: string | null;
+  removed: boolean;
+}
+export interface MetaAppSync {
+  history: MetaAppMessage[];
+  /** Numbers whose owner declined to share the chats (Meta's error 2593109). */
+  historyDeclined: string[];
+  echoes: MetaAppMessage[];
+  contacts: MetaAppContact[];
+}
+
+const digits = z.string().regex(/^\d{6,15}$/);
+const AppLine = z.looseObject({
+  id: z.string().min(1),
+  from: digits,
+  to: digits.optional(),
+  timestamp: z.string().regex(/^\d+$/),
+  type: z.string(),
+  text: z.looseObject({ body: z.string() }).optional(),
+});
+const AppSyncWebhook = z.looseObject({
+  object: z.literal('whatsapp_business_account'),
+  entry: z.array(
+    z.looseObject({
+      changes: z.array(
+        z.looseObject({
+          field: z.string(),
+          value: z.looseObject({
+            metadata: z.looseObject({ phone_number_id: z.string() }).optional(),
+            history: z.array(z.unknown()).optional(),
+            message_echoes: z.array(z.unknown()).optional(),
+            state_sync: z.array(z.unknown()).optional(),
+          }),
+        }),
+      ),
+    }),
+  ),
+});
+const HistoryChunk = z.looseObject({
+  threads: z
+    .array(z.looseObject({ id: z.string(), messages: z.array(z.unknown()).optional() }))
+    .optional(),
+  errors: z.array(z.looseObject({ code: z.number().optional() })).optional(),
+});
+const StateSync = z.looseObject({
+  type: z.string(),
+  action: z.string().optional(),
+  contact: z
+    .looseObject({ phone_number: digits.optional(), full_name: z.string().optional() })
+    .optional(),
+});
+
+const lineText = (m: z.infer<typeof AppLine>) => m.text?.body ?? `[${m.type}]`;
+const onlyDigits = (v: string) => v.replace(/\D/g, '');
+
+/**
+ * Reads what a number on the WhatsApp Business phone app sends besides people's messages (coexistence): the chats it
+ * handed over once (`history`, by chat: the person is the chat's id, and a line is the business's when it comes from
+ * the business's own number), what the owner wrote from the phone app (`smb_message_echoes`) and the app's contacts
+ * (`smb_app_state_sync`). A malformed part is skipped rather than failing the rest.
+ */
+export function parseMetaAppSync(body: unknown): MetaAppSync {
+  const out: MetaAppSync = { history: [], historyDeclined: [], echoes: [], contacts: [] };
+  const parsed = AppSyncWebhook.safeParse(body);
+  if (!parsed.success) return out;
+  for (const change of parsed.data.entry.flatMap((e) => e.changes)) {
+    const phoneNumberId = change.value.metadata?.phone_number_id ?? null;
+    if (change.field === 'history') {
+      for (const raw of change.value.history ?? []) {
+        const chunk = HistoryChunk.safeParse(raw);
+        if (!chunk.success) continue;
+        if (chunk.data.errors?.some((e) => e.code === 2593109) && phoneNumberId)
+          out.historyDeclined.push(phoneNumberId);
+        for (const thread of chunk.data.threads ?? []) {
+          const person = onlyDigits(thread.id);
+          if (!/^\d{6,15}$/.test(person)) continue;
+          for (const rawLine of thread.messages ?? []) {
+            const m = AppLine.safeParse(rawLine);
+            if (!m.success) continue;
+            out.history.push({
+              phoneNumberId,
+              id: m.data.id,
+              personE164: `+${person}`,
+              fromBusiness: m.data.from !== person,
+              text: lineText(m.data),
+              at: new Date(Number(m.data.timestamp) * 1000),
+            });
+          }
+        }
+      }
+    } else if (change.field === 'smb_message_echoes') {
+      for (const raw of change.value.message_echoes ?? []) {
+        const m = AppLine.safeParse(raw);
+        if (!m.success || !m.data.to) continue;
+        out.echoes.push({
+          phoneNumberId,
+          id: m.data.id,
+          personE164: `+${m.data.to}`,
+          fromBusiness: true,
+          text: lineText(m.data),
+          at: new Date(Number(m.data.timestamp) * 1000),
+        });
+      }
+    } else if (change.field === 'smb_app_state_sync') {
+      for (const raw of change.value.state_sync ?? []) {
+        const c = StateSync.safeParse(raw);
+        if (!c.success || c.data.type !== 'contact' || !c.data.contact?.phone_number) continue;
+        out.contacts.push({
+          phoneNumberId,
+          phoneE164: `+${c.data.contact.phone_number}`,
+          fullName: c.data.contact.full_name?.trim() || null,
+          removed: c.data.action === 'remove',
+        });
+      }
+    }
+  }
+  return out;
+}
+
 // ─── Inbound classification (rules-v1) ──────────────────────────────────────
 
 export const RULES_CLASSIFIER = 'rules-v1';

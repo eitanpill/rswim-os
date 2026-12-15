@@ -8,6 +8,7 @@ export default [
       'test/**',
       'src/services/intake.ts',
       'src/services/whatsapp-webhook.ts',
+      'src/services/whatsapp-app-sync.ts',
       'src/services/ghl-bridge-hook.ts',
     ],
     rules: { 'no-restricted-imports': 'off' },

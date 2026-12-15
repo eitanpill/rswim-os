@@ -18,6 +18,7 @@ import {
 import type { WhatsAppAdmin } from '@rswim/integrations';
 import { metaReviewOpen, metaTemplateDraft, type MetaDraftProblem } from '../policies';
 import { enqueueMessage, schoolName } from './outbound';
+import { requestAppSync } from './whatsapp-app-sync';
 import { ensureCommsDefaults } from './templates';
 
 const { whatsappConnections, messageTemplates } = schema;
@@ -209,11 +210,13 @@ export async function runWhatsAppOnboard(
     return fail(e);
   }
   const outcome = await runWhatsAppCheck(tx, { ...conn, source: 'signup' }, admin, publicUrl);
-  if (outcome === 'ok')
-    await tx
-      .update(whatsappConnections)
-      .set({ onboardedAt: new Date() })
-      .where(eq(whatsappConnections.id, conn.connectionId));
+  if (outcome !== 'ok') return outcome;
+  await tx
+    .update(whatsappConnections)
+    .set({ onboardedAt: new Date() })
+    .where(eq(whatsappConnections.id, conn.connectionId));
+  // A number on the phone app hands over its contacts and chats once, and only within a day of the signup.
+  if (conn.coexistence) await requestAppSync(tx, conn.connectionId, admin);
   return outcome;
 }
 

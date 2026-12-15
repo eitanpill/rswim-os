@@ -174,6 +174,8 @@ const TENANT_TABLES = [
   'payment_webhook_log',
   'checkouts',
   'whatsapp_connections',
+  'whatsapp_history',
+  'whatsapp_app_contacts',
   'ghl_connections',
   'invoicing_connections',
   'push_devices',
