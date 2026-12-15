@@ -3,6 +3,7 @@
 import { PhoneE164 } from '@rswim/contracts';
 import { clubForJoin } from '@rswim/domain-dive';
 import { schoolPublic } from '@rswim/domain-platform';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { dbForSlug, withAnon } from '@/lib/db';
@@ -93,6 +94,14 @@ export async function verifyPhoneCode(formData: FormData) {
   redirect(invite ? `/i/${invite}` : join ? `/join/${join}` : '/');
 }
 
+/** This host, so the sign-in link in the email comes back here (production, staging, a school's domain). */
+async function origin(): Promise<string> {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
+  const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
+  return `${proto}://${host}`;
+}
+
 const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
 /** Where a signed-in visitor goes next: the club's join link, the page that sent them (a staff invite), or home. */
@@ -114,7 +123,12 @@ export async function sendEmailCode(formData: FormData) {
   if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null, next }));
   const { error } = await supabase.auth.signInWithOtp({
     email: email.data,
-    options: { shouldCreateUser: true },
+    // The email carries a link beside the code: it signs in through /auth/confirm and goes on to the same page the
+    // code would (a staff invite, a club's join link), not to the site's home.
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(afterCode(join, next))}`,
+    },
   });
   if (error) {
     console.error('email sign-in: sending the code failed', {
