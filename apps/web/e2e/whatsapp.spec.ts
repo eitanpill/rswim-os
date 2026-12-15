@@ -90,8 +90,47 @@ test('a freediving club connects its own number from its connections screen', as
   await page.goto('/dive/whatsapp');
   await expect(page).toHaveURL(/\/dive\/office$/);
 
-  // Leave the demo as it was.
+  // The one button (Meta's Embedded Signup, on its fake here): shown while no number is connected, it connects the
+  // number through the platform's Meta app and starts the bot as suggestions only.
   await page.goto('/dev/login?as=diveOwner');
+  await page.goto('/dive/bot');
+  const modeBefore = await page.getByTestId('bot-setup').getAttribute('data-mode');
+  await page.goto('/dive/whatsapp');
+  await expect(page.getByTestId('whatsapp-signup-card')).toHaveCount(0);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'ניתוק המספר' }).click();
+  await expect(status).toHaveAttribute('data-status', 'disconnected');
+  await page.getByTestId('whatsapp-signup-button').click();
+  await expect(status).toHaveAttribute('data-status', 'connected');
+  await expect(page.getByTestId('whatsapp-source')).toContainText('בלחיצה');
+  await expect(page.getByTestId('whatsapp-webhook')).toHaveCount(0);
+  await expect(page.getByTestId('whatsapp-register')).toHaveCount(0);
+  await expect(page.getByTestId('whatsapp-setting-up')).toBeVisible();
+  await page.goto('/dive/bot');
+  await expect(page.getByTestId('bot-setup')).toHaveAttribute('data-mode', 'suggest');
+  if (modeBefore && modeBefore !== 'suggest') {
+    if (modeBefore === 'live') page.once('dialog', (d) => void d.accept());
+    await page.getByTestId(`bot-mode-${modeBefore}-choose`).click();
+    await expect(page.getByTestId('bot-setup')).toHaveAttribute('data-mode', modeBefore);
+  }
+
+  // The platform app's one webhook answers Meta's check only with the platform's token and refuses a forged body.
+  const ok = await page.request.get(
+    '/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=e2e-platform-verify-token&hub.challenge=77',
+  );
+  expect(ok.status()).toBe(200);
+  expect(await ok.text()).toBe('77');
+  const nope = await page.request.get(
+    '/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=77',
+  );
+  expect(nope.status()).toBe(403);
+  const forgedPlatform = await page.request.post('/api/webhooks/whatsapp', {
+    data: { object: 'whatsapp_business_account', entry: [] },
+    headers: { 'x-hub-signature-256': 'sha256=00' },
+  });
+  expect(forgedPlatform.status()).toBe(401);
+
+  // Leave the demo as it was.
   await page.goto('/dive/whatsapp');
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'ניתוק המספר' }).click();

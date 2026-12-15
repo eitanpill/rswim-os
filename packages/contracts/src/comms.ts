@@ -181,6 +181,35 @@ export const WhatsAppRegisterInput = z.object({
 });
 export type WhatsAppRegisterInput = z.input<typeof WhatsAppRegisterInput>;
 
+/**
+ * How a number was connected: `manual` from what the owner copied out of WhatsApp Manager (the business's own Meta
+ * app), `signup` with the one button (Meta's Embedded Signup on the platform's Meta app, as a Tech Provider).
+ */
+export const WHATSAPP_CONNECTION_SOURCES = ['manual', 'signup'] as const;
+export type WhatsAppConnectionSource = (typeof WHATSAPP_CONNECTION_SOURCES)[number];
+
+/**
+ * What Meta's Embedded Signup hands the page when the owner finishes it: a code the server exchanges at once (it lives
+ * 30 seconds) and the ids of the number and its business account. `coexistence`: the number stays on the WhatsApp
+ * Business phone app too (Meta's "business app onboarding"), so it is not registered again.
+ */
+export const WhatsAppSignupInput = z.object({
+  code: z.string().trim().min(4).max(2000),
+  phoneNumberId: z
+    .string()
+    .trim()
+    .regex(/^\d{6,20}$/, 'whatsapp.errors.phoneNumberId'),
+  businessAccountId: z
+    .string()
+    .trim()
+    .regex(/^\d{6,20}$/, 'whatsapp.errors.businessAccountId'),
+  coexistence: z
+    .union([z.boolean(), z.enum(['true', 'false', 'on', ''])])
+    .transform((v) => v === true || v === 'true' || v === 'on')
+    .default(false),
+});
+export type WhatsAppSignupInput = z.input<typeof WhatsAppSignupInput>;
+
 /** An approved Meta template for a message key: its name in WhatsApp Manager and its {{1}}, {{2}}… in order. */
 export const MetaTemplateInput = z.object({
   key: TemplateKey,

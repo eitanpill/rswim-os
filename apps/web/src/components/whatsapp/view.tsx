@@ -5,16 +5,19 @@ import { AutoRefresh } from '@/components/auto-refresh';
 import { ActionButton, ActionForm, Field, SubmitButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { enumLabel } from '@/lib/options';
+import { signupButton } from '@/lib/meta-signup';
 import { requestOrigin } from '@/lib/payments';
 import {
   checkWhatsAppAction,
   connectWhatsAppAction,
   disconnectWhatsAppAction,
   registerWhatsAppAction,
+  signupWhatsAppAction,
   submitMetaTemplatesAction,
   testWhatsAppAction,
 } from './actions';
 import { GhlBridgeSection } from './ghl-bridge';
+import { WhatsAppSignupButton } from './signup-button';
 
 const quality = (q: string | null) =>
   q === 'GREEN' || q === 'YELLOW' || q === 'RED' ? q : ('NA' as const);
@@ -46,6 +49,10 @@ export async function WhatsAppConnection({
   });
   const origin = await requestOrigin();
   const connected = connection?.status === 'connected';
+  const signup = signupButton();
+  const bySignup = connection?.source === 'signup';
+  // A number connected with the button is being set up by the worker until it is onboarded or Meta refused a step.
+  const settingUp = connected && bySignup && !connection.onboardedAt && !connection.checkError;
   const label = await enumLabel();
   const count = (state: string) => templates.filter((r) => r.state === state).length;
   const attention = templates.filter(
@@ -71,6 +78,33 @@ export async function WhatsAppConnection({
       <div className="flex flex-col gap-4">
         <GhlBridgeSection owner ghlHref={ghlHref} botHref={botHref} />
         <h2 className="mt-2 text-lg font-semibold">{t('metaTitle')}</h2>
+        {signup && !connected ? (
+          <Card data-testid="whatsapp-signup-card">
+            <CardTitle>{t('signup.title')}</CardTitle>
+            <p className="mb-3 text-sm text-ink-muted">{t('signup.hint')}</p>
+            <WhatsAppSignupButton config={signup} action={signupWhatsAppAction} />
+          </Card>
+        ) : null}
+        {settingUp ? (
+          <p
+            className="rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-ink"
+            data-testid="whatsapp-setting-up"
+          >
+            {t('signup.settingUp')}
+            <AutoRefresh />
+          </p>
+        ) : null}
+        {connected && bySignup && connection.onboardedAt ? (
+          <p
+            className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok-ink"
+            data-testid="whatsapp-signup-ready"
+          >
+            {t('signup.ready')}{' '}
+            <a href={botHref} className="font-semibold underline">
+              {t('signup.toBot')}
+            </a>
+          </p>
+        ) : null}
         {connection ? (
           <Card data-testid="whatsapp-status" data-status={connection.status}>
             <CardTitle
@@ -80,7 +114,9 @@ export async function WhatsAppConnection({
                 </Badge>
               }
             >
-              <span dir="ltr">{connection.displayPhone}</span>
+              <span dir="ltr">
+                {connection.displayPhone || connection.verifiedName || t('signup.newNumber')}
+              </span>
             </CardTitle>
             {connection.lastError ? (
               <p
@@ -91,15 +127,26 @@ export async function WhatsAppConnection({
               </p>
             ) : null}
             <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-ink-muted">{t('webhookUrl')}</dt>
-              <dd
-                dir="ltr"
-                className="break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
-                data-testid="whatsapp-webhook"
-              >
-                {`${origin}/api/webhooks/whatsapp/${connection.id}`}
-              </dd>
-              {connection.verifyToken ? (
+              {bySignup ? (
+                <>
+                  <dt className="text-ink-muted">{t('signup.how')}</dt>
+                  <dd data-testid="whatsapp-source">
+                    {connection.coexistence ? t('signup.viaCoexistence') : t('signup.viaButton')}
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt className="text-ink-muted">{t('webhookUrl')}</dt>
+                  <dd
+                    dir="ltr"
+                    className="break-all rounded-lg bg-surface px-2 py-1 font-mono text-xs"
+                    data-testid="whatsapp-webhook"
+                  >
+                    {`${origin}/api/webhooks/whatsapp/${connection.id}`}
+                  </dd>
+                </>
+              )}
+              {connection.verifyToken && !bySignup ? (
                 <>
                   <dt className="text-ink-muted">{t('verifyToken')}</dt>
                   <dd
@@ -176,30 +223,32 @@ export async function WhatsAppConnection({
                 >
                   {t('live.checkRun')}
                 </ActionButton>
-                <details className="mt-3 text-sm" data-testid="whatsapp-register">
-                  <summary className="cursor-pointer font-semibold">{t('live.register')}</summary>
-                  <p className="my-2 text-ink-muted">{t('live.registerHint')}</p>
-                  <ActionForm
-                    action={registerWhatsAppAction}
-                    resetOnSuccess
-                    testId="whatsapp-register-form"
-                  >
-                    <Field
-                      name="pin"
-                      label={t('live.registerPin')}
-                      hint={t('live.registerPinHint')}
-                      type="password"
-                      dir="ltr"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={6}
-                      required
-                    />
-                    <div>
-                      <SubmitButton variant="secondary">{t('live.registerRun')}</SubmitButton>
-                    </div>
-                  </ActionForm>
-                </details>
+                {bySignup ? null : (
+                  <details className="mt-3 text-sm" data-testid="whatsapp-register">
+                    <summary className="cursor-pointer font-semibold">{t('live.register')}</summary>
+                    <p className="my-2 text-ink-muted">{t('live.registerHint')}</p>
+                    <ActionForm
+                      action={registerWhatsAppAction}
+                      resetOnSuccess
+                      testId="whatsapp-register-form"
+                    >
+                      <Field
+                        name="pin"
+                        label={t('live.registerPin')}
+                        hint={t('live.registerPinHint')}
+                        type="password"
+                        dir="ltr"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={6}
+                        required
+                      />
+                      <div>
+                        <SubmitButton variant="secondary">{t('live.registerRun')}</SubmitButton>
+                      </div>
+                    </ActionForm>
+                  </details>
+                )}
               </li>
               <li data-testid="whatsapp-templates">
                 <p className="font-semibold">{t('live.templates')}</p>
@@ -262,7 +311,10 @@ export async function WhatsAppConnection({
         ) : null}
 
         <Card data-testid="whatsapp-connect">
-          <CardTitle>{connection ? t('replace') : t('connect')}</CardTitle>
+          <CardTitle>
+            {signup ? t('signup.manualTitle') : connection ? t('replace') : t('connect')}
+          </CardTitle>
+          {signup ? <p className="mb-2 text-sm text-ink-muted">{t('signup.manualHint')}</p> : null}
           <ActionForm action={connectWhatsAppAction} testId="whatsapp-form">
             <Field
               name="displayPhone"

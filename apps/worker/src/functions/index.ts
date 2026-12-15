@@ -57,6 +57,7 @@ import { platformProvisionDatabase, platformSyncSchool } from './tenancy';
 import { transportPlanRuns } from './transport';
 import {
   commsWhatsAppCheck,
+  commsWhatsAppOnboard,
   commsWhatsAppRegister,
   commsWhatsAppTemplates,
   commsWhatsAppTemplateSync,
@@ -67,6 +68,7 @@ export const functions = [
   commsGhlBridgeCheck,
   commsGhlBridgePull,
   commsWhatsAppCheck,
+  commsWhatsAppOnboard,
   commsWhatsAppRegister,
   commsWhatsAppTemplates,
   commsWhatsAppTemplateSync,

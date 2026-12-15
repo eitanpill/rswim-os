@@ -252,7 +252,11 @@ they go quiet), trials are reminded the day before at 17:00, and `/admin/leads` 
 (`/admin/integrations/whatsapp`, table `whatsapp_connections`, secrets sealed with the org's data key, webhook
 `/api/webhooks/whatsapp/<connectionId>` signed with the app secret); the worker then sends through it, free text inside
 WhatsApp's 24-hour window and the approved Meta template outside it (named per message on the templates screen), with
-`RSWIM_MESSAGING_FAKE=1` on a fake that keeps the window rules. Going live (W10, `whatsapp-admin.ts`) is three steps on
+`RSWIM_MESSAGING_FAKE=1` on a fake that keeps the window rules. Or with one button (Meta's Embedded Signup on the
+platform's own Meta app, `lib/meta-signup.ts`, `docs/whatsapp/PLAN.md`): the server exchanges Meta's code at once, the
+connection gets `source = 'signup'`, the bot starts as suggestions, the worker (`comms-whatsapp-onboard`) subscribes,
+registers and checks the number, and its messages arrive on the platform's one webhook `/api/webhooks/whatsapp`
+(`META_APP_SECRET`, routed by number id); `RSWIM_META_SIGNUP_FAKE=1` finishes the button without Meta. Going live (W10, `whatsapp-admin.ts`) is three steps on
 that page (a club's is `/dive/whatsapp`; one component, `components/whatsapp/view.tsx`), asked by the owner and done by the worker: a connection check that also subscribes the business's webhook at
 Meta, every message sent to Meta's review as a template (used only once approved; decisions synced every 30 minutes),
 and a test message; with the fake, Meta is `FakeWhatsAppAdmin`. The bot's sign-up link is personal (`/i/<token>`, `lead-invite.ts`): the

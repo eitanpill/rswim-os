@@ -29,6 +29,18 @@ const PREVIEW_TOOLBAR: Record<string, string[]> = {
   'frame-src': ['https://vercel.live'],
 };
 
+/**
+ * Meta's JavaScript SDK, for the one-button WhatsApp connection (Embedded Signup) on the owner's WhatsApp page: the
+ * SDK's script, its small frames and calls to Meta, only when the platform has a Meta app (`META_APP_ID`). The signup
+ * itself opens in Meta's own popup window.
+ */
+const META_SDK: Record<string, string[]> = {
+  'script-src': ['https://connect.facebook.net'],
+  'frame-src': ['https://www.facebook.com', 'https://web.facebook.com', 'https://staticxx.facebook.com'],
+  'connect-src': ['https://www.facebook.com', 'https://graph.facebook.com'],
+  'img-src': ['https://www.facebook.com'],
+};
+
 /** The rules still only reported, not enforced. */
 const REPORTED_ONLY = ['frame-ancestors', 'form-action'];
 
@@ -50,6 +62,9 @@ function policyDirectives(env: Env): Record<string, string[]> {
     'base-uri': ["'self'"],
     'object-src': ["'none'"],
   };
+  if (env.META_APP_ID) {
+    for (const [name, sources] of Object.entries(META_SDK)) directives[name]?.push(...sources);
+  }
   if (preview) {
     for (const [name, sources] of Object.entries(PREVIEW_TOOLBAR))
       directives[name]?.push(...sources);
