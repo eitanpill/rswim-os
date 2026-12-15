@@ -215,6 +215,12 @@ export interface WhatsAppAdmin {
    */
   subscribeApp(): Promise<void>;
   /**
+   * A number that stays on the WhatsApp Business phone app (coexistence) hands over its contacts
+   * (`smb_app_state_sync`) or its chats (`history`), each once, within 24 hours of the signup. Answers Meta's request
+   * id; what was handed over arrives on the webhook.
+   */
+  requestAppSync(kind: 'smb_app_state_sync' | 'history'): Promise<string | null>;
+  /**
    * Registers the number on the Cloud API (WhatsApp Manager shows it "not connected" until then) with the six-digit
    * PIN of its two-step verification; a number still on the WhatsApp Business app leaves it.
    */
@@ -283,6 +289,14 @@ export class MetaWhatsAppAdmin implements WhatsAppAdmin {
   async subscribeApp(): Promise<void> {
     const r = await this.call(`${this.opts.businessAccountId}/subscribed_apps`, { method: 'POST' });
     if (r.success !== true) throw new MetaApiError(200, JSON.stringify(r));
+  }
+
+  async requestAppSync(kind: 'smb_app_state_sync' | 'history'): Promise<string | null> {
+    const r = await this.call(`${this.opts.phoneNumberId}/smb_app_data`, {
+      method: 'POST',
+      body: { messaging_product: 'whatsapp', sync_type: kind },
+    });
+    return typeof r.request_id === 'string' ? r.request_id : null;
   }
 
   async subscribe(callbackUrl: string, verifyToken: string): Promise<void> {
@@ -358,6 +372,8 @@ export class FakeWhatsAppAdmin implements WhatsAppAdmin {
   readonly subscriptions: { callbackUrl: string; verifyToken: string }[] = [];
   /** Times the platform's app was subscribed to the business account (Embedded Signup). */
   appSubscriptions = 0;
+  /** What the phone app was asked to hand over (coexistence). */
+  readonly appSyncs: string[] = [];
   /** PINs the number was registered with; a PIN of zeros is refused like a wrong one. */
   readonly registrations: string[] = [];
   readonly created = new Map<string, MetaTemplateState & { text: string; examples: string[] }>();
@@ -382,6 +398,12 @@ export class FakeWhatsAppAdmin implements WhatsAppAdmin {
   async subscribeApp(): Promise<void> {
     this.guard();
     this.appSubscriptions++;
+  }
+
+  async requestAppSync(kind: 'smb_app_state_sync' | 'history'): Promise<string | null> {
+    this.guard();
+    this.appSyncs.push(kind);
+    return `req_${kind}_${this.appSyncs.length}`;
   }
 
   async register(pin: string): Promise<void> {

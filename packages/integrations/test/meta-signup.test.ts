@@ -99,3 +99,34 @@ describe('MetaWhatsAppAdmin.subscribeApp refusal', () => {
     await expect(admin.subscribeApp()).rejects.toBeInstanceOf(MetaApiError);
   });
 });
+
+describe('requestAppSync', () => {
+  it('asks the number for its contacts or chats and keeps the request id', async () => {
+    const r = recorder(200, { messaging_product: 'whatsapp', request_id: 'req-1' });
+    const admin = new MetaWhatsAppAdmin({
+      phoneNumberId: '1000001',
+      businessAccountId: '2',
+      accessToken: 'tok',
+      fetch: r.fetch,
+    });
+    expect(await admin.requestAppSync('history')).toBe('req-1');
+    expect(r.calls[0]?.url).toBe('https://graph.facebook.com/v23.0/1000001/smb_app_data');
+    const none = recorder(200, { messaging_product: 'whatsapp' });
+    expect(
+      await new MetaWhatsAppAdmin({
+        phoneNumberId: '1',
+        businessAccountId: '2',
+        accessToken: 't',
+        fetch: none.fetch,
+      }).requestAppSync('smb_app_state_sync'),
+    ).toBeNull();
+    const fake = new FakeWhatsAppAdmin({ phoneNumberId: '1', businessAccountId: '2000001' });
+    expect(await fake.requestAppSync('history')).toBe('req_history_1');
+    expect(fake.appSyncs).toEqual(['history']);
+    await expect(
+      new FakeWhatsAppAdmin({ phoneNumberId: '1', businessAccountId: '20000000' }).requestAppSync(
+        'history',
+      ),
+    ).rejects.toBeInstanceOf(MetaApiError);
+  });
+});

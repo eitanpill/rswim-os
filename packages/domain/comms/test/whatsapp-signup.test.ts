@@ -9,7 +9,7 @@
  * Every phone, token and secret is fake.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asUser } from '@rswim/db';
+import { asUser, sql } from '@rswim/db';
 import { withOrg } from '@rswim/db/service';
 import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import { createDataKey, DomainError, type ServiceContext } from '@rswim/domain-core';
@@ -21,6 +21,7 @@ import {
   loadWhatsApp,
   orgOfPhoneNumber,
   runWhatsAppOnboard,
+  setBotMode,
   splitByNumber,
   WHATSAPP_ONBOARD_REQUESTED,
   whatsappConnection,
@@ -200,7 +201,7 @@ describe("the platform app's one webhook", () => {
     expect(await orgOfPhoneNumber(t.db, 'nope')).toBeNull();
     const part = parts.get('3000001');
     if (!part) throw new Error('no part');
-    expect(await ingestPlatformPart(t.db, ctx.orgId, '3000001', part)).toEqual({
+    expect(await ingestPlatformPart(t.db, ctx.orgId, '3000001', part)).toMatchObject({
       inbound: 1,
       duplicates: 0,
       receipts: 0,
@@ -221,5 +222,162 @@ describe("the platform app's one webhook", () => {
     await q(`update whatsapp_connections set source = 'manual'`);
     expect(await orgOfPhoneNumber(t.db, '3000001')).toBeNull();
     await q(`update whatsapp_connections set source = 'signup'`);
+  });
+});
+
+describe('what the phone app hands over (coexistence)', () => {
+  const AT = String(Math.floor(Date.UTC(2026, 9, 1, 9) / 1000));
+  const change = (field: string, value: Record<string, unknown>) => ({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        id: '4000001',
+        changes: [{ field, value: { metadata: { phone_number_id: '3000001' }, ...value } }],
+      },
+    ],
+  });
+  const ingest = async (body: unknown) => {
+    const part = splitByNumber(body).get('3000001');
+    if (!part) throw new Error('no part');
+    return ingestPlatformPart(t.db, ctx.orgId, '3000001', part);
+  };
+
+  it("keeps the chats apart from the inbox, never a personal contact's, and counts them", async () => {
+    await q(
+      `insert into personal_contacts (organization_id, phone_e164, name) values ($1, '+972525550999', 'אמא')`,
+      [ctx.orgId],
+    );
+    const before = await q(`select count(*)::int n from inbound_messages`);
+    const out = await ingest(
+      change('history', {
+        history: [
+          {
+            threads: [
+              {
+                id: '972525550123',
+                messages: [
+                  {
+                    id: 'old1',
+                    from: '972525550123',
+                    timestamp: AT,
+                    type: 'text',
+                    text: { body: 'כמה עולה מנוי?' },
+                  },
+                  {
+                    id: 'old2',
+                    from: '972599990000',
+                    to: '972525550123',
+                    timestamp: AT,
+                    type: 'text',
+                    text: { body: '350 לחודש' },
+                  },
+                ],
+              },
+              {
+                id: '972525550999',
+                messages: [
+                  {
+                    id: 'mom',
+                    from: '972525550999',
+                    timestamp: AT,
+                    type: 'text',
+                    text: { body: 'מה שלומך' },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(out).toMatchObject({ app: { history: 2, echoes: 0, contacts: 0 } });
+    expect(
+      await q(`select phone_e164, from_business, body from whatsapp_history order by external_id`),
+    ).toEqual([
+      { phone_e164: '+972525550123', from_business: false, body: 'כמה עולה מנוי?' },
+      { phone_e164: '+972525550123', from_business: true, body: '350 לחודש' },
+    ]);
+    // Nothing reached the inbox, so no bot answers an old message.
+    expect(await q(`select count(*)::int n from inbound_messages`)).toEqual(before);
+    expect(
+      await q(`select count(*)::int n from outbox where event_type = 'comms.inbound_received'`),
+    ).toEqual([{ n: 1 }]);
+    // The office does not read them; the owner does.
+    expect(
+      await asOffice((tx) => tx.execute(sql`select count(*)::int n from whatsapp_history`)),
+    ).toMatchObject({ rows: [{ n: 0 }] });
+    expect(
+      await asOwner((tx) => tx.execute(sql`select count(*)::int n from whatsapp_history`)),
+    ).toMatchObject({ rows: [{ n: 2 }] });
+    expect(
+      await ingest(change('history', { history: [{ errors: [{ code: 2593109 }] }] })),
+    ).toMatchObject({ app: { history: 0 } });
+    const [row] = await q(`select app_sync from whatsapp_connections`);
+    expect(row.app_sync).toMatchObject({ historyLines: 2, historyDeclined: true });
+  });
+
+  it('keeps the app contacts, and marks a removed one', async () => {
+    await ingest(
+      change('smb_app_state_sync', {
+        state_sync: [
+          {
+            type: 'contact',
+            action: 'add',
+            contact: { phone_number: '972525550123', full_name: 'דנה' },
+          },
+          {
+            type: 'contact',
+            action: 'add',
+            contact: { phone_number: '972525550124', full_name: 'יוסי' },
+          },
+        ],
+      }),
+    );
+    await ingest(
+      change('smb_app_state_sync', {
+        state_sync: [
+          { type: 'contact', action: 'remove', contact: { phone_number: '972525550124' } },
+        ],
+      }),
+    );
+    expect(
+      await q(
+        `select phone_e164, full_name, removed from whatsapp_app_contacts order by phone_e164`,
+      ),
+    ).toEqual([
+      { phone_e164: '+972525550123', full_name: 'דנה', removed: false },
+      { phone_e164: '+972525550124', full_name: 'יוסי', removed: true },
+    ]);
+    const [row] = await q(`select app_sync from whatsapp_connections`);
+    expect(row.app_sync.contacts).toBe(3);
+  });
+
+  it('puts what the owner wrote from the phone on the conversation, and the bot steps back only when it answers alone', async () => {
+    const echo = (id: string, to: string) =>
+      change('smb_message_echoes', {
+        message_echoes: [
+          {
+            id,
+            from: '972599990000',
+            to,
+            timestamp: AT,
+            type: 'text',
+            text: { body: 'אני עונה מהטלפון' },
+          },
+        ],
+      });
+    expect(await ingest(echo('echo1', '972525550123'))).toMatchObject({ app: { echoes: 1 } });
+    expect(await ingest(echo('echo1', '972525550123'))).toMatchObject({ app: { echoes: 0 } });
+    // Suggests only (the button's start): no hold.
+    expect(await q(`select count(*)::int n from chat_holds`)).toEqual([{ n: 0 }]);
+    await asOwner((tx) => setBotMode(tx, ctx, { mode: 'live' }));
+    await ingest(echo('echo2', '972525550123'));
+    await ingest(echo('echo3', '972525550999'));
+    expect(await q(`select phone_e164 from chat_holds`)).toEqual([{ phone_e164: '+972525550123' }]);
+    expect(
+      await q(
+        `select body, status, source_event_type from messages where source_event_type = 'meta.echo'`,
+      ),
+    ).toHaveLength(2);
   });
 });

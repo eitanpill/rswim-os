@@ -410,6 +410,8 @@ export const whatsappConnections = pgTable(
     encPin: bytea('enc_pin'),
     /** When the worker finished setting up a signed-up number (subscribed, registered, checked). */
     onboardedAt: timestamp('onboarded_at', { withTimezone: true }),
+    /** Coexistence: what was asked of Meta (contacts, history) and what came back (`WhatsAppAppSync`). */
+    appSync: jsonb('app_sync').notNull().default({}),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -425,6 +427,48 @@ export const whatsappConnections = pgTable(
       'whatsapp_connections_source_check',
       sql.raw(`source in (${inList(WHATSAPP_CONNECTION_SOURCES)})`),
     ),
+  ],
+);
+
+/**
+ * The chats a number on the WhatsApp Business phone app handed over once (coexistence history sync), kept apart from
+ * the inbox: no bot answers them and no lead opens from them. Only the owner reads them.
+ */
+export const whatsappHistory = pgTable(
+  'whatsapp_history',
+  {
+    id: id(),
+    organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    phoneE164: text('phone_e164').notNull(),
+    /** Written by the business (from the phone app), or by the person. */
+    fromBusiness: boolean('from_business').notNull(),
+    externalId: text('external_id').notNull(),
+    body: text('body').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('whatsapp_history_org_id').on(t.organizationId, t.id),
+    unique('whatsapp_history_external').on(t.organizationId, t.externalId),
+    index('whatsapp_history_phone').on(t.organizationId, t.phoneE164, t.sentAt),
+  ],
+);
+
+/** The contacts saved on the WhatsApp Business phone app (coexistence contacts sync), owner only. */
+export const whatsappAppContacts = pgTable(
+  'whatsapp_app_contacts',
+  {
+    id: id(),
+    organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    phoneE164: text('phone_e164').notNull(),
+    fullName: text('full_name'),
+    removed: boolean('removed').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique('whatsapp_app_contacts_org_id').on(t.organizationId, t.id),
+    unique('whatsapp_app_contacts_phone').on(t.organizationId, t.phoneE164),
   ],
 );
 

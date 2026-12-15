@@ -269,8 +269,14 @@ Pit, 2026-12-15: a business with no GHL connects its own WhatsApp with one butto
   (`subscribeApp`, no override address), registers the number with the platform's PIN, checks it and sets
   `onboarded_at`.
 - The second button keeps the number on the WhatsApp Business phone app (coexistence, `featureType:
-  whatsapp_business_app_onboarding`): it is never registered. Syncing its contacts and 180 days of history must be
-  asked within 24 hours of the signup; that is the next stage.
+  whatsapp_business_app_onboarding`): it is never registered. Once its check passes, the onboarding asks Meta once
+  each for the phone app's contacts and its 180 days of history (`requestAppSync`, `POST /<phone-id>/smb_app_data`,
+  within Meta's 24 hours; the request ids or the error in `whatsapp_connections.app_sync`). The platform webhook's
+  `history`, `smb_app_state_sync` and `smb_message_echoes` parts go to `ingestAppSync`: contacts to
+  `whatsapp_app_contacts`, past chats to `whatsapp_history` (owner only, kept apart from the inbox: no bot, no leads,
+  never a personal contact's), and what the owner sends from the phone app now into the conversation as a sent
+  message; when the bot answers alone, that also holds the conversation for the office (`chat_holds`). Turning the
+  history into families, leads and the brain's memory is the next stage.
 - In the Meta App Dashboard: WhatsApp > Configuration > callback `https://app.aqua-swim.co.il/api/webhooks/whatsapp`
   with `META_WEBHOOK_VERIFY_TOKEN`, field `messages` (for coexistence also `history`, `smb_app_state_sync`,
   `smb_message_echoes`); Facebook Login for Business > Settings: the app's domains in Allowed domains.
