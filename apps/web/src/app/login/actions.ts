@@ -117,8 +117,9 @@ export async function sendEmailCode(formData: FormData) {
   const next = nextOf(formData.get('next'));
   const email = Email.safeParse(String(formData.get('email') ?? ''));
   if (!email.success) redirect(phonePage({ error: 'email', join, invite: null, next }));
+  // Asked again too soon: back to the code screen, where the code already sent still works.
   if (!(await allowCodeRequest(email.data)))
-    redirect(phonePage({ error: 'email_wait', join, invite: null, next }));
+    redirect(phonePage({ email: email.data, error: 'email_wait', join, invite: null, next }));
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect(phonePage({ error: 'not_configured', join, invite: null, next }));
   const { error } = await supabase.auth.signInWithOtp({
@@ -135,7 +136,17 @@ export async function sendEmailCode(formData: FormData) {
       code: error.code,
       status: error.status,
     });
-    redirect(phonePage({ error: sendEmailCodeError(error.code), join, invite: null, next }));
+    const reason = sendEmailCodeError(error.code);
+    // Supabase sends one code a minute to an address: the last one still works, so keep its screen.
+    redirect(
+      phonePage({
+        email: reason === 'email_wait' ? email.data : null,
+        error: reason,
+        join,
+        invite: null,
+        next,
+      }),
+    );
   }
   redirect(phonePage({ email: email.data, join, invite: null, next }));
 }
