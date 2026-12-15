@@ -8,6 +8,7 @@ import {
   countHouseholds,
   createHousehold,
   getHousehold,
+  optInAllFamilies,
   GuardianInput,
   relateStudents,
   searchHouseholds,
@@ -124,6 +125,55 @@ describe('families', () => {
     );
     await owner((tx) => unrelateStudents(tx, b, a, 'sibling'));
     expect((await owner((tx) => getHousehold(tx, householdId)))?.relations).toHaveLength(0);
+  });
+
+  it('marks every guardian with a phone as agreeing to WhatsApp service messages, once', async () => {
+    await owner((tx) =>
+      createHousehold(
+        tx,
+        ctx,
+        { displayName: 'לוי', preferredLocale: 'he', notes: null },
+        guardian({
+          firstName: 'רון',
+          lastName: 'לוי',
+          phoneE164: '050-000-0107',
+          whatsappOptIn: false,
+        }),
+      ),
+    );
+    await owner((tx) =>
+      createHousehold(
+        tx,
+        ctx,
+        { displayName: 'גל', preferredLocale: 'he', notes: null },
+        guardian({
+          firstName: 'גל',
+          lastName: 'גל',
+          phoneE164: '',
+          email: 'gal@example.test',
+          whatsappOptIn: false,
+        }),
+      ),
+    );
+    const before = (
+      await t.pool.query(
+        `select count(*)::int as n from guardians where not whatsapp_opt_in and phone_e164 is not null`,
+      )
+    ).rows[0].n as number;
+    expect(before).toBeGreaterThan(0);
+    expect(await owner((tx) => optInAllFamilies(tx, ctx))).toBe(before);
+    const left = (
+      await t.pool.query(
+        `select count(*)::int as n from guardians where not whatsapp_opt_in and phone_e164 is not null`,
+      )
+    ).rows[0].n;
+    expect(left).toBe(0);
+    // The guardian with no phone stays as it was; a second press marks nobody.
+    const noPhone = (
+      await t.pool.query(`select whatsapp_opt_in from guardians where email = 'gal@example.test'`)
+    ).rows[0].whatsapp_opt_in;
+    expect(noPhone).toBe(false);
+    expect(await owner((tx) => optInAllFamilies(tx, ctx))).toBe(0);
   });
 
   it('reports a missing guardian as not found', async () => {
