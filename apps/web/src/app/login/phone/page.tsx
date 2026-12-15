@@ -147,6 +147,16 @@ async function EmailCodeLogin({
             {t('verify')}
           </Button>
         </form>
+      ) : null}
+      {email ? (
+        // No email, or an old one: a new code, which replaces the one before it.
+        <form action={sendEmailCode} className="mt-3" data-testid="email-code-resend">
+          <input type="hidden" name="email" value={email} />
+          {joinField}
+          <Button type="submit" variant="secondary" size="full">
+            {t('resendEmail')}
+          </Button>
+        </form>
       ) : (
         <form action={sendEmailCode} className="flex flex-col gap-3" data-testid="email-code-send">
           {joinField}
