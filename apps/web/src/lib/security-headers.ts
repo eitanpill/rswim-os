@@ -36,7 +36,11 @@ const PREVIEW_TOOLBAR: Record<string, string[]> = {
  */
 const META_SDK: Record<string, string[]> = {
   'script-src': ['https://connect.facebook.net'],
-  'frame-src': ['https://www.facebook.com', 'https://web.facebook.com', 'https://staticxx.facebook.com'],
+  'frame-src': [
+    'https://www.facebook.com',
+    'https://web.facebook.com',
+    'https://staticxx.facebook.com',
+  ],
   'connect-src': ['https://www.facebook.com', 'https://graph.facebook.com'],
   'img-src': ['https://www.facebook.com'],
 };
