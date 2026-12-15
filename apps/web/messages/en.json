@@ -7262,7 +7262,9 @@
       "numberTaken": "This number is already connected to another business",
       "notConnected": "No number is connected",
       "unknownVariable": "Details the message does not have: {names}",
-      "pin": "The PIN is 6 digits"
+      "pin": "The PIN is 6 digits",
+      "signupOff": "One-click connection is not open on the platform yet.",
+      "signupFailed": "Meta did not confirm the connection (maybe too much time passed). Try again."
     },
     "live": {
       "title": "Going live, three steps",
@@ -7308,7 +7310,29 @@
       "testQueued": "The message is queued. You can see it in the message log.",
       "testText": "Connection test: this message was sent from the system through your business number. Everything works!"
     },
-    "metaTitle": "Or: your own number directly on Meta"
+    "metaTitle": "Or: your own number directly on Meta",
+    "signup": {
+      "title": "WhatsApp in one click",
+      "hint": "Connect the business's WhatsApp number directly through Meta. A Facebook window opens: sign in, pick the business and the number (or create one), and confirm. That's it.",
+      "button": "Connect the business's WhatsApp",
+      "coexistenceButton": "My number is on the WhatsApp Business app and I want to keep it",
+      "coexistenceHint": "With the second button you can keep answering from the phone app too, and the system sees the conversations.",
+      "opening": "Opening Meta's window…",
+      "done": "The number is connected. Finishing the setup with Meta, about a minute.",
+      "settingUp": "Finishing the connection with Meta. The page updates by itself.",
+      "ready": "WhatsApp is connected. The bot starts in \"suggests only\": it writes suggested answers and you decide what is sent.",
+      "toBot": "Bot settings",
+      "newNumber": "New number",
+      "how": "Connected",
+      "viaButton": "With the button, through Meta",
+      "viaCoexistence": "With the button, together with the WhatsApp Business app",
+      "manualTitle": "Manual connection (advanced)",
+      "manualHint": "Only if you have your own Meta app. For most businesses the button above is enough.",
+      "cancelled": "Meta's window closed before the connection finished. You can try again.",
+      "metaError": "Meta returned an error in the connection window. Try again, and contact us if it repeats.",
+      "noNumber": "Meta did not tell us which number was chosen. Try again and pick a number to the end.",
+      "sdkFailed": "Meta's window could not open. Check that pop-ups are not blocked and try again."
+    }
   },
   "lodging": {
     "title": "Lodging",

@@ -252,3 +252,26 @@ Meta (`whatsapp-admin.ts`, worker functions in `functions/whatsapp.ts`).
   worker. Not built: Embedded Signup (one-click connect needs Meta's Tech Provider approval).
 - A freediving club has the same page on `/dive/whatsapp` (owner only), opened from `/dive/connections`; both pages
   are one component (`components/whatsapp/view.tsx`).
+
+## One-button connection (Embedded Signup), 2026-12-15
+
+Pit, 2026-12-15: a business with no GHL connects its own WhatsApp with one button, and the brain works on it at once.
+
+- The platform's Meta app (`META_APP_ID`, `META_APP_SECRET`, `META_ES_CONFIG_ID` from Facebook Login for Business >
+  Configurations, `META_WEBHOOK_VERIFY_TOKEN`) must be a Tech Provider: business verification, then app review for
+  advanced access to `whatsapp_business_messaging` and `whatsapp_business_management`. Until then only people with a
+  role on the app can finish the flow. `META_APP_ID` must be there at build time too (the content policy lets Meta's
+  SDK in only then).
+- The owner's WhatsApp page shows "חברו את הוואטסאפ של העסק" while no number is connected. Meta's popup returns a code
+  (30 seconds) and the ids; `signupWhatsAppAction` exchanges the code (`MetaGraphSignup`), saves the connection with
+  `source = 'signup'` (`connectWhatsAppBySignup`), sets the bot to "suggests only" and emits
+  `comms.whatsapp_onboard_requested`. The worker (`comms-whatsapp-onboard`, `runWhatsAppOnboard`) subscribes the app
+  (`subscribeApp`, no override address), registers the number with the platform's PIN, checks it and sets
+  `onboarded_at`.
+- The second button keeps the number on the WhatsApp Business phone app (coexistence, `featureType:
+  whatsapp_business_app_onboarding`): it is never registered. Syncing its contacts and 180 days of history must be
+  asked within 24 hours of the signup; that is the next stage.
+- In the Meta App Dashboard: WhatsApp > Configuration > callback `https://app.aqua-swim.co.il/api/webhooks/whatsapp`
+  with `META_WEBHOOK_VERIFY_TOKEN`, field `messages` (for coexistence also `history`, `smb_app_state_sync`,
+  `smb_message_echoes`); Facebook Login for Business > Settings: the app's domains in Allowed domains.
+- `RSWIM_META_SIGNUP_FAKE=1` (E2E, demos): the button finishes without Meta.

@@ -210,6 +210,11 @@ export interface WhatsAppAdmin {
   /** Has Meta send this business account's messages to `callbackUrl` (checked by Meta with `verifyToken`). */
   subscribe(callbackUrl: string, verifyToken: string): Promise<void>;
   /**
+   * Subscribes the platform's own Meta app to this business account with no address of its own: Meta then sends its
+   * messages to the app's one webhook (a number connected with Embedded Signup, on the platform's app).
+   */
+  subscribeApp(): Promise<void>;
+  /**
    * Registers the number on the Cloud API (WhatsApp Manager shows it "not connected" until then) with the six-digit
    * PIN of its two-step verification; a number still on the WhatsApp Business app leaves it.
    */
@@ -273,6 +278,11 @@ export class MetaWhatsAppAdmin implements WhatsAppAdmin {
       verifiedName: str(r.verified_name),
       quality: str(r.quality_rating),
     };
+  }
+
+  async subscribeApp(): Promise<void> {
+    const r = await this.call(`${this.opts.businessAccountId}/subscribed_apps`, { method: 'POST' });
+    if (r.success !== true) throw new MetaApiError(200, JSON.stringify(r));
   }
 
   async subscribe(callbackUrl: string, verifyToken: string): Promise<void> {
@@ -346,6 +356,8 @@ export class MetaWhatsAppAdmin implements WhatsAppAdmin {
  */
 export class FakeWhatsAppAdmin implements WhatsAppAdmin {
   readonly subscriptions: { callbackUrl: string; verifyToken: string }[] = [];
+  /** Times the platform's app was subscribed to the business account (Embedded Signup). */
+  appSubscriptions = 0;
   /** PINs the number was registered with; a PIN of zeros is refused like a wrong one. */
   readonly registrations: string[] = [];
   readonly created = new Map<string, MetaTemplateState & { text: string; examples: string[] }>();
@@ -365,6 +377,11 @@ export class FakeWhatsAppAdmin implements WhatsAppAdmin {
   async subscribe(callbackUrl: string, verifyToken: string): Promise<void> {
     this.guard();
     this.subscriptions.push({ callbackUrl, verifyToken });
+  }
+
+  async subscribeApp(): Promise<void> {
+    this.guard();
+    this.appSubscriptions++;
   }
 
   async register(pin: string): Promise<void> {

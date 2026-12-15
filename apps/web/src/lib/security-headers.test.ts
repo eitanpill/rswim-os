@@ -81,4 +81,15 @@ describe('contentSecurityPolicy', () => {
       'vercel',
     );
   });
+
+  it("allows Meta's SDK only when the platform has a Meta app (one-button WhatsApp)", () => {
+    const meta = contentSecurityPolicy({ ...production, META_APP_ID: '1234567890' });
+    expect(directive(meta, 'script-src')).toContain('https://connect.facebook.net');
+    expect(directive(meta, 'frame-src')).toContain('https://www.facebook.com');
+    expect(directive(meta, 'connect-src')).toContain('https://graph.facebook.com');
+    expect(
+      directive(enforcedContentSecurityPolicy({ ...production, META_APP_ID: '1' }), 'script-src'),
+    ).toContain('https://connect.facebook.net');
+    expect(contentSecurityPolicy(production)).not.toContain('facebook');
+  });
 });

@@ -4,10 +4,12 @@ import { asPlatform, withOrg } from '@rswim/db/service';
 import { and, isNotNull, notInArray, schema } from '@rswim/db';
 import {
   runWhatsAppCheck,
+  runWhatsAppOnboard,
   runWhatsAppRegister,
   submitMetaTemplates,
   syncMetaTemplates,
   WHATSAPP_CHECK_REQUESTED,
+  WHATSAPP_ONBOARD_REQUESTED,
   WHATSAPP_REGISTER_REQUESTED,
   WHATSAPP_TEMPLATES_REQUESTED,
 } from '@rswim/domain-comms';
@@ -36,6 +38,30 @@ export const commsWhatsAppCheck = inngest.createFunction(
         result = own
           ? { outcome: await runWhatsAppCheck(tx, own, own.admin, publicUrl()) }
           : { skipped: 'not_connected' };
+      });
+      return result;
+    });
+  },
+);
+
+/**
+ * A number connected with the one button (Meta's Embedded Signup): our app is subscribed to the business account, the
+ * number registered with the PIN the platform gave it (unless it stays on the WhatsApp Business phone app), and the
+ * connection checked. No retries: a second registration could lock the number; the owner can run the check again.
+ */
+export const commsWhatsAppOnboard = inngest.createFunction(
+  { id: 'comms-whatsapp-onboard', triggers: [{ event: WHATSAPP_ONBOARD_REQUESTED }], retries: 0 },
+  async ({ event, step }) => {
+    const envelope = toEnvelope(event);
+    Payload.parse(envelope.payload);
+    return step.run('onboard', async () => {
+      let result: unknown = { skipped: 'already' };
+      await consumeOnce(getDb(), 'comms-whatsapp-onboard', envelope, async (tx) => {
+        const own = await whatsappAdminFor(tx, envelope.organizationId);
+        result =
+          own && own.source === 'signup'
+            ? { outcome: await runWhatsAppOnboard(tx, own, own.admin, publicUrl()) }
+            : { skipped: 'not_connected' };
       });
       return result;
     });

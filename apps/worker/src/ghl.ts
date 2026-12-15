@@ -156,10 +156,23 @@ const fakeAdmins = new Map<string, FakeWhatsAppAdmin>();
 export async function whatsappAdminFor(
   tx: Tx,
   orgId: string,
-): Promise<{ admin: WhatsAppAdmin; connectionId: string; verifyToken: string } | null> {
+): Promise<{
+  admin: WhatsAppAdmin;
+  connectionId: string;
+  verifyToken: string;
+  source: 'manual' | 'signup';
+  coexistence: boolean;
+  pin: string | null;
+} | null> {
   const own = await loadWhatsApp(tx, orgId);
   if (!own) return null;
-  const base = { connectionId: own.connectionId, verifyToken: own.verifyToken };
+  const base = {
+    connectionId: own.connectionId,
+    verifyToken: own.verifyToken,
+    source: own.source,
+    coexistence: own.coexistence,
+    pin: own.pin,
+  };
   if (process.env.RSWIM_MESSAGING_FAKE === '1') {
     let fake = fakeAdmins.get(own.connectionId);
     if (!fake) {

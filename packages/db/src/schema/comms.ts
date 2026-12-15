@@ -32,6 +32,7 @@ import {
   MESSAGE_STATUSES,
   PUSH_PLATFORMS,
   TEMPLATE_KEYS,
+  WHATSAPP_CONNECTION_SOURCES,
   WHATSAPP_CONNECTION_STATUSES,
   TRIAGE_ACTION_KINDS,
   TRIAGE_ACTION_STATUSES,
@@ -401,6 +402,14 @@ export const whatsappConnections = pgTable(
     subscribedAt: timestamp('subscribed_at', { withTimezone: true }),
     checkError: text('check_error'),
     connectedBy: uuid('connected_by'),
+    /** manual (copied from WhatsApp Manager) or signup (the one button, Meta's Embedded Signup). */
+    source: text('source').notNull().default('manual'),
+    /** The number stays on the WhatsApp Business phone app too (coexistence): it is never registered again. */
+    coexistence: boolean('coexistence').notNull().default(false),
+    /** The two-step verification PIN the platform gave a number it registered (signup), sealed like the token. */
+    encPin: bytea('enc_pin'),
+    /** When the worker finished setting up a signed-up number (subscribed, registered, checked). */
+    onboardedAt: timestamp('onboarded_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -411,6 +420,10 @@ export const whatsappConnections = pgTable(
     check(
       'whatsapp_connections_status_check',
       sql.raw(`status in (${inList(WHATSAPP_CONNECTION_STATUSES)})`),
+    ),
+    check(
+      'whatsapp_connections_source_check',
+      sql.raw(`source in (${inList(WHATSAPP_CONNECTION_SOURCES)})`),
     ),
   ],
 );

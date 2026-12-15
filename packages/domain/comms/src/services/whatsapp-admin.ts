@@ -60,6 +60,8 @@ export async function requestWhatsAppCheck(tx: Tx, ctx: ServiceContext) {
 export interface ConnectionFacts {
   connectionId: string;
   verifyToken: string;
+  /** A number connected with the one button lives on the platform's Meta app, whose one webhook routes by number. */
+  source?: 'manual' | 'signup';
 }
 
 /**
@@ -79,10 +81,12 @@ export async function runWhatsAppCheck(
   let info: Awaited<ReturnType<WhatsAppAdmin['number']>> | null = null;
   try {
     info = await admin.number();
-    await admin.subscribe(
-      `${publicUrl.replace(/\/$/, '')}/api/webhooks/whatsapp/${conn.connectionId}`,
-      conn.verifyToken,
-    );
+    if (conn.source === 'signup') await admin.subscribeApp();
+    else
+      await admin.subscribe(
+        `${publicUrl.replace(/\/$/, '')}/api/webhooks/whatsapp/${conn.connectionId}`,
+        conn.verifyToken,
+      );
     await tx
       .update(whatsappConnections)
       .set({
@@ -177,6 +181,40 @@ export async function runWhatsAppRegister(
     return 'failed';
   }
   return runWhatsAppCheck(tx, conn, admin, publicUrl);
+}
+
+/**
+ * Setting up a number connected with the one button, in the worker: our app is subscribed to the business account
+ * (Meta then sends its messages to the platform's webhook), the number is registered on the Cloud API with the PIN the
+ * platform gave it (not a number that stays on the WhatsApp Business phone app), and the connection is checked. Each
+ * refusal is kept on the connection in Meta's words, like a failed check; `onboarded_at` marks a finished setup.
+ */
+export async function runWhatsAppOnboard(
+  tx: Tx,
+  conn: ConnectionFacts & { coexistence: boolean; pin: string | null },
+  admin: WhatsAppAdmin,
+  publicUrl: string,
+): Promise<'ok' | 'failed'> {
+  const fail = async (e: unknown) => {
+    await tx
+      .update(whatsappConnections)
+      .set({ checkedAt: new Date(), subscribedAt: null, checkError: errorText(e) })
+      .where(eq(whatsappConnections.id, conn.connectionId));
+    return 'failed' as const;
+  };
+  try {
+    await admin.subscribeApp();
+    if (!conn.coexistence && conn.pin) await admin.register(conn.pin);
+  } catch (e) {
+    return fail(e);
+  }
+  const outcome = await runWhatsAppCheck(tx, { ...conn, source: 'signup' }, admin, publicUrl);
+  if (outcome === 'ok')
+    await tx
+      .update(whatsappConnections)
+      .set({ onboardedAt: new Date() })
+      .where(eq(whatsappConnections.id, conn.connectionId));
+  return outcome;
 }
 
 /** "Send the messages to Meta's review": the worker submits every message that is not there yet. */

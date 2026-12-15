@@ -124,6 +124,9 @@ describe('connecting the business number', () => {
       appSecret: SECRET,
       businessAccountId: '2000001',
       verifyToken: expect.stringMatching(/^[0-9a-f]{48}$/) as string,
+      source: 'manual',
+      coexistence: false,
+      pin: null,
     });
     await asOwner((tx) =>
       connectWhatsApp(tx, ctx, {

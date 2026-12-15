@@ -1,13 +1,17 @@
 /**
  * Meta's webhook for a business's own WhatsApp number (WhatsApp track W5). The connection in the URL names the
  * business, so it is looked up across tenants (the owner connection) before anything runs as that tenant.
+ *
+ * Numbers connected with the one button (Embedded Signup) live on the platform's own Meta app, whose one webhook
+ * (`/api/webhooks/whatsapp`) is signed with the platform's app secret and names each number by its id: each part is
+ * handed to the school whose connected number it is.
  */
 import { and, eq, schema, type Db } from '@rswim/db';
 import { asPlatform, withOrg } from '@rswim/db/service';
 import { verifyMetaSignature } from '@rswim/integrations';
 import { parseMetaWebhook } from '../policies';
 import { intakeInbound } from './inbox';
-import { loadWhatsApp } from './whatsapp';
+import { loadWhatsApp, type LoadedWhatsApp } from './whatsapp';
 
 const { whatsappConnections, messages } = schema;
 
@@ -64,7 +68,66 @@ export async function ingestMetaWebhook(
   } catch {
     return 'rejected';
   }
+  return ingestParsed(db, orgId, loaded, parseMetaWebhook(body));
+}
+
+/** The connected number with this id (one connected with the one button), across tenants, or null. */
+export async function orgOfPhoneNumber(db: Db, phoneNumberId: string) {
+  if (!/^\d{6,20}$/.test(phoneNumberId)) return null;
+  const [row] = await asPlatform(db, (tx) =>
+    tx
+      .select({ orgId: whatsappConnections.organizationId })
+      .from(whatsappConnections)
+      .where(
+        and(
+          eq(whatsappConnections.phoneNumberId, phoneNumberId),
+          eq(whatsappConnections.status, 'connected'),
+          eq(whatsappConnections.source, 'signup'),
+        ),
+      ),
+  );
+  return row?.orgId ?? null;
+}
+
+/** The phone number ids a webhook body names, each with its own part of the body. */
+export function splitByNumber(body: unknown): Map<string, ParsedMetaWebhook> {
   const parsed = parseMetaWebhook(body);
+  const out = new Map<string, ParsedMetaWebhook>();
+  const part = (id: string) => {
+    let p = out.get(id);
+    if (!p) out.set(id, (p = { inbound: [], receipts: [] }));
+    return p;
+  };
+  for (const m of parsed.inbound) if (m.phoneNumberId) part(m.phoneNumberId).inbound.push(m);
+  for (const r of parsed.receipts) if (r.phoneNumberId) part(r.phoneNumberId).receipts.push(r);
+  return out;
+}
+
+/**
+ * One school's part of the platform app's webhook (the signature was already checked against the platform's app
+ * secret): the same as a business's own webhook from here on.
+ */
+export async function ingestPlatformPart(
+  db: Db,
+  orgId: string,
+  phoneNumberId: string,
+  part: ParsedMetaWebhook,
+): Promise<MetaWebhookOutcome> {
+  const loaded = await withOrg(db, orgId, (tx) => loadWhatsApp(tx, orgId));
+  if (!loaded || loaded.phoneNumberId !== phoneNumberId || loaded.source !== 'signup')
+    return 'not_connected';
+  return ingestParsed(db, orgId, loaded, part);
+}
+
+type ParsedMetaWebhook = ReturnType<typeof parseMetaWebhook>;
+
+async function ingestParsed(
+  db: Db,
+  orgId: string,
+  loaded: LoadedWhatsApp,
+  parsed: ParsedMetaWebhook,
+): Promise<MetaWebhookOutcome> {
+  const connectionId = loaded.connectionId;
   const ctx = { orgId, userId: null };
   const out = { inbound: 0, duplicates: 0, receipts: 0 };
   for (const m of parsed.inbound) {

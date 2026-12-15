@@ -138,6 +138,7 @@ export * from './morning';
 export * from './cards';
 export * from './fakes';
 export * from './messaging';
+export * from './meta-signup';
 export * from './copilot';
 export * from './insights';
 

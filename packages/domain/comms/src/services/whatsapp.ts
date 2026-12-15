@@ -7,17 +7,28 @@
  * ours onto the message log.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { WhatsAppConnectInput, MetaTemplateInput, type TemplateKey } from '@rswim/contracts';
+import {
+  WhatsAppConnectInput,
+  MetaTemplateInput,
+  WhatsAppSignupInput,
+  type TemplateKey,
+  type WhatsAppConnectionSource,
+} from '@rswim/contracts';
 import { and, eq, schema, sql, type Tx } from '@rswim/db';
 import {
   decryptField,
   DomainError,
+  emit,
   encryptField,
   orgDataKey,
   type ServiceContext,
 } from '@rswim/domain-core';
 import { metaParamsFrom } from '../policies';
+import { setBotMode } from './bot-setup';
 import { ensureCommsDefaults } from './templates';
+
+/** The worker sets up a number connected with the one button: subscribes our app, registers it, checks it. */
+export const WHATSAPP_ONBOARD_REQUESTED = 'comms.whatsapp_onboard_requested';
 
 const { whatsappConnections, messageTemplates } = schema;
 
@@ -45,6 +56,9 @@ export async function whatsappConnection(tx: Tx) {
       checkedAt: whatsappConnections.checkedAt,
       subscribedAt: whatsappConnections.subscribedAt,
       checkError: whatsappConnections.checkError,
+      source: whatsappConnections.source,
+      coexistence: whatsappConnections.coexistence,
+      onboardedAt: whatsappConnections.onboardedAt,
       updatedAt: whatsappConnections.updatedAt,
     })
     .from(whatsappConnections);
@@ -58,6 +72,76 @@ export type WhatsAppConnectionView = NonNullable<Awaited<ReturnType<typeof whats
  */
 export async function connectWhatsApp(tx: Tx, ctx: ServiceContext, raw: WhatsAppConnectInput) {
   const input = WhatsAppConnectInput.parse(raw);
+  return saveConnection(tx, ctx, {
+    ...input,
+    source: 'manual',
+    coexistence: false,
+    pin: null,
+  });
+}
+
+/** A two-step PIN for a number the platform registers: six digits, never all the same. */
+function newPin(): string {
+  for (;;) {
+    const pin = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
+    if (!/^(\d)\1{5}$/.test(pin)) return pin;
+  }
+}
+
+/** Only the owner connects a number: checked before Meta's code is spent. */
+export async function assertWhatsAppOwner(tx: Tx) {
+  const r = await tx.execute<{ ok: boolean }>(sql`select app.is_owner() ok`);
+  if (!r.rows[0]?.ok) throw new DomainError('whatsapp.errors.ownerOnly');
+}
+
+/**
+ * The one button (Meta's Embedded Signup): the server already exchanged Meta's code for the business's token, so the
+ * number is saved as connected through the platform's app, the worker is asked to finish setting it up (subscribe our
+ * app, register the number unless it stays on the phone app, check it), and the bot starts in "suggests only": nothing
+ * reaches a customer until the owner chooses otherwise on the bot screen.
+ */
+export async function connectWhatsAppBySignup(
+  tx: Tx,
+  ctx: ServiceContext,
+  raw: Omit<WhatsAppSignupInput, 'code'>,
+  secrets: { accessToken: string; appSecret: string },
+) {
+  const input = WhatsAppSignupInput.omit({ code: true }).parse(raw);
+  await assertWhatsAppOwner(tx);
+  const saved = await saveConnection(tx, ctx, {
+    phoneNumberId: input.phoneNumberId,
+    businessAccountId: input.businessAccountId,
+    displayPhone: '',
+    accessToken: secrets.accessToken,
+    appSecret: secrets.appSecret,
+    source: 'signup',
+    coexistence: input.coexistence,
+    pin: input.coexistence ? null : newPin(),
+  });
+  await setBotMode(tx, ctx, { mode: 'suggest' });
+  await emit(tx, {
+    organizationId: ctx.orgId,
+    type: WHATSAPP_ONBOARD_REQUESTED,
+    payload: { connectionId: saved.id },
+    idempotencyKey: `${WHATSAPP_ONBOARD_REQUESTED}:${saved.id}:${randomUUID()}`,
+  });
+  return saved;
+}
+
+async function saveConnection(
+  tx: Tx,
+  ctx: ServiceContext,
+  input: {
+    phoneNumberId: string;
+    businessAccountId: string;
+    displayPhone: string;
+    accessToken: string;
+    appSecret: string;
+    source: WhatsAppConnectionSource;
+    coexistence: boolean;
+    pin: string | null;
+  },
+) {
   const dek = await orgDataKey(tx, ctx.orgId);
   if (!dek) throw new DomainError('whatsapp.errors.noMasterKey');
   const [existing] = await tx
@@ -76,6 +160,10 @@ export async function connectWhatsApp(tx: Tx, ctx: ServiceContext, raw: WhatsApp
     verifyToken: existing?.verifyToken ?? randomBytes(24).toString('hex'),
     encAccessToken: encryptField(dek, input.accessToken, enc('enc_access_token', rowId)),
     encAppSecret: encryptField(dek, input.appSecret, enc('enc_app_secret', rowId)),
+    encPin: input.pin ? encryptField(dek, input.pin, enc('enc_pin', rowId)) : null,
+    source: input.source,
+    coexistence: input.coexistence,
+    onboardedAt: null,
     lastError: null,
     verifiedName: null,
     quality: null,
@@ -124,6 +212,10 @@ export interface LoadedWhatsApp {
   verifyToken: string;
   accessToken: string;
   appSecret: string;
+  source: WhatsAppConnectionSource;
+  coexistence: boolean;
+  /** The PIN the platform gave the number (signup), for registering it. */
+  pin: string | null;
 }
 
 /** The tenant's connected number with its secrets, opened as its system role (the worker, the webhook). */
@@ -135,8 +227,12 @@ export async function loadWhatsApp(tx: Tx, orgId: string): Promise<LoadedWhatsAp
     verify_token: string;
     t: Buffer;
     s: Buffer;
+    p: Buffer | null;
+    source: WhatsAppConnectionSource;
+    coexistence: boolean;
   }>(
-    sql`select id, phone_number_id, business_account_id, verify_token, enc_access_token t, enc_app_secret s
+    sql`select id, phone_number_id, business_account_id, verify_token, enc_access_token t, enc_app_secret s,
+               enc_pin p, source, coexistence
         from whatsapp_connections
         where organization_id = ${orgId} and status = 'connected'`,
   );
@@ -151,6 +247,9 @@ export async function loadWhatsApp(tx: Tx, orgId: string): Promise<LoadedWhatsAp
     verifyToken: row.verify_token,
     accessToken: decryptField(dek, row.t, enc('enc_access_token', row.id)),
     appSecret: decryptField(dek, row.s, enc('enc_app_secret', row.id)),
+    source: row.source,
+    coexistence: row.coexistence,
+    pin: row.p ? decryptField(dek, row.p, enc('enc_pin', row.id)) : null,
   };
 }
 

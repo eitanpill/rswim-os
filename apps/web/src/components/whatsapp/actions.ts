@@ -1,9 +1,17 @@
 'use server';
 
 import { z } from 'zod';
-import { MetaTemplateInput, WhatsAppConnectInput, WhatsAppRegisterInput } from '@rswim/contracts';
 import {
+  MetaTemplateInput,
+  WhatsAppConnectInput,
+  WhatsAppRegisterInput,
+  WhatsAppSignupInput,
+} from '@rswim/contracts';
+import { DomainError } from '@rswim/domain-core';
+import {
+  assertWhatsAppOwner,
   connectWhatsApp,
+  connectWhatsAppBySignup,
   disconnectWhatsApp,
   requestMetaTemplates,
   requestWhatsAppCheck,
@@ -14,6 +22,7 @@ import {
 import { getTranslations } from 'next-intl/server';
 import type { FormState } from '@/lib/form-state';
 import { runForm } from '@/lib/forms';
+import { metaPlatformApp, metaSignup } from '@/lib/meta-signup';
 
 /** The connection page of a swim school and of a freediving club, and the screens that show whether it is on. */
 const PAGE = ['/admin/integrations/whatsapp', '/dive/whatsapp'];
@@ -25,6 +34,39 @@ export async function connectWhatsAppAction(_: FormState, fd: FormData) {
     revalidate: ALL,
     success: 'whatsapp.connected',
   });
+}
+
+/**
+ * The one button: Meta's Embedded Signup finished in the owner's browser and handed over a code that lives 30 seconds,
+ * so it is exchanged here at once (not in the worker) for the business's token; the rest of the setup is the worker's.
+ */
+export async function signupWhatsAppAction(_: FormState, fd: FormData) {
+  return runForm(
+    fd,
+    WhatsAppSignupInput,
+    async (tx, ctx, input) => {
+      const app = metaPlatformApp();
+      if (!app) throw new DomainError('whatsapp.errors.signupOff');
+      await assertWhatsAppOwner(tx);
+      let accessToken: string;
+      try {
+        accessToken = await metaSignup(app).exchange(input.code);
+      } catch {
+        throw new DomainError('whatsapp.errors.signupFailed');
+      }
+      return connectWhatsAppBySignup(
+        tx,
+        ctx,
+        {
+          phoneNumberId: input.phoneNumberId,
+          businessAccountId: input.businessAccountId,
+          coexistence: input.coexistence,
+        },
+        { accessToken, appSecret: app.appSecret },
+      );
+    },
+    { revalidate: [...ALL, '/admin/bot', '/dive/bot'], success: 'whatsapp.signup.done' },
+  );
 }
 
 export async function disconnectWhatsAppAction(_: FormState, fd: FormData) {
