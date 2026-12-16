@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ingestGhlBridgeHook } from '@rswim/domain-comms';
 import { acrossSchools } from '@/lib/db';
+import { nudgeWorker } from '@/lib/worker-nudge';
 
 type Params = { params: Promise<{ connectionId: string; token: string }> };
 
@@ -20,5 +21,6 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (result === 'unknown_connection' || result === 'forbidden')
     return new NextResponse('unknown', { status: 404 });
   if (result === 'not_connected') return new NextResponse('not connected', { status: 410 });
+  nudgeWorker();
   return NextResponse.json({ result });
 }

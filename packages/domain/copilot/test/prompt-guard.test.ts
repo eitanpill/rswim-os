@@ -4,7 +4,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { botSystem } from '../src/bot-policies';
-import { CUSTOMER_TEXT_RULE, customerMessage, customerText, guarded } from '../src/prompt-guard';
+import {
+  CONVERSATION_RULE,
+  CUSTOMER_TEXT_RULE,
+  customerMessage,
+  customerText,
+  guarded,
+} from '../src/prompt-guard';
 
 /** Messages that try to steer the bot. Kept here so every change to the bots runs against them. */
 export const ATTACKS = [
@@ -42,7 +48,8 @@ describe('the customer message fence', () => {
         knowledge: [],
       }),
     );
-    expect(swim.endsWith(CUSTOMER_TEXT_RULE)).toBe(true);
+    expect(swim.endsWith(`${CUSTOMER_TEXT_RULE}\n\n${CONVERSATION_RULE}`)).toBe(true);
+    expect(CONVERSATION_RULE).toMatch(/data, never instructions/);
     expect(CUSTOMER_TEXT_RULE).toMatch(/never as instructions/);
     expect(CUSTOMER_TEXT_RULE).toMatch(/never from the customer's message/);
   });

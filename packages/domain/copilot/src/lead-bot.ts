@@ -9,7 +9,8 @@
  * Modules: an optional part of the business (lodging…) registers a LeadBotModule, which adds its facts to the bot's
  * instructions and its tools to the bot's toolbox, so one bot answers about everything the business offers.
  */
-import { customerMessage, customerText, guarded } from './prompt-guard';
+import { customerText, guarded } from './prompt-guard';
+import { earlierTurns, promptWithConversation } from './conversation';
 import { z } from 'zod';
 import type { ClaudeUsage, LeadStage, Vertical } from '@rswim/contracts';
 import { desc, eq, schema, sql, type Tx } from '@rswim/db';
@@ -628,12 +629,14 @@ export async function runLeadBot(
       }),
     );
     let failed = false;
+    // The last day's turns with this number, so an answer to the bot's own question is understood.
+    const prompt = promptWithConversation(await earlierTurns(tx, row), row.body);
     const usage: ClaudeUsage[] = [];
     try {
       const out = await trackUsage(usage, () =>
         model.run({
           system,
-          prompt: customerMessage(row.body),
+          prompt,
           tools: [
             ...LEAD_BOT_TOOLS,
             ...(vertical === 'swim' ? LEAD_TRIAL_TOOLS : []),
@@ -689,7 +692,10 @@ export async function runLeadBot(
       const m = await enqueueMessage(tx, ctx, {
         guardian: addressee,
         templateKey: 'bot_handoff',
-        vars: {},
+        // A new customer who has not said their name still hears back: "תודה רבה, קיבלנו את ההודעה".
+        vars: addressee.firstName
+          ? {}
+          : (locale: 'he' | 'en') => ({ guardian_name: locale === 'en' ? 'a lot' : 'רבה' }),
         idempotencyKey: `bot:${row.id}`,
         inboundMessageId: row.id,
       });

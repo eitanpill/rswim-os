@@ -136,7 +136,15 @@ function quietUntil(instant: Date, start: string, end: string): Date | null {
  * May a message go out at `instant`? If not, until when it waits and why. Checked again at send time, so a message
  * queued before Shabbat and still unsent at candle lighting is held, never sent.
  */
-export function sendDecision(instant: Date, rules: CommsRules): SendDecision {
+export function sendDecision(
+  instant: Date,
+  rules: CommsRules,
+  /**
+   * An answer to someone who just wrote (the bots' replies): quiet hours are for messages nobody asked for, so the
+   * answer goes now. The school's Shabbat and holiday rest still holds.
+   */
+  opts: { reply?: boolean } = {},
+): SendDecision {
   let at = instant;
   let reason: HoldReason | null = null;
   // A rest window can end inside quiet hours (a summer havdalah) and quiet hours can end inside nothing else, so two
@@ -148,7 +156,7 @@ export function sendDecision(instant: Date, rules: CommsRules): SendDecision {
       reason ??= 'rest_window';
       continue;
     }
-    const quiet = quietUntil(at, rules.quietStart, rules.quietEnd);
+    const quiet = opts.reply ? null : quietUntil(at, rules.quietStart, rules.quietEnd);
     if (quiet) {
       at = quiet;
       reason ??= 'quiet_hours';

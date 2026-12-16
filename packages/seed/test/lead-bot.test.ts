@@ -51,7 +51,7 @@ async function write(orgId: string, phone: string, body: string) {
   ]);
   const sent = reply?.message_id
     ? (
-        await q(`select template_key, body, to_phone_e164 from messages where id = $1`, [
+        await q(`select template_key, body, to_phone_e164, status from messages where id = $1`, [
           reply.message_id,
         ])
       )[0]
@@ -109,8 +109,54 @@ describe('the bot for new customers', () => {
       model: 'rules',
     });
     expect(human.sent.template_key).toBe('bot_handoff');
+    // They never said their name, and still hear back (not blocked for a missing name).
+    expect(human.sent.status).not.toBe('blocked');
+    expect(human.sent.body).toContain('תודה רבה, קיבלנו את ההודעה');
     const health = await write(DEMO_ORG.id, '+972585550004', 'לבן שלי יש אסתמה, זה בסדר?');
     expect(health.reply).toMatchObject({ outcome: 'handed_off', handoff_reason: 'sensitive' });
+  });
+
+  it('answers a burst of lines once, to the newest, with the earlier lines and its own question in view', async () => {
+    const phone = '+972585550009';
+    const worker: ServiceContext = { orgId: DEMO_ORG.id, userId: null };
+    await write(DEMO_ORG.id, phone, 'היי');
+    const intake = async (body: string) => {
+      const r = await withOrg(t.db, DEMO_ORG.id, (tx) =>
+        intakeInbound(tx, worker, {
+          provider: 'ghl',
+          externalId: randomUUID(),
+          phoneE164: phone,
+          ghlContactId: null,
+          body,
+          receivedAt: new Date(),
+        }),
+      );
+      if (r.outcome !== 'stored') throw new Error('not stored');
+      return r.inboundMessageId;
+    };
+    const first = await intake('קוראים לי');
+    const second = await intake('דנה');
+    const prompts: string[] = [];
+    const spy = {
+      name: model.name,
+      run: (input: Parameters<typeof model.run>[0]) => {
+        prompts.push(input.prompt);
+        return model.run(input);
+      },
+    };
+    const skipped = await withOrg(t.db, DEMO_ORG.id, (tx) => runParentBot(tx, worker, spy, first));
+    expect(skipped).toEqual({ outcome: 'skipped', reason: 'newer_message' });
+    const answered = await withOrg(t.db, DEMO_ORG.id, (tx) =>
+      runParentBot(tx, worker, spy, second),
+    );
+    expect(answered.outcome).toBe('answered');
+    expect(prompts).toHaveLength(1);
+    const prompt = prompts[0] as string;
+    expect(prompt).toContain('<earlier_conversation>');
+    expect(prompt).toContain('[customer] קוראים לי');
+    // The bot's own question ("what's your name") was sent before: it is a business turn.
+    expect(prompt).toMatch(/\[business\][\s\S]*איך קוראים לך/);
+    expect(prompt.endsWith('<customer_message>\nדנה\n</customer_message>')).toBe(true);
   });
 
   it('keeps out of a conversation the office is in', async () => {

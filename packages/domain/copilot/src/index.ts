@@ -4,6 +4,7 @@ export * from './agent-policies';
 export * from './agent';
 export * from './bot-policies';
 export * from './bot';
+export * from './conversation';
 export * from './brain-inbound';
 export * from './morning';
 export * from './memory-policies';

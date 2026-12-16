@@ -10,6 +10,7 @@ import { consumeOnce } from '@rswim/domain-core/worker';
 import { getDb, inngest } from '../client';
 import { ghlBridgeFor } from '../ghl';
 import { toEnvelope } from './core-ping';
+import { relayNow } from './nudges';
 
 const sys = (envelope: DomainEventEnvelope) => ({ orgId: envelope.organizationId, userId: null });
 const CheckPayload = z.object({ connectionId: z.uuid() });
@@ -71,8 +72,12 @@ export const commsGhlBridgePull = inngest.createFunction(
         return result;
       });
     const first = await read('comms-ghl-bridge-pull');
+    // The person's new message is in the outbox: the bots read it now, not at the relay's next tick.
+    if (typeof first.inbound === 'number' && first.inbound > 0) await relayNow(step);
     if (!(typeof first.deferred === 'number' && first.deferred > 0)) return first;
     await step.sleep('settle', '70s');
-    return { first, settled: await read('comms-ghl-bridge-pull-settle') };
+    const settled = await read('comms-ghl-bridge-pull-settle');
+    if (typeof settled.inbound === 'number' && settled.inbound > 0) await relayNow(step);
+    return { first, settled };
   },
 );

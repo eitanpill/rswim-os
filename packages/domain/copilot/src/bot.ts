@@ -7,7 +7,8 @@
  * owner or is not allowed, as the owner set it, and lands in the brain's journal with the family's message. The
  * office's answers to handed-off questions become knowledge suggestions it approves.
  */
-import { customerMessage, customerText, guarded } from './prompt-guard';
+import { customerText, guarded } from './prompt-guard';
+import { earlierTurns, newerFromSender, promptWithConversation } from './conversation';
 import { z } from 'zod';
 import {
   checkbox,
@@ -588,6 +589,8 @@ export async function runParentBot(
   if (await isOwnerReply(tx, row)) return { outcome: 'skipped', reason: 'owner_reply' };
   // A person at the office took this conversation (W9): no bot answers until they give it back.
   if (await chatHeld(tx, row.fromPhoneE164)) return { outcome: 'skipped', reason: 'taken_over' };
+  // A burst of lines gets one answer: the newest message's, which sees this one in its earlier turns.
+  if (await newerFromSender(tx, row)) return { outcome: 'skipped', reason: 'newer_message' };
   // A new customer (a lead, not a family) gets the front-desk bot (lead-bot.ts, WhatsApp track W2).
   if (row.householdId === null && row.leadId !== null) return runLeadBot(tx, ctx, model, row, opts);
   // A freediving club's registered diver gets the divers' bot (diver-bot.ts, WhatsApp track W6).
@@ -650,12 +653,14 @@ export async function runParentBot(
       }),
     );
     let failed = false;
+    // The last day's turns with this number, so an answer to the bot's own question is understood.
+    const prompt = promptWithConversation(await earlierTurns(tx, row), row.body);
     const usage: ClaudeUsage[] = [];
     try {
       const out = await trackUsage(usage, () =>
         model.run({
           system,
-          prompt: customerMessage(row.body),
+          prompt,
           tools: BOT_TOOLS,
           callTool: box.call,
         }),
