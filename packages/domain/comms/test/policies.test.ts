@@ -88,6 +88,15 @@ describe('sendDecision', () => {
     expect(early.until).toEqual(israelInstant('2026-10-13', '08:00'));
   });
 
+  it('sends an answer to someone who just wrote inside quiet hours, but not on Shabbat', () => {
+    expect(sendDecision(israelInstant('2026-10-12', '22:00'), rules, { reply: true }).action).toBe(
+      'send',
+    );
+    expect(
+      sendDecision(israelInstant('2026-10-10', '10:00'), rules, { reply: true }),
+    ).toMatchObject({ action: 'hold', reason: 'rest_window' });
+  });
+
   it('handles quiet hours that do not cross midnight, and none at all', () => {
     const lunch: CommsRules = { ...rules, quietStart: '13:00', quietEnd: '16:00' };
     const d = sendDecision(israelInstant('2026-10-12', '14:00'), lunch);

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ingestMetaWebhook, metaSubscriptionCheck } from '@rswim/domain-comms';
 import { acrossSchools } from '@/lib/db';
+import { nudgeWorker } from '@/lib/worker-nudge';
 
 type Params = { params: Promise<{ connectionId: string }> };
 
@@ -38,5 +39,6 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (result === 'unknown_connection') return new NextResponse('unknown', { status: 404 });
   if (result === 'not_connected') return new NextResponse('not connected', { status: 503 });
   if (result === 'rejected') return new NextResponse('bad signature', { status: 401 });
+  nudgeWorker();
   return NextResponse.json({ result });
 }

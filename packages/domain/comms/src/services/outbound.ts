@@ -123,7 +123,9 @@ export async function enqueueMessage(
     decision.status === 'queued' &&
     shadowHolds(cache.rules.suggestOnly ? 'shadow' : 'live', input.idempotencyKey);
   const timing =
-    decision.status === 'queued' && !suggested ? sendDecision(notBefore, cache.rules) : null;
+    decision.status === 'queued' && !suggested
+      ? sendDecision(notBefore, cache.rules, { reply: !!input.inboundMessageId })
+      : null;
   const held = timing?.action === 'hold' ? timing : null;
   const [row] = await tx
     .insert(messages)
@@ -239,8 +241,18 @@ export async function dispatchDue(
     .for('update', { skipLocked: true });
   if (due.length === 0) return out;
 
-  const window = sendDecision(now, rules);
-  if (window.action === 'hold') {
+  // Answers to someone who just wrote are not held for quiet hours (only for the school's rest days).
+  const windows = {
+    plain: sendDecision(now, rules),
+    reply: sendDecision(now, rules, { reply: true }),
+  };
+  const held = due.filter((m) => windows[m.inboundMessageId ? 'reply' : 'plain'].action === 'hold');
+  for (const kind of ['plain', 'reply'] as const) {
+    const window = windows[kind];
+    const ids = held
+      .filter((m) => (m.inboundMessageId ? 'reply' : 'plain') === kind)
+      .map((m) => m.id);
+    if (window.action !== 'hold' || ids.length === 0) continue;
     await tx
       .update(messages)
       .set({
@@ -249,20 +261,16 @@ export async function dispatchDue(
         holdReason: window.reason,
         explanation: window.explanation,
       })
-      .where(
-        inArray(
-          messages.id,
-          due.map((m) => m.id),
-        ),
-      );
-    out.held = due.length;
-    return out;
+      .where(inArray(messages.id, ids));
   }
+  out.held = held.length;
+  const sendable = due.filter((m) => !held.includes(m));
+  if (sendable.length === 0) return out;
 
   // Meta's Cloud API keeps to WhatsApp's 24-hour window: when each person last wrote to the business.
   const lastIn = new Map<string, Date>();
   if (provider.window) {
-    const phones = [...new Set(due.map((m) => m.toPhoneE164).filter((p): p is string => !!p))];
+    const phones = [...new Set(sendable.map((m) => m.toPhoneE164).filter((p): p is string => !!p))];
     if (phones.length) {
       const r = await tx.execute<{ phone: string; at: Date }>(
         sql`select from_phone_e164 phone, max(received_at) at from ${schema.inboundMessages}
@@ -276,9 +284,10 @@ export async function dispatchDue(
   }
 
   let title: string | null = null;
-  for (const m of due) {
+  for (const m of sendable) {
     try {
-      if (push && m.guardianId && m.body) {
+      // An answer goes back where the person wrote (WhatsApp), not to the app.
+      if (push && m.guardianId && m.body && !m.inboundMessageId) {
         title ??= await schoolName(tx, ctx.orgId);
         const pushed = await pushToGuardian(tx, push, m.guardianId, { title, body: m.body });
         if (pushed) {

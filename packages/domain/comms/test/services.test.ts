@@ -442,6 +442,46 @@ describe('AC2: nothing is sent on Shabbat', () => {
   });
 });
 
+describe('an answer to someone who just wrote', () => {
+  /** Monday 12 October 2026, 22:00 in Israel: inside the default quiet hours (21:30 to 08:00). */
+  const NIGHT = israelInstant('2026-10-12', '22:00');
+
+  it('goes out inside quiet hours, while a message nobody asked for waits for the morning', async () => {
+    const provider = new FakeMessagingProvider();
+    const inbound = (await ingestInboundMessage(
+      t.db,
+      webhook('מתי השיעור מחר?', '+972501111111'),
+    )) as { inboundMessageId: string };
+    const reply = await system((tx) =>
+      enqueueMessage(tx, sys(), {
+        guardian: guardianOf('cohen'),
+        templateKey: 'free_text',
+        vars: { text: 'מחר ב-17:00' },
+        idempotencyKey: 'test:night-reply',
+        inboundMessageId: inbound.inboundMessageId,
+        notBefore: NIGHT,
+      }),
+    );
+    const plain = await system((tx) =>
+      enqueueMessage(tx, sys(), {
+        guardian: guardianOf('cohen'),
+        templateKey: 'free_text',
+        vars: { text: 'עדכון כללי' },
+        idempotencyKey: 'test:night-plain',
+        notBefore: NIGHT,
+      }),
+    );
+    expect(reply.status).toBe('queued');
+    expect(plain.status).toBe('held');
+    await system((tx) => dispatchDue(tx, sys(), provider, NIGHT));
+    const keys = provider.sent.map((s) => s.ctx.idempotencyKey);
+    expect(keys).toContain('test:night-reply');
+    expect(keys).not.toContain('test:night-plain');
+    const [row] = await q(`select status from messages where id = $1`, [plain.id]);
+    expect(row.status).toBe('held');
+  });
+});
+
 function guardianOf(key: keyof typeof g) {
   const phones = { cohen: '+972501111111', levi: '+972502222222', mizrahi: null };
   return {

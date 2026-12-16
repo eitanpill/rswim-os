@@ -1,6 +1,11 @@
-import { createServer as createHttpServer } from 'node:http';
+import {
+  createServer as createHttpServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 import { productionEnvProblems } from '@rswim/contracts';
 import { sql } from '@rswim/db';
+import { throttleTrailing, validWorkerNudge, WORKER_NUDGE_HEADER } from '@rswim/domain-core/nudge';
 import { serve } from 'inngest/node';
 import { controlDb, inngestClient as inngest, log } from './client';
 import { functions } from './functions';
@@ -90,7 +95,29 @@ async function health(): Promise<{ status: number; body: Record<string, unknown>
   }
 }
 
+const relayNow = throttleTrailing(() => {
+  inngest
+    .send({ name: 'platform/outbox.nudge', data: {} })
+    .catch((err: unknown) => log.warn({ err }, 'outbox nudge failed'));
+}, 1000);
+
+/**
+ * POST /nudge: the web app took a webhook (a WhatsApp message) and wrote it to the outbox; the relay runs now instead
+ * of at its next tick. Signed with a key derived from the master key; at most one relay run a second.
+ */
+function nudge(req: IncomingMessage, res: ServerResponse) {
+  const token = req.headers[WORKER_NUDGE_HEADER];
+  if (!validWorkerNudge(typeof token === 'string' ? token : null, process.env.RSWIM_MASTER_KEY)) {
+    res.writeHead(403).end();
+    return;
+  }
+  req.resume();
+  relayNow();
+  res.writeHead(202).end();
+}
+
 createHttpServer((req, res) => {
+  if (req.method === 'POST' && req.url?.split('?')[0] === '/nudge') return nudge(req, res);
   if (req.method === 'GET' && ['/health', '/api/health'].includes(req.url?.split('?')[0] ?? '')) {
     void health().then(({ status, body }) => {
       res.writeHead(status, { 'content-type': 'application/json' });

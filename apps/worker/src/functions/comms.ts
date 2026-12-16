@@ -32,6 +32,7 @@ import {
   triageClassifier,
 } from '../providers';
 import { toEnvelope } from './core-ping';
+import { DISPATCH_NUDGE, dispatchNow } from './nudges';
 
 const sys = (envelope: DomainEventEnvelope) => ({ orgId: envelope.organizationId, userId: null });
 
@@ -79,7 +80,12 @@ export const commsAutomations = Array.from(
  * plumbing; the work runs per tenant under RLS.
  */
 export const commsDispatch = inngest.createFunction(
-  { id: 'comms-dispatch', triggers: [{ cron: TICK_CRON }], concurrency: { limit: 1 } },
+  {
+    id: 'comms-dispatch',
+    // The tick, and right away when a bot queued an answer (`dispatchNow`).
+    triggers: [{ cron: TICK_CRON }, { event: DISPATCH_NUDGE }],
+    concurrency: { limit: 1 },
+  },
   async ({ step }) => {
     const now = new Date();
     // A read, outside a step: an idle run (nothing due) costs one Inngest execution, not two.
@@ -240,8 +246,8 @@ export const commsParentBot = inngest.createFunction(
     const envelope = toEnvelope(event);
     const { inboundMessageId } = z.object({ inboundMessageId: z.uuid() }).parse(envelope.payload);
     if (!botConfigured()) return { skipped: 'not_configured' };
-    return step.run('answer', async () => {
-      let result: unknown = { skipped: 'already' };
+    const result = await step.run('answer', async () => {
+      let result: { outcome?: string } | { skipped: string } = { skipped: 'already' };
       await consumeOnce(getDb(), 'comms-parent-bot', envelope, async (tx) => {
         const model = parentBotModel(await aiLevel(tx));
         if (!model) return;
@@ -251,6 +257,10 @@ export const commsParentBot = inngest.createFunction(
       });
       return result;
     });
+    // The answer goes out now, not at the next dispatch tick (held only when the bot suggests).
+    if ('outcome' in result && (result.outcome === 'answered' || result.outcome === 'handed_off'))
+      await dispatchNow(step, envelope.organizationId);
+    return result;
   },
 );
 
@@ -275,7 +285,7 @@ export const brainInbound = inngest.createFunction(
   async ({ event, step }) => {
     const envelope = toEnvelope(event);
     const { inboundMessageId } = z.object({ inboundMessageId: z.uuid() }).parse(envelope.payload);
-    return step.run('read', async () => {
+    const result = await step.run('read', async () => {
       let result: unknown = { skipped: 'already' };
       await consumeOnce(getDb(), 'brain-inbound', envelope, async (tx) => {
         result = await runBrainInbound(tx, sys(envelope), inboundMessageId, {
@@ -285,6 +295,11 @@ export const brainInbound = inngest.createFunction(
       });
       return result;
     });
+    const r = (result ?? {}) as { skipped?: unknown; outcome?: unknown };
+    // The brain's reply to the owner or an instructor goes out now, not at the next dispatch tick.
+    if (r.skipped === undefined && r.outcome !== 'skipped')
+      await dispatchNow(step, envelope.organizationId);
+    return result;
   },
 );
 

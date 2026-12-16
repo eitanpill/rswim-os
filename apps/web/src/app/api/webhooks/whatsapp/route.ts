@@ -4,6 +4,7 @@ import { ingestPlatformPart, orgOfPhoneNumber, splitByNumber } from '@rswim/doma
 import { verifyMetaSignature } from '@rswim/integrations';
 import { acrossSchools } from '@/lib/db';
 import { metaPlatformApp } from '@/lib/meta-signup';
+import { nudgeWorker } from '@/lib/worker-nudge';
 
 const same = (a: string, b: string) =>
   a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -50,5 +51,6 @@ export async function POST(request: NextRequest) {
       (r) => r === 'unknown_number',
     );
   }
+  nudgeWorker();
   return NextResponse.json({ results });
 }

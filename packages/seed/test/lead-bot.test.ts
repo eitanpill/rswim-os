@@ -51,7 +51,7 @@ async function write(orgId: string, phone: string, body: string) {
   ]);
   const sent = reply?.message_id
     ? (
-        await q(`select template_key, body, to_phone_e164 from messages where id = $1`, [
+        await q(`select template_key, body, to_phone_e164, status from messages where id = $1`, [
           reply.message_id,
         ])
       )[0]
@@ -109,6 +109,9 @@ describe('the bot for new customers', () => {
       model: 'rules',
     });
     expect(human.sent.template_key).toBe('bot_handoff');
+    // They never said their name, and still hear back (not blocked for a missing name).
+    expect(human.sent.status).not.toBe('blocked');
+    expect(human.sent.body).toContain('תודה רבה, קיבלנו את ההודעה');
     const health = await write(DEMO_ORG.id, '+972585550004', 'לבן שלי יש אסתמה, זה בסדר?');
     expect(health.reply).toMatchObject({ outcome: 'handed_off', handoff_reason: 'sensitive' });
   });

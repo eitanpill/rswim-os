@@ -689,7 +689,10 @@ export async function runLeadBot(
       const m = await enqueueMessage(tx, ctx, {
         guardian: addressee,
         templateKey: 'bot_handoff',
-        vars: {},
+        // A new customer who has not said their name still hears back: "תודה רבה, קיבלנו את ההודעה".
+        vars: addressee.firstName
+          ? {}
+          : (locale: 'he' | 'en') => ({ guardian_name: locale === 'en' ? 'a lot' : 'רבה' }),
         idempotencyKey: `bot:${row.id}`,
         inboundMessageId: row.id,
       });
