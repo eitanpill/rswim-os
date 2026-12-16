@@ -30,6 +30,8 @@ describe('decideRoute', () => {
     expect(decideRoute('/privacy', null)).toEqual({ action: 'next' });
     expect(decideRoute('/terms', null)).toEqual({ action: 'next' });
     expect(decideRoute('/dpa', null)).toEqual({ action: 'next' });
+    expect(decideRoute('/me/account', null)).toEqual({ action: 'next' });
+    expect(decideRoute('/me/schools', null)).toMatchObject({ action: 'redirect' });
     expect(decideRoute('/login/phone', null)).toEqual({ action: 'next' });
     expect(decideRoute('/api/health', null)).toEqual({ action: 'next' });
     expect(decideRoute('/api/webhooks/ghl', null)).toEqual({ action: 'next' });

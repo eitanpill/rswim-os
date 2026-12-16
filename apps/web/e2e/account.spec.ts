@@ -51,3 +51,10 @@ for (const [as, home] of [
     await expect(page).toHaveURL(home);
   });
 }
+
+// Google Play links to "my account" as the account-deletion page: signed out, it shows the steps and asks to sign in.
+test('signed out, "my account" explains how to delete an account', async ({ page }) => {
+  await page.goto('/me/account');
+  await expect(page.getByTestId('delete-account-help')).toBeVisible();
+  await expect(page.getByTestId('delete-submit')).toHaveCount(0);
+});

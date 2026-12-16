@@ -36,6 +36,9 @@ export const PUBLIC_PREFIXES = [
   // The terms of use and the data processing agreement: the sign-up form and the stores link to them.
   '/terms',
   '/dpa',
+  // Deleting an account: Google Play links here, so a signed-out visitor sees the steps (the page itself asks for a
+  // sign-in before anything is deleted).
+  '/me/account',
   // The files that let links open the store app (lib/native-app.ts).
   '/.well-known',
 ];
