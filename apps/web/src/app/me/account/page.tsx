@@ -1,5 +1,6 @@
-import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { PRODUCT } from '@rswim/contracts';
 import { mySoleOwnedSchools } from '@rswim/domain-platform';
 import { Avatar, Card, CardTitle, PageHeader } from '@rswim/ui';
 import { AppShell } from '@/components/app-shell';
@@ -8,6 +9,46 @@ import { getSession } from '@/lib/auth/session';
 import { fromEveryDatabase, withSignedIn } from '@/lib/db';
 import { deleteAccountAction } from './actions';
 import { icons } from '@/components/icons';
+import { LoginFrame } from '../../login/login-frame';
+
+/**
+ * The same address signed out: Google Play links here as the account-deletion page, so a visitor sees how to delete
+ * an account and what goes, then signs in to do it (nothing is deleted without a sign-in).
+ */
+async function HowToDelete() {
+  const t = await getTranslations('account');
+  const product = PRODUCT.name;
+  return (
+    <LoginFrame title={t('public.title', { product })}>
+      <div className="flex flex-col gap-4 text-sm" data-testid="delete-account-help">
+        <p>{t('public.intro', { product })}</p>
+        <div>
+          <p className="mb-1 font-bold">{t('public.stepsTitle')}</p>
+          <ol className="list-decimal ps-5">
+            <li>{t('public.step1', { product })}</li>
+            <li>{t('public.step2')}</li>
+            <li>{t('public.step3')}</li>
+          </ol>
+        </div>
+        <div>
+          <p className="mb-1 font-bold">{t('public.goesTitle')}</p>
+          <p>{t('delete.goes')}</p>
+        </div>
+        <div>
+          <p className="mb-1 font-bold">{t('public.staysTitle')}</p>
+          <p className="text-ink-muted">{t('delete.stays')}</p>
+        </div>
+        <p className="text-ink-muted">{t('public.help', { email: PRODUCT.supportEmail })}</p>
+        <Link
+          href="/login?next=%2Fme%2Faccount"
+          className="font-medium text-brand-ink hover:underline"
+        >
+          {t('public.signIn')}
+        </Link>
+      </div>
+    </LoginFrame>
+  );
+}
 
 /**
  * The person's own account: who is signed in, and deleting the account (store launch, stage 8; Apple and Google
@@ -15,7 +56,7 @@ import { icons } from '@/components/icons';
  */
 export default async function MyAccountPage() {
   const session = await getSession();
-  if (!session) redirect('/login');
+  if (!session) return <HowToDelete />;
   const t = await getTranslations('account');
   const soleOwner = await fromEveryDatabase((database) =>
     withSignedIn((tx) => mySoleOwnedSchools(tx), { database }),

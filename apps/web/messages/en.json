@@ -6626,7 +6626,19 @@
         "reset": "Choose a new password"
       }
     },
-    "signedIn": "Signed in to the app"
+    "signedIn": "Signed in to the app",
+    "public": {
+      "title": "Deleting an account in {product}",
+      "intro": "Anyone with a {product} account (a parent, instructor, diver or staff member) can delete it themselves, in the app or on the website.",
+      "stepsTitle": "How to delete it",
+      "step1": "Open the {product} app or app.aqua-swim.co.il and sign in.",
+      "step2": "Tap your name at the top of the screen and choose \"My account\".",
+      "step3": "Under \"Delete my account\", type the word DELETE and tap \"Delete my account for good\".",
+      "goesTitle": "What is deleted",
+      "staysTitle": "What is kept",
+      "help": "Can't sign in? Write to {email} from the account's email, or give its phone number, and we delete it within 30 days.",
+      "signIn": "Sign in to delete your account"
+    }
   },
   "landing": {
     "signIn": "Sign in",
