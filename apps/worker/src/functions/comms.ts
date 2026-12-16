@@ -36,6 +36,9 @@ import { DISPATCH_NUDGE, dispatchNow } from './nudges';
 
 const sys = (envelope: DomainEventEnvelope) => ({ orgId: envelope.organizationId, userId: null });
 
+/** How long the bot waits for the rest of a burst of lines before it answers. */
+export const BURST_SETTLE = '4s';
+
 /** Inngest refuses a function with more than this many triggers (and with it the whole app's registration). */
 export const MAX_TRIGGERS = 10;
 
@@ -246,6 +249,8 @@ export const commsParentBot = inngest.createFunction(
     const envelope = toEnvelope(event);
     const { inboundMessageId } = z.object({ inboundMessageId: z.uuid() }).parse(envelope.payload);
     if (!botConfigured()) return { skipped: 'not_configured' };
+    // A person often writes in a few short lines: wait a moment so the burst gets one answer, to its newest line.
+    await step.sleep('burst', BURST_SETTLE);
     const result = await step.run('answer', async () => {
       let result: { outcome?: string } | { skipped: string } = { skipped: 'already' };
       await consumeOnce(getDb(), 'comms-parent-bot', envelope, async (tx) => {

@@ -5,7 +5,8 @@
  * session the diver asked for exactly as the front desk would: a pass covers it, or the place is held until paid
  * (online or at the club). Everything else goes to the desk with a short summary.
  */
-import { customerMessage, customerText, guarded } from './prompt-guard';
+import { customerText, guarded } from './prompt-guard';
+import { earlierTurns, promptWithConversation } from './conversation';
 import { z } from 'zod';
 import type { BotHandoffReason, ClaudeUsage } from '@rswim/contracts';
 import { desc, eq, schema, sql, type Tx } from '@rswim/db';
@@ -292,12 +293,14 @@ export async function runDiverBot(
       }),
     );
     let failed = false;
+    // The last day's turns with this number, so an answer to the bot's own question is understood.
+    const prompt = promptWithConversation(await earlierTurns(tx, row), row.body);
     const usage: ClaudeUsage[] = [];
     try {
       const out = await trackUsage(usage, () =>
         model.run({
           system,
-          prompt: customerMessage(row.body),
+          prompt,
           tools: DIVER_BOT_TOOLS,
           callTool: box.call,
         }),
