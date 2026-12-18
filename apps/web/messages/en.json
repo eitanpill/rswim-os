@@ -726,7 +726,9 @@
       "fullSchedule": "All lessons",
       "nextLessonEmptyHint": "When a lesson is booked it shows up here",
       "formsHint": "Takes a minute, sign right from your phone",
-      "noCreditsHint": "Miss a lesson with notice and a makeup opens here"
+      "noCreditsHint": "Miss a lesson with notice and a makeup opens here",
+      "notComing": "{name} won't come this time",
+      "toldNotComing": "You told us you won't come ✓"
     },
     "schedule": {
       "title": "Upcoming lessons",
@@ -3107,7 +3109,10 @@
       "progressOffline": "No connection. The skill wasn't saved; try again when you're back online",
       "back": "Back to my day",
       "progress": "How many children are marked",
-      "allMarked": "Everyone's marked. Into the water!"
+      "allMarked": "Everyone's marked. Into the water!",
+      "allCame": "Everyone came",
+      "restCame": "Everyone else came ({n})",
+      "allCameHint": "A child whose parent said they won't come is marked absent. You can then fix any child with one tap."
     },
     "flags": {
       "waterFear": "Afraid of water",
