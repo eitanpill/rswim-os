@@ -10,7 +10,9 @@ const JERUSALEM = 'קאנטרי הדמו - ירושלים';
 
 async function openBoard(page: Page) {
   await page.goto('/dev/login?as=owner');
-  await page.getByRole('link', { name: 'לוח קבוצות' }).last().click();
+  // The group board left the bottom bar for messages (2026-12-18); it is the second daily tile under "more".
+  await page.goto('/admin/more');
+  await page.getByTestId('more-board').click();
   await page.getByRole('link', { name: JERUSALEM }).click();
   await expect(page.getByTestId('board-group-בנים צפרדע')).toBeVisible();
 }
@@ -18,6 +20,7 @@ async function openBoard(page: Page) {
 test('AC1: generating a term skips Chol HaMoed and reports why', async ({ page }) => {
   await page.goto('/dev/login?as=owner');
   await page.getByRole('link', { name: 'עוד' }).last().click();
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-terms').click();
   await page.getByText('תקופה חדשה').click();
   const form = page.getByTestId('term-form');

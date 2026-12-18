@@ -88,6 +88,7 @@ test('the office shares its link and QR, and decides how it shows in the search'
 }) => {
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/more');
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-join').click();
   await expect(page).toHaveURL(/\/admin\/join$/);
   const link = page.getByTestId('join-link');

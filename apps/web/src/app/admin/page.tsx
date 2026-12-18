@@ -3,9 +3,12 @@ import { Badge, buttonVariants, Card, CardTitle, Money, PageHeader } from '@rswi
 import { agorot } from '@rswim/money';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { addDays } from '@rswim/calendar';
+import { debtsDashboard } from '@rswim/domain-billing';
 import { openInboxCount } from '@rswim/domain-comms';
 import { leadCounts } from '@rswim/domain-crm';
 import { businessForecast, isAgentOwner, listAgentActions } from '@rswim/domain-copilot';
+import { upcomingLessons } from '@rswim/domain-scheduling';
 import {
   homeSummary,
   listInsights,
@@ -20,6 +23,8 @@ import { getSession } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
 import { SupportVisitNotice } from '@/components/support-visit-notice';
 import { greeting } from '@/lib/greeting';
+import { money } from '@/lib/billing';
+import { dmy } from '@/lib/options';
 import { insightDetailLines, insightText } from '@/lib/insights';
 import { dismissInsightAction, refreshInsightsAction } from './actions';
 import { AgentActionList } from './brain/action-list';
@@ -36,20 +41,27 @@ export default async function CommandCenter() {
   const t = await getTranslations('admin.home');
   const ti = await getTranslations('insights');
   const tb = await getTranslations('agent');
-  const [inbox, insights, home, waiting, leads, ahead, lessons] = await withSession(async (tx) => {
-    const today = await todayIL(tx);
-    return [
-      await openInboxCount(tx),
-      await listInsights(tx),
-      await homeSummary(tx, today),
-      // The brain's proposals (owner only: other roles get none through RLS).
-      await listAgentActions(tx, { statuses: ['proposed'], limit: 5 }),
-      await leadCounts(tx),
-      // Looking ahead (brain stage 7): the owner's alone, like the brain's memory it reads.
-      (await isAgentOwner(tx)) ? await businessForecast(tx, today) : null,
-      await todayLessons(tx, today),
-    ] as const;
-  });
+  const [inbox, insights, home, waiting, leads, ahead, lessons, debts, uncovered] =
+    await withSession(async (tx) => {
+      const today = await todayIL(tx);
+      return [
+        await openInboxCount(tx),
+        await listInsights(tx),
+        await homeSummary(tx, today),
+        // The brain's proposals (owner only: other roles get none through RLS).
+        await listAgentActions(tx, { statuses: ['proposed'], limit: 5 }),
+        await leadCounts(tx),
+        // Looking ahead (brain stage 7): the owner's alone, like the brain's memory it reads.
+        (await isAgentOwner(tx)) ? await businessForecast(tx, today) : null,
+        await todayLessons(tx, today),
+        // Who owes, so the row can say how much and lead straight to the WhatsApp links (UX review 2026-12-18).
+        await debtsDashboard(tx),
+        // This week's lessons with no lead instructor and no open search for one yet.
+        (await upcomingLessons(tx, { from: today, to: addDays(today, 6) })).filter(
+          (l) => !l.leadStaffId && !l.openRequest,
+        ),
+      ] as const;
+    });
   const text = await insightText();
   const lines = await insightDetailLines();
   const growth = home.seats - home.seatsBefore;
@@ -57,32 +69,56 @@ export default async function CommandCenter() {
   const expected = home.expectedAgorot;
   const collected = home.money.collectedAgorot;
   const share = expected > 0 ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
+  const fmt = await money();
+  const soonest = uncovered[0];
+  // Each row says what waits and carries the one action that handles it (UX review 2026-12-18): the owner acts from
+  // her home instead of hunting for the screen. Ordered by what costs most to leave: money, people waiting, cover.
   const rows = [
+    debts.rows.length > 0 && {
+      key: 'debts',
+      href: '/admin/money',
+      icon: icons.money,
+      title: t('rowDebts', { n: debts.rows.length, sum: fmt(debts.totals.balance) }),
+      hint: t('rowDebtsHint'),
+      act: t('actCollect'),
+      urgent: true,
+    },
     inbox > 0 && {
       key: 'inbox',
       href: '/admin/messages',
       icon: icons.chat,
-      n: inbox,
       title: t('rowInbox', { n: inbox }),
       hint: t('rowInboxHint'),
+      act: t('actReply'),
       urgent: true,
+    },
+    soonest !== undefined && {
+      key: 'gaps',
+      href: '/admin/staff/substitutes',
+      icon: icons.user,
+      title: t('rowGaps', { n: uncovered.length }),
+      hint: t('rowGapsHint', {
+        when: `${dmy(soonest.date)} ${soonest.starts} · ${soonest.groupName}`,
+      }),
+      act: t('actCover'),
+      urgent: false,
     },
     leads.waiting > 0 && {
       key: 'leads',
       href: '/admin/leads',
       icon: icons.userPlus,
-      n: leads.waiting,
       title: t('rowLeads', { n: leads.waiting }),
       hint: t('rowLeadsHint'),
+      act: t('actLeads'),
       urgent: false,
     },
     waiting.length > 0 && {
       key: 'brain',
       href: '#home-brain-waiting',
       icon: icons.bot,
-      n: waiting.length,
       title: t('rowBrain', { n: waiting.length }),
       hint: t('rowBrainHint'),
+      act: t('actApprove'),
       urgent: false,
     },
   ].filter((r) => r !== false);
@@ -134,8 +170,8 @@ export default async function CommandCenter() {
                       </span>
                       <span className="block text-sm text-ink-muted">{r.hint}</span>
                     </span>
-                    <span className="text-ink-muted" aria-hidden>
-                      {icons.chevron}
+                    <span className="shrink-0 rounded-xl bg-brand-600 px-3 py-2 text-sm font-semibold text-white">
+                      {r.act}
                     </span>
                   </Link>
                 </li>
@@ -147,8 +183,8 @@ export default async function CommandCenter() {
         <Card data-testid="home-today">
           <CardTitle
             aside={
-              <Link href="/admin/board" className="text-sm text-brand-ink underline">
-                {t('openBoard')}
+              <Link href="/admin/attendance" className="text-sm text-brand-ink underline">
+                {t('openAttendance')}
               </Link>
             }
           >
@@ -159,14 +195,21 @@ export default async function CommandCenter() {
           ) : (
             <ol className="flex flex-col gap-2">
               {lessons.map((l) => (
-                <li key={l.id} className="flex items-center gap-3">
-                  <time className="w-12 shrink-0 font-bold tabular-nums">{l.time}</time>
-                  <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2 rounded-xl bg-brand-50/60 px-3 py-2">
-                    <span className="truncate">{l.group}</span>
-                    <span className="shrink-0 text-sm text-ink-muted">
-                      {t('lessonChildren', { n: l.children })}
+                <li key={l.id}>
+                  {/* One tap from the home to the lesson: who is expected and the notices (UX review 2026-12-18). */}
+                  <Link
+                    href={`/admin/attendance/${l.id}`}
+                    className="flex min-h-tap items-center gap-3"
+                    data-testid="home-lesson"
+                  >
+                    <time className="w-12 shrink-0 font-bold tabular-nums">{l.time}</time>
+                    <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2 rounded-xl bg-brand-50/60 px-3 py-2 hover:bg-brand-100">
+                      <span className="truncate">{l.group}</span>
+                      <span className="shrink-0 text-sm text-ink-muted">
+                        {t('lessonChildren', { n: l.children })}
+                      </span>
                     </span>
-                  </span>
+                  </Link>
                 </li>
               ))}
             </ol>
