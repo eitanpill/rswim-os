@@ -478,3 +478,15 @@ describe('reading a sub-account for the smart import (A2)', () => {
     expect(fake.crm.contacts.size).toBe(0);
   });
 });
+
+describe("GHL's published Ed25519 keys (rotation on 2026-12-21)", () => {
+  it('holds the current and the next key, both valid Ed25519 public keys', async () => {
+    const { createPublicKey } = await import('node:crypto');
+    const { GHL_ED25519_PUBLIC_KEY, GHL_ED25519_PUBLIC_KEY_NEXT, GHL_ED25519_PUBLIC_KEYS } =
+      await import('../src/ghl');
+    expect(GHL_ED25519_PUBLIC_KEYS).toEqual([GHL_ED25519_PUBLIC_KEY_NEXT, GHL_ED25519_PUBLIC_KEY]);
+    expect(GHL_ED25519_PUBLIC_KEY_NEXT).not.toBe(GHL_ED25519_PUBLIC_KEY);
+    for (const pem of GHL_ED25519_PUBLIC_KEYS)
+      expect(createPublicKey(pem).asymmetricKeyType).toBe('ed25519');
+  });
+});

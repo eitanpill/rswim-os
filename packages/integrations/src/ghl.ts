@@ -236,6 +236,20 @@ export const GHL_ED25519_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAi2HR1srL4o18O8BRa7gVJY7G7bupbN3H9AwJrHCDiOg=
 -----END PUBLIC KEY-----`;
 
+/**
+ * GHL's next Ed25519 key: GHL signs with it from 2026-12-21 07:30 UTC (key rotation announced to developers, same
+ * guide). Until then both keys are accepted so the rotation causes no gap; after it, GHL_ED25519_PUBLIC_KEY can go.
+ */
+export const GHL_ED25519_PUBLIC_KEY_NEXT = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAzhX2Zu2n99HuGVhwjXS13e9gkypdaI/p6YN8XLpFLOY=
+-----END PUBLIC KEY-----`;
+
+/** The Ed25519 keys a marketplace webhook may be signed with, newest first. */
+export const GHL_ED25519_PUBLIC_KEYS = [
+  GHL_ED25519_PUBLIC_KEY_NEXT,
+  GHL_ED25519_PUBLIC_KEY,
+] as const;
+
 /** Verifies `X-GHL-Signature` (base64 Ed25519 over the raw body). Returns false on any malformed input. */
 export function verifyGhlEd25519(
   rawBody: string,
@@ -264,8 +278,10 @@ export function verifyGhlWebhook(
   headers: { ghlSignature: string | null; whSignature: string | null },
   keys: { ed25519?: string; rsa?: string | null } = {},
 ): boolean {
-  if (headers.ghlSignature)
-    return verifyGhlEd25519(rawBody, headers.ghlSignature, keys.ed25519 ?? GHL_ED25519_PUBLIC_KEY);
+  if (headers.ghlSignature) {
+    const candidates = keys.ed25519 ? [keys.ed25519] : GHL_ED25519_PUBLIC_KEYS;
+    return candidates.some((pem) => verifyGhlEd25519(rawBody, headers.ghlSignature, pem));
+  }
   return keys.rsa ? verifyGhlSignature(rawBody, headers.whSignature, keys.rsa) : false;
 }
 
