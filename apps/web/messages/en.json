@@ -7965,7 +7965,8 @@
     "turnOnConfirm": "Is the business's number already connected to WhatsApp inside GHL, officially?",
     "turnOff": "Stop WhatsApp through GHL",
     "turnOffConfirm": "Stop? New messages will not reach us through GHL. Contacts and pipelines keep working.",
-    "toBot": "To the bot screen: suggests only or answers alone"
+    "toBot": "To the bot screen: suggests only or answers alone",
+    "templatesMissing": "{n} set messages (like reminders and payment requests) can't go yet to someone who hasn't written lately. We finish them during setup."
   },
   "ghlConnection": {
     "kickerDive": "Settings",

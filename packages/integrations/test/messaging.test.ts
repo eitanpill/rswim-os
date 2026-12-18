@@ -64,6 +64,30 @@ describe('GhlMessagingProvider', () => {
     });
     await p.send(ctx, msg);
     expect(requests[3]?.body).not.toHaveProperty('templateId');
+    expect(requests[2]?.body).not.toHaveProperty('customFields');
+  });
+  it("puts a template's values on the contact's fields before sending it", async () => {
+    const bodies: unknown[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ contact: { id: 'c1' }, messageId: 'm1' }), {
+        status: 200,
+      });
+    }) as unknown as typeof fetch;
+    const p = new GhlMessagingProvider({ token: 't', locationId: 'l', fetch: fetchImpl });
+    await p.send(ctx, {
+      ...msg,
+      template: { id: 'tpl', variables: { aqua_date: '21.11', aqua_time: '17:00' } },
+    });
+    expect(bodies[0]).toEqual({
+      locationId: 'l',
+      phone: '+972501234567',
+      customFields: [
+        { key: 'aqua_date', field_value: '21.11' },
+        { key: 'aqua_time', field_value: '17:00' },
+      ],
+    });
+    expect(bodies[1]).toMatchObject({ templateId: 'tpl' });
   });
   it('raises API errors', async () => {
     const fetchImpl = (async () =>

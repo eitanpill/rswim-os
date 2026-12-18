@@ -51,7 +51,7 @@ export interface GhlMessagingOptions {
 /**
  * WhatsApp through GHL (LeadConnector API v2). A message goes to a contact, so the phone is first upserted to its
  * contact (GHL dedupes on phone), then POST /conversations/messages with type WhatsApp. Outside WhatsApp's 24-hour
- * window GHL needs an approved template, which the template's GHL id names.
+ * window GHL needs an approved template, which the template's GHL id names; its values travel as contact fields.
  * Verified against the public API description at build time (2026-10); not yet exercised against a live sub-account.
  */
 export class GhlMessagingProvider implements MessagingProvider {
@@ -81,9 +81,17 @@ export class GhlMessagingProvider implements MessagingProvider {
   }
 
   async send(ctx: ProviderContext, message: OutboundMessage) {
+    // GHL fills a template only from the contact: its values go on the contact's fields first (keys as our setup made them).
+    const fields = Object.entries(message.template?.variables ?? {});
     const contact = await this.call<{ contact: { id: string } }>(
       '/contacts/upsert',
-      { locationId: this.opts.locationId, phone: message.toPhoneE164 },
+      {
+        locationId: this.opts.locationId,
+        phone: message.toPhoneE164,
+        ...(fields.length
+          ? { customFields: fields.map(([key, value]) => ({ key, field_value: value })) }
+          : {}),
+      },
       `${ctx.idempotencyKey}:contact`,
     );
     const res = await this.call<{ messageId: string }>(

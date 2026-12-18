@@ -31,11 +31,19 @@ import {
 import { ghlSettings, isPersonalContact, saveGhlLocation } from '@rswim/domain-crm';
 import { senderOf } from '@rswim/domain-people';
 import type { GhlBridgeClient, GhlSurvey } from '@rswim/integrations';
-import { ghlPullPlan, type GhlPullPlan } from '../policies';
+import {
+  ghlFieldKey,
+  ghlPullPlan,
+  ghlTemplateLinks,
+  ghlTemplateName,
+  templateVariables,
+  type GhlPullPlan,
+} from '../policies';
+import { ensureCommsDefaults } from './templates';
 import { followBridgeMode } from './bot-setup';
 import { intakeInbound } from './inbox';
 
-const { ghlConnections, chatHolds, inboundMessages, messages } = schema;
+const { ghlConnections, chatHolds, inboundMessages, messages, messageTemplates } = schema;
 
 export const GHL_BRIDGE_CHECK_REQUESTED = 'comms.ghl_bridge_check_requested';
 export const GHL_BRIDGE_PULL_REQUESTED = 'comms.ghl_bridge_pull_requested';
@@ -62,13 +70,19 @@ export async function ghlBridge(tx: Tx) {
       lastForeignAt: ghlConnections.lastForeignAt,
       whatsapp: ghlConnections.whatsapp,
       summary: ghlConnections.summary,
+      templateLinks: ghlConnections.templateLinks,
       writeBack: ghlConnections.writeBack,
       connectedAt: ghlConnections.connectedAt,
       updatedAt: ghlConnections.updatedAt,
     })
     .from(ghlConnections);
   return row
-    ? { ...row, mode: row.mode as GhlBridgeMode, summary: row.summary as GhlSurvey | null }
+    ? {
+        ...row,
+        mode: row.mode as GhlBridgeMode,
+        summary: row.summary as GhlSurvey | null,
+        templateLinks: row.templateLinks as GhlTemplateLinks | null,
+      }
     : null;
 }
 export type GhlBridgeView = NonNullable<Awaited<ReturnType<typeof ghlBridge>>>;
@@ -281,6 +295,90 @@ export async function runGhlBridgeCheck(
       .where(eq(ghlConnections.id, bridge.connectionId));
     return 'failed';
   }
+}
+
+export interface GhlTemplateLinks {
+  at: string;
+  /** WhatsApp templates the sub-account has. */
+  found: number;
+  /** Messages tied to a template just now. */
+  linked: number;
+  /** Our fixed names of active messages that nothing ties to a template yet (the setup still has to paste them). */
+  missing: string[];
+  /** Contact fields added for template values. */
+  fieldsAdded: number;
+  error: string | null;
+}
+
+/**
+ * Finds our WhatsApp templates in the business's GHL by their fixed names (`ghlTemplateName`) and ties each message
+ * to its own, and makes sure the contact fields their values travel in exist (the setup picks them when pasting). A message the owner tied by hand
+ * keeps its template. Kept on the connection (`template_links`) for our setup to see what is still missing.
+ */
+export async function linkGhlTemplates(
+  tx: Tx,
+  orgId: string,
+  bridge: LoadedGhlBridge,
+  client: GhlBridgeClient,
+  now = new Date(),
+): Promise<GhlTemplateLinks> {
+  await ensureCommsDefaults(tx, orgId);
+  const ours = await tx
+    .select({
+      id: messageTemplates.id,
+      key: messageTemplates.key,
+      locale: messageTemplates.locale,
+      body: messageTemplates.body,
+      active: messageTemplates.active,
+      ghlTemplateId: messageTemplates.ghlTemplateId,
+    })
+    .from(messageTemplates);
+  const out: GhlTemplateLinks = {
+    at: now.toISOString(),
+    found: 0,
+    linked: 0,
+    missing: [],
+    fieldsAdded: 0,
+    error: null,
+  };
+  try {
+    const theirs = await client.whatsappTemplates();
+    out.found = theirs.length;
+    const links = ghlTemplateLinks(ours, theirs);
+    for (const l of links) {
+      await tx
+        .update(messageTemplates)
+        .set({ ghlTemplateId: l.ghlTemplateId })
+        .where(eq(messageTemplates.id, l.id));
+    }
+    out.linked = links.length;
+    const tied = new Set([
+      ...ours.filter((t) => t.ghlTemplateId !== null).map((t) => t.id),
+      ...links.map((l) => l.id),
+    ]);
+    // Free text is what a person or a bot writes inside a conversation: it never goes as a template.
+    const active = ours.filter((t) => t.active && t.key !== 'free_text');
+    out.missing = active
+      .filter((t) => !tied.has(t.id))
+      .map((t) => ghlTemplateName(t.key, t.locale === 'en' ? 'en' : 'he'))
+      .sort();
+    const fields = [
+      ...new Set(
+        // Every active message's, before its template is pasted: the setup picks them in GHL's template editor.
+        active
+          .flatMap((t) => templateVariables(t.body).filter((v) => v !== 'school_name'))
+          .map(ghlFieldKey),
+      ),
+    ].sort();
+    if (fields.length) out.fieldsAdded = await client.ensureContactFields(fields);
+  } catch (e) {
+    out.error = errorText(e);
+  }
+  await tx
+    .update(ghlConnections)
+    .set({ templateLinks: out })
+    .where(eq(ghlConnections.id, bridge.connectionId));
+  return out;
 }
 
 /** A send through GHL that GHL refused: kept on the bridge, so the owner sees why. */

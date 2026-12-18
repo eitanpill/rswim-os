@@ -23,6 +23,7 @@ import {
   ghlBridge,
   ghlBridgeMode,
   ingestGhlBridgeHook,
+  linkGhlTemplates,
   loadGhlBridge,
   runGhlBridgeCheck,
   runGhlBridgePull,
@@ -378,5 +379,64 @@ describe('stopping WhatsApp through GHL', () => {
       mode: 'shadow',
       whatsapp: true,
     });
+  });
+});
+
+describe('WhatsApp templates through GHL (2026-12-18)', () => {
+  const link = (client = fake) =>
+    system(async (tx) => linkGhlTemplates(tx, DEMO_ORG.id, await bridge(), client));
+  const tied = async () =>
+    Object.fromEntries(
+      (
+        await q(
+          `select key || '_' || locale k, ghl_template_id id from message_templates
+           where organization_id = $1 and ghl_template_id is not null`,
+          [DEMO_ORG.id],
+        )
+      ).map((r) => [r.k, r.id]),
+    );
+
+  it('ties each message to the template our setup named for it and keeps one tied by hand', async () => {
+    await q(
+      `update message_templates set ghl_template_id = 'by-hand'
+       where organization_id = $1 and key = 'trial_reminder' and locale = 'he'`,
+      [DEMO_ORG.id],
+    );
+    fake.templates = [
+      { id: 'g-trial', name: 'aqua_trial_confirmation_he' },
+      { id: 'g-rem', name: 'aqua_trial_reminder_he' },
+      { id: 'by-hand', name: 'the school’s own reminder' },
+    ];
+    const r = await link();
+    expect(r).toMatchObject({ found: 3, linked: 1, error: null });
+    expect(await tied()).toMatchObject({
+      trial_confirmation_he: 'g-trial',
+      trial_reminder_he: 'by-hand',
+    });
+    expect(r.missing).not.toContain('aqua_trial_confirmation_he');
+    expect(r.missing).toContain('aqua_payment_link_he');
+    expect(r.missing).not.toContain('aqua_free_text_he');
+    // The fields the tied messages' values travel in now exist; the business's name is written in, not a field.
+    expect(r.fieldsAdded).toBeGreaterThan(0);
+    expect(fake.fields.has('aqua_guardian_name')).toBe(true);
+    expect(fake.fields.has('aqua_school_name')).toBe(false);
+    expect((await owner((tx) => ghlBridge(tx)))?.templateLinks).toMatchObject({
+      linked: 1,
+      missing: r.missing,
+    });
+    // Nothing new: nothing changes.
+    expect(await link()).toMatchObject({ linked: 0, fieldsAdded: 0 });
+  });
+
+  it('keeps what it had when GHL refuses, and says why', async () => {
+    const refusing = new FakeGhlBridgeClient(LOCATION);
+    refusing.whatsappTemplates = async () => {
+      throw new Error('GHL 403 scope');
+    };
+    expect(await link(refusing)).toMatchObject({
+      linked: 0,
+      error: expect.stringContaining('403'),
+    });
+    expect(await tied()).toMatchObject({ trial_confirmation_he: 'g-trial' });
   });
 });

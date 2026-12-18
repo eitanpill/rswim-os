@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import type { DomainEventEnvelope } from '@rswim/contracts';
+import { and, eq, schema } from '@rswim/db';
+import { asPlatform, withOrg } from '@rswim/db/service';
 import {
   GHL_BRIDGE_CHECK_REQUESTED,
   GHL_BRIDGE_PULL_REQUESTED,
+  linkGhlTemplates,
   runGhlBridgeCheck,
   runGhlBridgePull,
 } from '@rswim/domain-comms';
@@ -26,10 +29,24 @@ export const commsGhlBridgeCheck = inngest.createFunction(
       let result: unknown = { skipped: 'already' };
       await consumeOnce(getDb(), 'comms-ghl-bridge-check', envelope, async (tx) => {
         const own = await ghlBridgeFor(tx, envelope.organizationId);
+        if (!own || own.bridge.connectionId !== payload.connectionId) {
+          result = { skipped: 'not_connected' };
+          return;
+        }
+        const outcome = await runGhlBridgeCheck(tx, own.bridge, own.client);
+        // A passed check also ties the messages to the WhatsApp templates our setup pasted into the sub-account.
         result =
-          own && own.bridge.connectionId === payload.connectionId
-            ? { outcome: await runGhlBridgeCheck(tx, own.bridge, own.client) }
-            : { skipped: 'not_connected' };
+          outcome === 'ok' && own.bridge.whatsapp
+            ? {
+                outcome,
+                templates: await linkGhlTemplates(
+                  tx,
+                  envelope.organizationId,
+                  own.bridge,
+                  own.client,
+                ),
+              }
+            : { outcome };
       });
       return result;
     });
@@ -79,5 +96,40 @@ export const commsGhlBridgePull = inngest.createFunction(
     const settled = await read('comms-ghl-bridge-pull-settle');
     if (typeof settled.inbound === 'number' && settled.inbound > 0) await relayNow(step);
     return { first, settled };
+  },
+);
+
+/**
+ * Every hour: each business that runs WhatsApp through GHL gets its messages tied to the templates found in its
+ * sub-account by our fixed names (a template pasted in since, or made again after a refusal, is picked up by itself).
+ */
+export const commsGhlTemplateLinks = inngest.createFunction(
+  { id: 'comms-ghl-template-links', triggers: [{ cron: '7 * * * *' }], concurrency: { limit: 1 } },
+  async ({ step }) => {
+    const orgIds = await asPlatform(getDb(), async (tx) =>
+      (
+        await tx
+          .select({ id: schema.ghlConnections.organizationId })
+          .from(schema.ghlConnections)
+          .where(
+            and(
+              eq(schema.ghlConnections.status, 'connected'),
+              eq(schema.ghlConnections.whatsapp, true),
+            ),
+          )
+      ).map((r) => r.id),
+    );
+    let linked = 0;
+    for (const orgId of orgIds) {
+      linked += await step.run(`link-${orgId}`, () =>
+        withOrg(getDb(), orgId, async (tx) => {
+          const own = await ghlBridgeFor(tx, orgId);
+          return own?.bridge.whatsapp
+            ? (await linkGhlTemplates(tx, orgId, own.bridge, own.client)).linked
+            : 0;
+        }),
+      );
+    }
+    return { orgs: orgIds.length, linked };
   },
 );
