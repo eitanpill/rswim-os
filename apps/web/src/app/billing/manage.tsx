@@ -58,11 +58,24 @@ export async function CardBox({ sub, back }: { sub: ManagedSubscription; back: s
 export async function StandingOrderBox({
   state,
   planName,
+  trialEndsOn = null,
 }: {
   state: Exclude<StandingOrderState, { kind: 'off' }>;
   planName: string;
+  /** While the free month runs: the link comes when it ends (Pit, 2026-12-18), so it is not offered yet. */
+  trialEndsOn?: string | null;
 }) {
   const t = await getTranslations('platform.billing.standingOrder');
+  if (state.kind === 'needed' && trialEndsOn) {
+    return (
+      <Card data-testid="standing-order">
+        <CardTitle>{t('title')}</CardTitle>
+        <p data-testid="standing-order-state">
+          {t('afterTrial', { plan: planName, date: dmy(trialEndsOn) })}
+        </p>
+      </Card>
+    );
+  }
   return (
     <Card data-testid="standing-order">
       <CardTitle>{t('title')}</CardTitle>

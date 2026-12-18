@@ -579,6 +579,12 @@ describe('platform billing', () => {
     });
     expect((await school()).extras).toContain('manual_billing');
     expect(await owner((tx) => myStandingOrder(tx))).toEqual({ kind: 'active' });
+    // Morning charges only on the 1st: the days from a trial's end to the next 1st are not billed.
+    expect(
+      await system((tx) =>
+        billSchool(tx, ctx(), '2027-06-01', null, '2027-06-12', { from: '2027-06-12' }),
+      ),
+    ).toEqual({ billed: false, reason: 'standingOrderFromFirst' });
     // A plan change: the link of the new plan, and the old order to cancel by hand.
     await owner((tx) => changeMyPlan(tx, { planCode: other }));
     expect(await owner((tx) => myStandingOrder(tx))).toEqual({

@@ -226,7 +226,11 @@ export async function PlanView({
             {order.kind === 'off' ? (
               <CardBox sub={sub} back={back} />
             ) : (
-              <StandingOrderBox state={order} planName={page.plan ? planName(page.plan) : ''} />
+              <StandingOrderBox
+                state={order}
+                planName={page.plan ? planName(page.plan) : ''}
+                trialEndsOn={sub.status === 'trialing' ? sub.trialEndsOn : null}
+              />
             )}
             <DetailsBox sub={sub} />
             <CancelBox sub={sub} lastDay={lastDayOnCancel(subFacts(sub), today)} />

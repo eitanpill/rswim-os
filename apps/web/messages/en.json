@@ -846,7 +846,8 @@
       "trialNoCardShort": "To keep going after it, add a card.",
       "lockedInApp": "Access to the office screens is paused for now.",
       "openStandingOrder": "Set up a standing order",
-      "trialNoStandingOrderShort": "To continue after it, set up a standing order."
+      "trialNoStandingOrderShort": "At its end you will get a standing-order link.",
+      "standingOrderDue": "The trial is over. To continue, set up a monthly standing order: the first charge is on the 1st of next month."
     },
     "plan": {
       "title": "My plan",
@@ -1232,10 +1233,11 @@
         "reportedBody": "Got it. We will check that the standing order came through and mark it active.",
         "needed": "The {plan} plan is paid by a monthly standing order. You set it up once, with the link here.",
         "neededAfterChange": "You moved to the {plan} plan. Please set up a new standing order for it; we will cancel the old one.",
-        "how": "The link opens Morning's (Green Invoice) secure payment page. When you are done, press \"Done\".",
+        "how": "It is charged only on the 1st of each month, from the 1st after you open it. The link opens Morning's (Green Invoice) secure payment page. When you are done, press \"Done\".",
         "open": "Set up the standing order",
         "done": "Done",
-        "reportedToast": "Thanks! We will let you know once it is confirmed."
+        "reportedToast": "Thanks! We will let you know once it is confirmed.",
+        "afterTrial": "The first month is free, until {date}. When it ends, a link to set up the monthly standing order for the {plan} plan appears here, and the first charge is on the 1st of the month after you open it."
       }
     },
     "ai": {
@@ -1279,7 +1281,7 @@
       "reminderCharge": "On {date} we charge your card ",
       "reminderNoCard": "From {date} a card is needed to keep going.",
       "changeOrCancel": "Change plan or cancel",
-      "reminderStandingOrder": "From {date} a standing order is needed to continue."
+      "reminderStandingOrder": "The trial ends on {date}. A standing-order link then appears here, and the first charge is on the 1st after it."
     },
     "support": {
       "enter": "Enter the school",
