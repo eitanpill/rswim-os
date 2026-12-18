@@ -2809,7 +2809,7 @@
     },
     "board": {
       "title": "Group board",
-      "subtitle": "Drag a child to another group, or pick \"Move\". Every rule is checked before anything changes",
+      "subtitle": "Drag a child to another group, or tap ⇄. Every rule is checked before anything changes",
       "allGroups": "All groups",
       "venues": "Venues",
       "onDate": "As of",

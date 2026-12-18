@@ -6,6 +6,7 @@ import { Card, EmptyState, PageHeader, cn } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { todayIL } from '@/lib/options';
 import { Board } from './board';
+import { AutoDateInput } from '@/components/auto-date';
 import { icons } from '@/components/icons';
 
 type Search = { venue?: string; date?: string };
@@ -61,14 +62,13 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
           {data.venue ? <input type="hidden" name="venue" value={data.venue.id} /> : null}
           <label className="flex flex-col gap-1 text-sm font-medium">
             {t('onDate')}
-            <input
-              type="date"
+            <AutoDateInput
               name="date"
               defaultValue={onDate}
               className="min-h-tap rounded-xl border border-line bg-surface px-3 text-base"
             />
           </label>
-          <button type="submit" className="min-h-tap rounded-xl border border-line px-4">
+          <button type="submit" className="sr-only">
             {t('show')}
           </button>
         </form>
