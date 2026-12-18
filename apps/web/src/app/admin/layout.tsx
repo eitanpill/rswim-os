@@ -46,6 +46,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           reminderDays={account.trialReminderDays}
           priceAgorot={account.priceAgorot}
           hasCard={account.hasCard}
+          standingOrderUrl={account.standingOrderUrl}
           isOwner={session.role === 'owner'}
           planHref="/admin/plan"
         />

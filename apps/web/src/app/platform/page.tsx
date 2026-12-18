@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { OFFERED_EXTRAS } from '@rswim/contracts';
-import { agorot } from '@rswim/money';
-import { listPlans, listSchools } from '@rswim/domain-platform';
+import { agorot, formatILS } from '@rswim/money';
+import { listPlans, listSchools, standingOrderState } from '@rswim/domain-platform';
 import { recentSupportVisits } from '@rswim/domain-platform/support';
 import {
   Avatar,
@@ -17,7 +17,7 @@ import {
 import { ActionButton, ActionForm, Field, SelectField, SubmitButton } from '@/components/form';
 import { db, withSignedIn } from '@/lib/db';
 import { dmy, todayIL } from '@/lib/options';
-import { requestBillingAction, updateSchoolAction } from './actions';
+import { requestBillingAction, setStandingOrderLinkAction, updateSchoolAction } from './actions';
 import { SchoolDatabases } from './databases';
 import { enterSchoolAction } from './support-actions';
 import { NetworkOverview } from './network';
@@ -52,6 +52,7 @@ export default async function PlatformHome({
     label: locale === 'en' ? p.nameEn : p.nameHe,
   }));
   const planName = (code: string | null) => planOptions.find((p) => p.value === code)?.label ?? '—';
+  const linkOf = new Map(plans.map((p) => [p.code, p.standingOrderUrl]));
   const count = (st: string) => schools.filter((s) => s.status === st).length;
   const trouble = count('past_due') + count('suspended');
   return (
@@ -97,6 +98,33 @@ export default async function PlatformHome({
             <SubmitButton>{t('runBilling')}</SubmitButton>
           </div>
         </ActionForm>
+      </Card>
+      <Card className="mb-4" data-testid="standing-order-links">
+        <CardTitle icon={icons.card}>{t('standingOrders.title')}</CardTitle>
+        <p className="mb-3 text-sm text-ink-muted">{t('standingOrders.hint')}</p>
+        <div className="flex flex-col gap-3">
+          {plans.map((p) => (
+            <ActionForm
+              key={p.code}
+              action={setStandingOrderLinkAction}
+              className="md:flex-row md:items-end"
+              testId={`standing-order-link-${p.code}`}
+            >
+              <input type="hidden" name="planCode" value={p.code} />
+              <Field
+                name="url"
+                type="url"
+                label={`${locale === 'en' ? p.nameEn : p.nameHe} · ${formatILS(agorot(p.priceAgorot), locale)}`}
+                defaultValue={p.standingOrderUrl ?? ''}
+                placeholder="https://"
+                dir="ltr"
+              />
+              <div>
+                <SubmitButton variant="secondary">{t('standingOrders.save')}</SubmitButton>
+              </div>
+            </ActionForm>
+          ))}
+        </div>
       </Card>
       {schools.length === 0 ? (
         <Card>
@@ -177,6 +205,93 @@ export default async function PlatformHome({
                     </ActionButton>
                   </div>
                 ) : null}
+                {(() => {
+                  if (!s.planCode) return null;
+                  const order = standingOrderState({
+                    planCode: s.planCode,
+                    url: linkOf.get(s.planCode) ?? null,
+                    activePlan: s.standingOrderPlan,
+                    reportedPlan: s.standingOrderReportedPlan,
+                  });
+                  if (order.kind === 'off' && !s.standingOrderPlan) return null;
+                  return (
+                    <div
+                      className="mt-2 flex flex-col gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm"
+                      data-testid="school-standing-order"
+                      data-state={order.kind}
+                    >
+                      <p className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          tone={
+                            order.kind === 'active'
+                              ? 'ok'
+                              : order.kind === 'reported'
+                                ? 'warn'
+                                : 'neutral'
+                          }
+                        >
+                          {t(`standingOrders.state.${order.kind}`)}
+                        </Badge>
+                        {order.kind === 'active' && s.standingOrderSince
+                          ? t('standingOrders.activeSince', {
+                              plan: planName(s.standingOrderPlan),
+                              date: dmy(s.standingOrderSince),
+                            })
+                          : null}
+                        {order.kind === 'reported' && s.standingOrderReportedOn
+                          ? t('standingOrders.reportedOn', {
+                              plan: planName(s.planCode),
+                              date: dmy(s.standingOrderReportedOn),
+                            })
+                          : null}
+                        {order.kind === 'needed'
+                          ? t('standingOrders.neededFor', { plan: planName(s.planCode) })
+                          : null}
+                      </p>
+                      {order.kind !== 'off' && order.kind !== 'active' && order.previousPlan ? (
+                        <p
+                          className="font-medium text-warn-ink"
+                          data-testid="standing-order-cancel-old"
+                        >
+                          {t('standingOrders.cancelOld', { plan: planName(order.previousPlan) })}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        {order.kind === 'reported' || order.kind === 'needed' ? (
+                          <ActionButton
+                            action={updateSchoolAction}
+                            fields={{ organizationId: s.organizationId, action: 'standingOrder' }}
+                            variant={order.kind === 'reported' ? 'primary' : 'secondary'}
+                            confirm={
+                              order.previousPlan
+                                ? t('standingOrders.confirmWithOld', {
+                                    plan: planName(s.planCode),
+                                    old: planName(order.previousPlan),
+                                  })
+                                : t('standingOrders.confirm', { plan: planName(s.planCode) })
+                            }
+                            data-testid="standing-order-confirm"
+                          >
+                            {t('standingOrders.markActive')}
+                          </ActionButton>
+                        ) : null}
+                        {s.standingOrderPlan ? (
+                          <ActionButton
+                            action={updateSchoolAction}
+                            fields={{
+                              organizationId: s.organizationId,
+                              action: 'standingOrderClear',
+                            }}
+                            variant="ghost"
+                            confirm={t('standingOrders.clearConfirm')}
+                          >
+                            {t('standingOrders.clear')}
+                          </ActionButton>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })()}
                 {s.status ? (
                   <details className="mt-3">
                     <summary className="cursor-pointer font-medium text-brand-ink">

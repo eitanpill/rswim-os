@@ -441,3 +441,41 @@ export function trialPreview(
 ): TrialTimeline {
   return trialTimeline(addDays(today, trialDays), today, reminderDays);
 }
+
+// ─── Standing orders in Morning (one link per plan) ─────────────────────────
+
+export interface StandingOrderFacts {
+  /** The school's plan now. */
+  planCode: string;
+  /** That plan's standing-order link in Morning; null = the plan is paid by card (or by hand). */
+  url: string | null;
+  /** The plan whose standing order a platform admin confirmed. */
+  activePlan: string | null;
+  /** The plan the owner said she opened one for. */
+  reportedPlan: string | null;
+}
+
+/**
+ * Where the school's standing order stands:
+ * - `off`: its plan has no link (the card, or paying by hand, as before);
+ * - `active`: a platform admin confirmed the order of its plan;
+ * - `reported`: the owner said she opened the order of its plan, the admin still has to check it in Morning;
+ * - `needed`: the owner still has to open it (on the link of her plan).
+ * `previousPlan` is an order still running for another plan (the owner changed plan): the admin cancels it in Morning
+ * by hand, since Morning's API cannot.
+ */
+export type StandingOrderState =
+  | { kind: 'off' }
+  | { kind: 'active' }
+  | { kind: 'reported' | 'needed'; url: string; previousPlan: string | null };
+
+export function standingOrderState(f: StandingOrderFacts): StandingOrderState {
+  if (f.activePlan && f.activePlan === f.planCode) return { kind: 'active' };
+  if (!f.url) return { kind: 'off' };
+  const previousPlan = f.activePlan && f.activePlan !== f.planCode ? f.activePlan : null;
+  return {
+    kind: f.reportedPlan === f.planCode ? 'reported' : 'needed',
+    url: f.url,
+    previousPlan,
+  };
+}

@@ -62,6 +62,11 @@ export const plans = pgTable(
     aiMonthlyActions: integer('ai_monthly_actions'),
     /** The month's AI actions while the school is on its free trial (fix plan, item 4). null = `aiMonthlyActions`. */
     aiTrialActions: integer('ai_trial_actions'),
+    /**
+     * The plan's standing-order link in Morning (its fixed monthly price), set by a platform admin. While it is set the
+     * owner opens her standing order there instead of saving a card (migration 0113).
+     */
+    standingOrderUrl: text('standing_order_url'),
     active: boolean('active').notNull().default(true),
     sortOrder: smallint('sort_order').notNull().default(0),
     createdAt: createdAt(),
@@ -71,6 +76,7 @@ export const plans = pgTable(
     check('plans_ai_actions_check', sql`${t.aiMonthlyActions} >= 0`),
     check('plans_ai_trial_actions_check', sql`${t.aiTrialActions} >= 0`),
     check('plans_trial_reminder_days_check', sql`${t.trialReminderDays} >= 0`),
+    check('plans_standing_order_url_check', sql.raw(`standing_order_url ~ '^https://[^\\s]+$'`)),
     check('plans_features_check', sql.raw(`features <@ array[${inList(PLAN_FEATURES)}]::text[]`)),
   ],
 );
@@ -98,6 +104,12 @@ export const orgSubscriptions = pgTable(
     billingName: text('billing_name'),
     billingTaxId: text('billing_tax_id'),
     billingEmail: text('billing_email'),
+    /** The plan whose Morning standing order a platform admin confirmed, and since when (migration 0113). */
+    standingOrderPlan: text('standing_order_plan'),
+    standingOrderSince: date('standing_order_since'),
+    /** The plan the owner said she opened a standing order for, and when (`owner_report_standing_order`). */
+    standingOrderReportedPlan: text('standing_order_reported_plan'),
+    standingOrderReportedOn: date('standing_order_reported_on'),
     /** Options the platform turned on for this business alone (ORG_EXTRAS), e.g. the GHL bridge. */
     extras: text('extras')
       .array()

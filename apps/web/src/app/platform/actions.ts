@@ -9,6 +9,8 @@ import {
   requestBilling,
   reviewTemplate,
   SchoolUpdateInput,
+  setStandingOrderLink,
+  StandingOrderLinkInput,
   updateSchool,
 } from '@rswim/domain-platform';
 import type { FormState } from '@/lib/form-state';
@@ -19,6 +21,15 @@ export async function updateSchoolAction(_: FormState, fd: FormData) {
   return runForm(fd, SchoolUpdateInput, (tx, _ctx, input) => updateSchool(tx, input, todayIL()), {
     scope: 'platform',
     revalidate: '/platform',
+  });
+}
+
+/** A plan's standing-order link in Morning (empty clears it). */
+export async function setStandingOrderLinkAction(_: FormState, fd: FormData) {
+  return runForm(fd, StandingOrderLinkInput, (tx, _ctx, input) => setStandingOrderLink(tx, input), {
+    scope: 'platform',
+    revalidate: '/platform',
+    success: 'platform.console.standingOrders.saved',
   });
 }
 
