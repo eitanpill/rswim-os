@@ -73,6 +73,7 @@ export default async function CardStepPage({
           <StandingOrderBox
             state={order}
             planName={locale === 'en' ? s.plan.nameEn : s.plan.nameHe}
+            trialEndsOn={s.sub.status === 'trialing' ? s.sub.trialEndsOn : null}
           />
           <div>
             <Link

@@ -206,8 +206,10 @@ export async function accountState(tx: Tx): Promise<{
   priceAgorot: number | null;
   trialDays: number;
   trialReminderDays: number;
-  /** The plan's standing-order link in Morning while the owner still has to open it (else null). */
+  /** The plan's standing-order link in Morning once the trial is over and the owner still has to open it. */
   standingOrderUrl: string | null;
+  /** The plan is paid by a Morning standing order (its link is set), not by a card. */
+  standingOrderMode: boolean;
 }> {
   const s = await mySubscription(tx);
   const order = s
@@ -219,7 +221,9 @@ export async function accountState(tx: Tx): Promise<{
       })
     : null;
   return {
-    standingOrderUrl: order?.kind === 'needed' ? order.url : null,
+    // The link comes after the free month (Pit, 2026-12-18): the first charge is then the next 1st.
+    standingOrderUrl: order?.kind === 'needed' && s?.sub.status !== 'trialing' ? order.url : null,
+    standingOrderMode: !!order && order.kind !== 'off',
     status: (s?.sub.status as SubscriptionStatus | undefined) ?? null,
     trialEndsOn: s?.sub.trialEndsOn ?? null,
     priceAgorot: s?.plan.priceAgorot ?? null,
@@ -561,7 +565,8 @@ export async function billSchool(
   const decision = chargeDecision(
     inv,
     sub.mandateId,
-    s.sub.extras.includes('manual_billing') || !payments,
+    // A plan paid by a Morning standing order is never charged here: Morning charges it on the 1st.
+    s.sub.extras.includes('manual_billing') || !!s.plan.standingOrderUrl || !payments,
   );
   if (!decision.charge) {
     if (decision.code) {

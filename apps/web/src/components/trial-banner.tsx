@@ -18,7 +18,7 @@ export async function TrialBanner({
   hasCard,
   isOwner,
   planHref,
-  standingOrderUrl = null,
+  standingOrderMode = false,
 }: {
   trialEndsOn: string;
   trialDays: number;
@@ -27,8 +27,8 @@ export async function TrialBanner({
   hasCard: boolean;
   isOwner: boolean;
   planHref: string;
-  /** The plan's standing-order link in Morning, while the owner still has to open it: offered instead of a card. */
-  standingOrderUrl?: string | null;
+  /** The plan is paid by a Morning standing order: its link comes when the trial ends, instead of a card now. */
+  standingOrderMode?: boolean;
 }) {
   // The store app never shows the subscription (its price, the card, the plan): store stage 8.
   if (await inNativeApp()) return null;
@@ -56,7 +56,7 @@ export async function TrialBanner({
           <>
             <span aria-hidden="true">🔔 </span>
             <strong>{t('reminderTitle', { days: tl.daysLeft })}</strong>{' '}
-            {standingOrderUrl && !hasCard ? (
+            {standingOrderMode && !hasCard ? (
               t('reminderStandingOrder', { date: dmy(tl.endsOn) })
             ) : hasCard && priceAgorot !== null ? (
               <>
@@ -72,29 +72,15 @@ export async function TrialBanner({
             {tAccount('trial', { date: dmy(trialEndsOn) })} {t('daysLeft', { days: tl.daysLeft })}{' '}
             {hasCard
               ? null
-              : standingOrderUrl
+              : standingOrderMode
                 ? tAccount('trialNoStandingOrderShort')
                 : tAccount('trialNoCardShort')}
           </>
         )}{' '}
-        {isOwner && !hasCard ? (
-          standingOrderUrl ? (
-            <Link
-              href={planHref}
-              className="font-medium underline"
-              data-testid="trial-standing-order"
-            >
-              {tAccount('openStandingOrder')}
-            </Link>
-          ) : (
-            <Link
-              href="/billing/card"
-              className="font-medium underline"
-              data-testid="trial-add-card"
-            >
-              {tAccount('addCard')}
-            </Link>
-          )
+        {isOwner && !hasCard && !standingOrderMode ? (
+          <Link href="/billing/card" className="font-medium underline" data-testid="trial-add-card">
+            {tAccount('addCard')}
+          </Link>
         ) : null}{' '}
         {tl.reminding && isOwner ? (
           <Link href={planHref} className="font-medium underline" data-testid="trial-to-plan">
