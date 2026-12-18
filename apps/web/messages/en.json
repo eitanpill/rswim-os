@@ -3408,7 +3408,14 @@
       "writeOff": "Write off",
       "writeOffNote": "Reason",
       "writeOffSubmit": "Write off the debt",
-      "writtenOff": "Debt written off"
+      "writtenOff": "Debt written off",
+      "linkText": "Balance due",
+      "linkSent": "The link went to the family on WhatsApp",
+      "linksSent": "{n, plural, =0 {Nobody to send to: everyone has an active standing order} one {Sent a link to one family} other {Sent links to # families}}",
+      "sendLink": "Payment link on WhatsApp",
+      "sendAll": "Send a link to everyone who owes ({n})",
+      "sendAllHint": "Families with an active standing order are skipped: they are charged by themselves.",
+      "sendAllConfirm": "Send a WhatsApp payment link to {n} families?"
     },
     "runs": {
       "title": "Monthly runs",

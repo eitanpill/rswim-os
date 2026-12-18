@@ -42,6 +42,15 @@ test('AC3: the declined card shows on the debts dashboard with an open collectio
   await expect(row).toContainText('תיק גבייה: פתוח');
 });
 
+test('a debt row sends its payment link on WhatsApp in one tap', async ({ page }) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/money');
+  await expect(page.getByTestId('send-all-links')).toContainText('לשלוח קישור לכל החייבים');
+  const row = page.getByTestId('debt-row').filter({ hasText: 'הוראת קבע נכשלה' });
+  await row.getByTestId('debt-send-link').click();
+  await expect(row).toContainText('הקישור נשלח למשפחה בוואטסאפ');
+});
+
 test('the office records a cash payment on a family card and the balance drops', async ({
   page,
 }) => {
