@@ -55,7 +55,7 @@ afterAll(async () => {
 });
 
 describe('AI allowance', () => {
-  it('every plan has a monthly AI allowance; the bot is on growth and pro', () => {
+  it('every plan has a monthly AI allowance; the bot is on every plan', () => {
     expect(PLAN_CATALOG.map((p) => [p.code, p.aiActions])).toEqual([
       ['starter', 300],
       ['growth', 2000],
@@ -65,7 +65,7 @@ describe('AI allowance', () => {
       PLAN_CATALOG.filter((p) => (p.features as readonly string[]).includes('parent_bot')).map(
         (p) => p.code,
       ),
-    ).toEqual(['growth', 'pro']);
+    ).toEqual(['starter', 'growth', 'pro']);
   });
 
   it('records what the copilot cost and shows the month against the cap', async () => {
