@@ -57,7 +57,7 @@ export async function TrialBanner({
             <span aria-hidden="true">🔔 </span>
             <strong>{t('reminderTitle', { days: tl.daysLeft })}</strong>{' '}
             {standingOrderUrl && !hasCard ? (
-              t('reminderStandingOrder', { date: dmy(tl.firstChargeOn) })
+              t('reminderStandingOrder', { date: dmy(tl.endsOn) })
             ) : hasCard && priceAgorot !== null ? (
               <>
                 {t('reminderCharge', { date: dmy(tl.firstChargeOn) })}{' '}

@@ -1232,7 +1232,7 @@
         "reportedBody": "Got it. We will check that the standing order came through and mark it active.",
         "needed": "The {plan} plan is paid by a monthly standing order. You set it up once, with the link here.",
         "neededAfterChange": "You moved to the {plan} plan. Please set up a new standing order for it; we will cancel the old one.",
-        "how": "The link opens Morning's (Green Invoice) secure payment page. When you are done, press \"Done\".",
+        "how": "It is charged only on the 1st of each month, from the 1st after you open it, so it is best to open it near the end of the trial. The link opens Morning's (Green Invoice) secure payment page. When you are done, press \"Done\".",
         "open": "Set up the standing order",
         "done": "Done",
         "reportedToast": "Thanks! We will let you know once it is confirmed."
@@ -1279,7 +1279,7 @@
       "reminderCharge": "On {date} we charge your card ",
       "reminderNoCard": "From {date} a card is needed to keep going.",
       "changeOrCancel": "Change plan or cancel",
-      "reminderStandingOrder": "From {date} a standing order is needed to continue."
+      "reminderStandingOrder": "The trial ends on {date}. To continue, set up a standing order: the first charge is on the 1st of the month after it."
     },
     "support": {
       "enter": "Enter the school",

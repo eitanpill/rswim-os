@@ -533,6 +533,11 @@ export async function billSchool(
     .from(platformInvoices)
     .where(eq(platformInvoices.period, period));
   if (!invoice) {
+    // A plan paid by a Morning standing order is charged only on the 1st (Pit, 2026-12-18): the days between a
+    // trial's end (or a renewal) and the next 1st are not billed, so our invoices match what Morning charges.
+    if (opts.from && opts.from !== period && s.plan.standingOrderUrl) {
+      return { billed: false, reason: 'standingOrderFromFirst' };
+    }
     const due = invoiceFor(sub, planFacts(s.plan), period, opts.from);
     if (!due.bill) return { billed: false, reason: due.reason };
     [invoice] = await tx
