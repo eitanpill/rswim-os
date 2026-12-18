@@ -6645,7 +6645,7 @@
     "title": "Your business keeps running while you're in the water",
     "subtitle": "One system for a swim school or a freediving club: enrolment, schedule, makeups, payments, receipts and WhatsApp for families, with an AI assistant that answers and acts for you.",
     "cta": "Create an account",
-    "ctaHint": "14-day trial. No commitment.",
+    "ctaHint": "14-day trial. No commitment. Free setup and data migration: send us your spreadsheet or your old system's export and we move everything.",
     "videoTitle": "A day with Aqua Swim",
     "videoLabel": "A two and a half minute video: a normal day at a swim school with Aqua Swim",
     "points": {
@@ -6676,7 +6676,7 @@
     "pricesTitle": "Prices",
     "perMonth": "per month",
     "unlimited": "unlimited",
-    "trial": "{days}-day free trial",
+    "trial": "{days}-day free trial · free setup and data migration",
     "footer": "Questions? Write to us: {email}",
     "terms": "Terms of use",
     "privacy": "Privacy policy"
