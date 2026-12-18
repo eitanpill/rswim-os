@@ -2369,7 +2369,15 @@
       "billing": "Billing contact",
       "billingBadge": "Billing",
       "inCrm": "In CRM",
-      "notInCrm": "Not in CRM yet"
+      "notInCrm": "Not in CRM yet",
+      "relations": {
+        "mother": "Mother",
+        "father": "Father",
+        "grandmother": "Grandmother",
+        "grandfather": "Grandfather",
+        "guardian": "Guardian",
+        "parent": "Parent"
+      }
     },
     "student": {
       "add": "Add student",
@@ -2390,7 +2398,9 @@
       "selfGuardian": "Adult student (own guardian)",
       "custody": "Custody pattern",
       "custodyHint": "e.g. Mondays with dad",
-      "age": "{years, plural, one {1 year} other {# years}}, {months} months"
+      "age": "{years, plural, one {1 year} other {# years}}, {months} months",
+      "ageMonths": "{months} months",
+      "ageYears": "{years, plural, one {1 year} other {# years}}"
     },
     "relations": {
       "title": "Student relations",
@@ -2412,6 +2422,15 @@
       "button": "Mark them all",
       "confirm": "Mark {n} parents as agreeing to WhatsApp service messages? You can undo it for any parent on the family card.",
       "done": "{n} parents marked"
+    },
+    "quick": {
+      "contact": "Contact: {name}",
+      "whatsapp": "WhatsApp",
+      "call": "Call",
+      "noPhone": "No phone in this family",
+      "owes": "Owes {amount}",
+      "settled": "Nothing owed",
+      "collect": "Send a payment link"
     }
   },
   "people": {

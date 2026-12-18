@@ -2369,7 +2369,15 @@
       "billing": "איש/אשת קשר לחיוב",
       "billingBadge": "חיוב",
       "inCrm": "מחובר ל-CRM",
-      "notInCrm": "עוד לא ב-CRM"
+      "notInCrm": "עוד לא ב-CRM",
+      "relations": {
+        "mother": "אמא",
+        "father": "אבא",
+        "grandmother": "סבתא",
+        "grandfather": "סבא",
+        "guardian": "אפוטרופוס/ית",
+        "parent": "הורה"
+      }
     },
     "student": {
       "add": "הוספת תלמיד/ה",
@@ -2390,7 +2398,9 @@
       "selfGuardian": "מתאמן/ת בוגר/ת (אחראי/ת על עצמו/ה)",
       "custody": "הסדרי משמורת",
       "custodyHint": "למשל: ימי ב׳ אצל האב",
-      "age": "{years, plural, one {שנה} other {# שנים}} ו-{months} חודשים"
+      "age": "{years, plural, one {שנה} other {# שנים}} ו-{months} חודשים",
+      "ageMonths": "{months} חודשים",
+      "ageYears": "{years, plural, one {שנה} other {# שנים}}"
     },
     "relations": {
       "title": "קשרים בין תלמידים",
@@ -2412,6 +2422,15 @@
       "button": "לסמן את כולם",
       "confirm": "לסמן {n} הורים כמסכימים לקבל הודעות שירות בוואטסאפ? אפשר לבטל לכל הורה בכרטיס המשפחה.",
       "done": "סומנו {n} הורים"
+    },
+    "quick": {
+      "contact": "איש קשר: {name}",
+      "whatsapp": "וואטסאפ",
+      "call": "להתקשר",
+      "noPhone": "אין טלפון במשפחה",
+      "owes": "חייבים {amount}",
+      "settled": "אין חוב",
+      "collect": "לשלוח קישור תשלום"
     }
   },
   "people": {
