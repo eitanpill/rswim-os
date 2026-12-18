@@ -726,7 +726,9 @@
       "fullSchedule": "All lessons",
       "nextLessonEmptyHint": "When a lesson is booked it shows up here",
       "formsHint": "Takes a minute, sign right from your phone",
-      "noCreditsHint": "Miss a lesson with notice and a makeup opens here"
+      "noCreditsHint": "Miss a lesson with notice and a makeup opens here",
+      "notComing": "{name} won't come this time",
+      "toldNotComing": "You told us you won't come ✓"
     },
     "schedule": {
       "title": "Upcoming lessons",
@@ -2369,7 +2371,15 @@
       "billing": "Billing contact",
       "billingBadge": "Billing",
       "inCrm": "In CRM",
-      "notInCrm": "Not in CRM yet"
+      "notInCrm": "Not in CRM yet",
+      "relations": {
+        "mother": "Mother",
+        "father": "Father",
+        "grandmother": "Grandmother",
+        "grandfather": "Grandfather",
+        "guardian": "Guardian",
+        "parent": "Parent"
+      }
     },
     "student": {
       "add": "Add student",
@@ -2390,7 +2400,9 @@
       "selfGuardian": "Adult student (own guardian)",
       "custody": "Custody pattern",
       "custodyHint": "e.g. Mondays with dad",
-      "age": "{years, plural, one {1 year} other {# years}}, {months} months"
+      "age": "{years, plural, one {1 year} other {# years}}, {months} months",
+      "ageMonths": "{months} months",
+      "ageYears": "{years, plural, one {1 year} other {# years}}"
     },
     "relations": {
       "title": "Student relations",
@@ -2412,6 +2424,15 @@
       "button": "Mark them all",
       "confirm": "Mark {n} parents as agreeing to WhatsApp service messages? You can undo it for any parent on the family card.",
       "done": "{n} parents marked"
+    },
+    "quick": {
+      "contact": "Contact: {name}",
+      "whatsapp": "WhatsApp",
+      "call": "Call",
+      "noPhone": "No phone in this family",
+      "owes": "Owes {amount}",
+      "settled": "Nothing owed",
+      "collect": "Send a payment link"
     }
   },
   "people": {
@@ -2788,7 +2809,7 @@
     },
     "board": {
       "title": "Group board",
-      "subtitle": "Drag a child to another group, or pick \"Move\". Every rule is checked before anything changes",
+      "subtitle": "Drag a child to another group, or tap ⇄. Every rule is checked before anything changes",
       "allGroups": "All groups",
       "venues": "Venues",
       "onDate": "As of",
@@ -3088,7 +3109,10 @@
       "progressOffline": "No connection. The skill wasn't saved; try again when you're back online",
       "back": "Back to my day",
       "progress": "How many children are marked",
-      "allMarked": "Everyone's marked. Into the water!"
+      "allMarked": "Everyone's marked. Into the water!",
+      "allCame": "Everyone came",
+      "restCame": "Everyone else came ({n})",
+      "allCameHint": "A child whose parent said they won't come is marked absent. You can then fix any child with one tap."
     },
     "flags": {
       "waterFear": "Afraid of water",
@@ -3408,7 +3432,14 @@
       "writeOff": "Write off",
       "writeOffNote": "Reason",
       "writeOffSubmit": "Write off the debt",
-      "writtenOff": "Debt written off"
+      "writtenOff": "Debt written off",
+      "linkText": "Balance due",
+      "linkSent": "The link went to the family on WhatsApp",
+      "linksSent": "{n, plural, =0 {Nobody to send to: everyone has an active standing order} one {Sent a link to one family} other {Sent links to # families}}",
+      "sendLink": "Payment link on WhatsApp",
+      "sendAll": "Send a link to everyone who owes ({n})",
+      "sendAllHint": "Families with an active standing order are skipped: they are charged by themselves.",
+      "sendAllConfirm": "Send a WhatsApp payment link to {n} families?"
     },
     "runs": {
       "title": "Monthly runs",

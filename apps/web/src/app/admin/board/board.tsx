@@ -10,7 +10,6 @@ import { useTranslations } from 'next-intl';
 import { useState, useTransition, type DragEvent } from 'react';
 import type { BoardGroup } from '@rswim/domain-scheduling';
 import { Badge, Button, Card, cn } from '@rswim/ui';
-import { inputClass } from '@/components/form';
 import { confirmMoveAction, previewMoveAction, type MovePreview } from './actions';
 
 type Member = BoardGroup['members'][number];
@@ -227,13 +226,15 @@ function MemberChip({
       </label>
       <select
         id={`move-${m.enrollmentId}`}
-        className={cn(inputClass, 'w-24 shrink-0 px-2 text-sm')}
+        // A quiet arrows button instead of a "move…" box on every child: the board reads as names first.
+        className="min-h-tap w-11 shrink-0 cursor-pointer appearance-none rounded-xl bg-transparent text-center text-lg text-brand-ink hover:bg-brand-50 disabled:opacity-40"
+        title={t('moveTo', { name: m.firstName })}
         value=""
         disabled={disabled}
         onChange={(e) => e.target.value && onMove(e.target.value)}
         data-testid="move-picker"
       >
-        <option value="">{t('move')}</option>
+        <option value="">⇄</option>
         {groups
           .filter((o) => o.id !== group.id)
           .map((o) => (

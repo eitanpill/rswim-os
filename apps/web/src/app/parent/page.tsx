@@ -6,7 +6,9 @@ import { requireSurface } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
 import { greeting, whenFriendly } from '@/lib/greeting';
 import { dmy } from '@/lib/options';
+import { ActionButton } from '@/components/form';
 import { icons } from '@/components/icons';
+import { parentAbsenceAction } from './actions';
 import { familyOverview } from './family';
 
 /**
@@ -15,15 +17,27 @@ import { familyOverview } from './family';
  */
 export default async function ParentHome() {
   const t = await getTranslations('parent.home');
+  const ts = await getTranslations('parent.schedule');
   const session = await requireSurface('parent');
   const data = await withSession((tx) => familyOverview(tx));
   const next = data?.lessons
-    .flatMap((l) => l.sessions.slice(0, 1).map((s) => ({ s, name: l.student.firstName })))
+    .flatMap((l) =>
+      l.sessions
+        .slice(0, 1)
+        .map((s) => ({ s, name: l.student.firstName, studentId: l.student.id })),
+    )
     .sort((a, b) => a.s.startsAt.getTime() - b.s.startsAt.getTime())[0];
   const name = new Map(data?.family.students.map((s) => [s.id, s.firstName]) ?? []);
   const open = data?.credits.filter((c) => c.status === 'open') ?? [];
   const due = data?.forms.due.length ?? 0;
   const hello = await greeting(session.displayName);
+  // "We won't come" right on the next lesson: one tap and a confirm, no trip to the schedule.
+  const told =
+    next &&
+    data?.notices.some(
+      (n) =>
+        n.sessionId === next.s.id && n.studentId === next.studentId && n.status !== 'withdrawn',
+    );
 
   return (
     <>
@@ -45,12 +59,25 @@ export default async function ParentHome() {
           actions={
             next ? (
               <>
-                <Link
-                  href="/parent/schedule"
-                  className={buttonVariants({ variant: 'onWater', size: 'sm' })}
-                >
-                  {t('reportAbsence')}
-                </Link>
+                {told ? (
+                  <span
+                    className="inline-flex min-h-11 items-center rounded-lg bg-white/15 px-3 text-sm font-medium text-white"
+                    data-testid="next-told"
+                  >
+                    {t('toldNotComing')}
+                  </span>
+                ) : (
+                  <ActionButton
+                    action={parentAbsenceAction}
+                    fields={{ sessionId: next.s.id, studentId: next.studentId }}
+                    variant="onWater"
+                    size="sm"
+                    confirm={ts('confirm', { name: next.name })}
+                    data-testid="next-not-coming"
+                  >
+                    {t('notComing', { name: next.name })}
+                  </ActionButton>
+                )}
                 <Link
                   href="/parent/schedule"
                   className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-white ring-1 ring-white/50 hover:bg-white/10"

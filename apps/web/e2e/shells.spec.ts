@@ -63,7 +63,10 @@ test.describe('role shells on mobile', () => {
     await loginAs(page, 'parent');
     await expect(page).toHaveURL(/\/parent$/);
     await expect(page.getByRole('heading', { level: 1, name: 'המשפחה שלי' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'דיווח היעדרות' })).toBeVisible();
+    // "We won't come" sits on the next lesson itself (or what the family already told, once it did).
+    await expect(
+      page.getByTestId('next-not-coming').or(page.getByTestId('next-told')),
+    ).toBeVisible();
     await expectRtlMobileShell(page);
     // The next lesson, the counts and the absences other tests report move the page's height: the screenshot covers
     // the first screen of the shell, with the content masked.

@@ -167,6 +167,20 @@ test('an instructor marks attendance in one tap, and marks made offline sync whe
   await page.reload();
   await expect(rows.nth(0).getByTestId('mark-status')).toHaveText('הגיע/ה');
   await expect(rows.nth(1).getByTestId('mark-status')).toHaveText('לא הגיע/ה');
+
+  // "Everyone else came" marks the rest in one tap and keeps the two already marked.
+  await page.getByTestId('mark-all-present').click();
+  await expect(page.getByTestId('mark-all-present')).toHaveCount(0);
+  await expect(rows.nth(1).getByTestId('mark-status')).toHaveText('לא הגיע/ה');
+  await expect(page.getByTestId('sync-done')).toBeVisible();
+});
+
+test('a parent says "we won\'t come" right on the next lesson', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept());
+  await page.goto('/dev/login?as=parent');
+  const button = page.getByTestId('next-not-coming');
+  if (await button.count()) await button.click();
+  await expect(page.getByTestId('next-told')).toBeVisible();
 });
 
 test('a parent reports an absence and accepts a form in the portal', async ({ page }) => {

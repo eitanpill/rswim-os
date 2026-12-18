@@ -42,6 +42,33 @@ test('AC3: the declined card shows on the debts dashboard with an open collectio
   await expect(row).toContainText('תיק גבייה: פתוח');
 });
 
+test('a debt row sends its payment link on WhatsApp in one tap', async ({ page }) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/money');
+  await expect(page.getByTestId('send-all-links')).toContainText('לשלוח קישור לכל החייבים');
+  const row = page.getByTestId('debt-row').filter({ hasText: 'הוראת קבע נכשלה' });
+  await row.getByTestId('debt-send-link').click();
+  await expect(row).toContainText('הקישור נשלח למשפחה בוואטסאפ');
+});
+
+test('the family card opens with WhatsApp, call and collect on top', async ({ page }) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/money');
+  await page
+    .getByTestId('debt-row')
+    .filter({ hasText: 'אין הוראת קבע' })
+    .first()
+    .getByRole('link')
+    .click();
+  const quick = page.getByTestId('family-quick');
+  await expect(quick.getByTestId('family-whatsapp')).toHaveAttribute(
+    'href',
+    /\/admin\/messages\/chats\/\d+/,
+  );
+  await expect(quick.getByTestId('family-call')).toHaveAttribute('href', /^tel:\+972/);
+  await expect(quick.getByTestId('family-collect')).toBeVisible();
+});
+
 test('the office records a cash payment on a family card and the balance drops', async ({
   page,
 }) => {
