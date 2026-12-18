@@ -381,6 +381,81 @@ export function metaParamsFrom(
   return unknown.length ? { ok: false, unknown } : { ok: true, params };
 }
 
+/** Our contact fields in a GHL sub-account carry a template's values (GHL fills a template only from the contact). */
+export const GHL_FIELD_PREFIX = 'aqua_';
+
+/** The fixed name a message's WhatsApp template has in GHL: our setup writes it, the worker finds it by it. */
+export function ghlTemplateName(key: string, locale: 'he' | 'en'): string {
+  return `aqua_${key}_${locale}`;
+}
+
+/** The contact field (its key in GHL, under `contact.`) that carries one of our variables. */
+export function ghlFieldKey(variable: string): string {
+  return `${GHL_FIELD_PREFIX}${variable}`;
+}
+
+export type GhlDraft = { name: string; text: string; fields: string[] };
+
+/**
+ * One of our messages as the WhatsApp template our setup pastes into a school's GHL: the business's name written in,
+ * each other variable as the contact field the dispatcher fills just before sending.
+ */
+export function ghlTemplateDraft(f: {
+  key: string;
+  locale: 'he' | 'en';
+  body: string;
+  school: string;
+}): GhlDraft {
+  const school = f.school.trim();
+  const body = f.body
+    .replace(VARIABLE, (whole, name: string) => (name === 'school_name' && school ? school : whole))
+    .trim();
+  const fields = templateVariables(body);
+  return {
+    name: ghlTemplateName(f.key, f.locale),
+    text: body.replace(VARIABLE, (_, name: string) => `{{contact.${ghlFieldKey(name)}}}`),
+    fields,
+  };
+}
+
+/**
+ * A message's values as the contact fields its GHL template reads (the business's name is written into the text).
+ * A value the message leaves empty is sent empty, so the contact never keeps the one an earlier message wrote.
+ */
+export function ghlFieldValues(
+  body: string,
+  vars: Record<string, unknown> | null,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of templateVariables(body)) {
+    if (name === 'school_name') continue;
+    const v = vars?.[name];
+    out[ghlFieldKey(name)] = v === undefined || v === null ? '' : String(v);
+  }
+  return out;
+}
+
+/**
+ * Which of our messages GHL's templates answer, by our fixed names: a message already tied to a template (by hand,
+ * or to one GHL still has) keeps it; one tied to nothing, or to a template GHL no longer has under our name, takes
+ * the template named for it.
+ */
+export function ghlTemplateLinks(
+  ours: { id: string; key: string; locale: string; ghlTemplateId: string | null }[],
+  theirs: { id: string; name: string }[],
+): { id: string; ghlTemplateId: string }[] {
+  const byName = new Map(theirs.map((t) => [t.name, t.id]));
+  const ids = new Set(theirs.map((t) => t.id));
+  const out: { id: string; ghlTemplateId: string }[] = [];
+  for (const t of ours) {
+    const found = byName.get(ghlTemplateName(t.key, t.locale === 'en' ? 'en' : 'he'));
+    if (found && (t.ghlTemplateId === null || !ids.has(t.ghlTemplateId))) {
+      out.push({ id: t.id, ghlTemplateId: found });
+    }
+  }
+  return out;
+}
+
 const MetaMessage = z.looseObject({
   id: z.string().min(1),
   from: z.string().regex(/^\d{6,15}$/),

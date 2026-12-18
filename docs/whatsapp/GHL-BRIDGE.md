@@ -115,3 +115,14 @@ re-enter it on the page, the hook URL stays.
 
 **חזרה אחורה, בכל רגע**
 "חזרה למצב צל" במערכת, ומדליקים בחזרה את הבוט הישן ב-GHL. שום דבר לא נמחק.
+
+## Templates (2026-12-18)
+
+GHL has no API that creates a WhatsApp template, so our setup pastes them in each school's sub-account (Settings >
+WhatsApp > Templates), named `aqua_<key>_<locale>` with the text `ghlTemplateDraft` gives (the school's name written in,
+every other value as the contact field `{{contact.aqua_<variable>}}`). The worker reads the sub-account's templates
+(`GET /locations/{id}/templates?type=whatsapp`, scope `locations/templates.readonly`) after a passed check and every hour
+(`comms-ghl-template-links`), ties each message to the one named for it (a message tied by hand keeps its own), creates
+the contact fields (`locations/customFields.write`) and keeps what it found in `ghl_connections.template_links`; the
+WhatsApp page lists the names still missing. Sending such a message writes its values on the contact first
+(`customFields` on `/contacts/upsert`), then sends the template by id. Not yet exercised against a live sub-account.

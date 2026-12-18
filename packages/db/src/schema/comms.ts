@@ -503,6 +503,8 @@ export const ghlConnections = pgTable(
     lastForeignAt: timestamp('last_foreign_at', { withTimezone: true }),
     whatsapp: boolean('whatsapp').notNull().default(false),
     summary: jsonb('summary'),
+    /** The last search for our WhatsApp templates in the sub-account (`linkGhlTemplates`). */
+    templateLinks: jsonb('template_links'),
     /**
      * Whether changes made here (a family's name, phone, email) are written back to the business's GHL contacts. Off
      * until the owner turns it on, so connecting and importing never touch the sub-account (feature A2).

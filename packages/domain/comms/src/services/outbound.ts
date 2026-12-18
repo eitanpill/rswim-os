@@ -20,6 +20,7 @@ import {
   windowOpen,
   type BotSettingsRow,
   type CommsRules,
+  ghlFieldValues,
 } from '../policies';
 import { ensureCommsDefaults, templateFor } from './templates';
 
@@ -342,7 +343,15 @@ export async function dispatchDue(
           ...(shape.kind === 'template'
             ? { template: { id: shape.name, variables: {}, values: shape.values } }
             : !provider.window && template?.ghlTemplateId
-              ? { template: { id: template.ghlTemplateId, variables: {} } }
+              ? {
+                  template: {
+                    id: template.ghlTemplateId,
+                    variables: ghlFieldValues(
+                      template.body,
+                      (m.vars as Record<string, unknown> | null) ?? null,
+                    ),
+                  },
+                }
               : {}),
         },
       );
