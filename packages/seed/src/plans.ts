@@ -2,7 +2,7 @@
  * The plans a school can buy (docs/saas/DECISIONS.md, approved by Pit 2026-11-06). Prices are monthly, in agorot,
  * before VAT; limits are per school (null = unlimited). The demo seed and the production seed both write these rows,
  * so the demo always shows the real offer. Every plan has the AI brain (SaaS stage 6), limited by `aiActions`, its
- * AI actions per month (`trialAiActions` while on the free trial, which lasts `trialDays`: a month since 2026-12-18, Pit's launch offer); the parents' bot is `parent_bot` (every plan since 2026-12-18), the owner's chat assistant `copilot`.
+ * AI actions per month (`trialAiActions`, 300 since 2026-12-18, while on the free trial, which lasts `trialDays`: a month since 2026-12-18, Pit's launch offer); the parents' bot is `parent_bot` (every plan since 2026-12-18), the owner's chat assistant `copilot`.
  */
 export const PLAN_CATALOG = [
   {
@@ -15,7 +15,7 @@ export const PLAN_CATALOG = [
     venues: 1,
     features: ['parent_bot'],
     aiActions: 300,
-    trialAiActions: 100,
+    trialAiActions: 300,
     trialDays: 30,
   },
   {
@@ -28,7 +28,7 @@ export const PLAN_CATALOG = [
     venues: 5,
     features: ['reports', 'courses', 'transport', 'parent_bot'],
     aiActions: 2000,
-    trialAiActions: 100,
+    trialAiActions: 300,
     trialDays: 30,
   },
   {
@@ -41,7 +41,7 @@ export const PLAN_CATALOG = [
     venues: null,
     features: ['reports', 'courses', 'transport', 'institutions', 'copilot', 'parent_bot'],
     aiActions: 3000,
-    trialAiActions: 100,
+    trialAiActions: 300,
     trialDays: 30,
   },
 ] as const;

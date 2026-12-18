@@ -186,8 +186,8 @@ describe('AI allowance', () => {
     expect(reply.handoff_reason).toBe('ai_cap');
   });
 
-  it('a school on its free trial gets the smaller trial allowance', async () => {
-    expect(PLAN_CATALOG.map((p) => p.trialAiActions)).toEqual([100, 100, 100]);
+  it('a school on its free trial gets the trial allowance', async () => {
+    expect(PLAN_CATALOG.map((p) => p.trialAiActions)).toEqual([300, 300, 300]);
     const [sub] = await q(`select status from org_subscriptions where organization_id = $1`, [
       DEMO_ORG.id,
     ]);
