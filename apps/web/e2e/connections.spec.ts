@@ -10,6 +10,7 @@ test('AC: the connections screen shows what is connected and the month of AI use
 }) => {
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/more');
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-connections').click();
   await expect(page).toHaveURL(/\/admin\/connections$/);
   await expect(page.getByTestId('connection-payments')).toBeVisible();

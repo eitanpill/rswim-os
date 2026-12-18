@@ -9,6 +9,7 @@ import { inNativeApp } from '@/lib/native-app-server';
 import { icons } from '@/components/icons';
 
 const LINKS = [
+  'board',
   'chats',
   'bot',
   'leads',
@@ -52,6 +53,7 @@ const LINKS = [
   'ghl',
 ] as const;
 const HREF: Record<(typeof LINKS)[number], string> = {
+  board: '/admin/board',
   chats: '/admin/messages/chats',
   bot: '/admin/bot',
   leads: '/admin/leads',
@@ -105,6 +107,7 @@ const FEATURE: Partial<Record<(typeof LINKS)[number], PlanFeature>> = {
 };
 
 const ICON: Record<(typeof LINKS)[number], ReactNode> = {
+  board: icons.board,
   chats: icons.chat,
   bot: icons.bot,
   leads: icons.userPlus,
@@ -148,34 +151,44 @@ const ICON: Record<(typeof LINKS)[number], ReactNode> = {
   ghl: icons.user,
 };
 
-/** The same screens, grouped the way an owner thinks about the business. */
-const SECTIONS: { key: string; links: (typeof LINKS)[number][] }[] = [
+/**
+ * The same screens, grouped the way an owner thinks about the business: what she opens during the week first, the
+ * screens she sets up now and then folded under one heading (UX review 2026-12-18: 33 tiles in one list hid the daily
+ * ones). Messages left this list for the bottom bar, which took the group board's place.
+ */
+const SECTIONS: { key: string; links: (typeof LINKS)[number][]; settings?: boolean }[] = [
   {
     key: 'daily',
     links: [
+      'attendance',
+      'board',
+      'makeups',
+      'waitlist',
+      'trials',
+      'leads',
       'chats',
       'bot',
-      'leads',
-      'lodging',
-      'messages',
-      'attendance',
-      'makeups',
-      'trials',
-      'waitlist',
-      'closures',
       'forms',
+      'closures',
+      'lodging',
       'transport',
     ],
   },
-  {
-    key: 'schedule',
-    links: ['groups', 'slots', 'shifts', 'terms', 'cohorts', 'institutions', 'venues', 'programs'],
-  },
-  { key: 'team', links: ['staff', 'payroll', 'substitutes', 'recruiting'] },
-  { key: 'money', links: ['prices', 'policies', 'reimbursement', 'payments', 'receipts', 'plan'] },
+  { key: 'team', links: ['staff', 'substitutes', 'payroll', 'recruiting'] },
   { key: 'smart', links: ['brain', 'copilot', 'reports'] },
   {
+    key: 'schedule',
+    settings: true,
+    links: ['groups', 'slots', 'shifts', 'terms', 'cohorts', 'institutions', 'venues', 'programs'],
+  },
+  {
+    key: 'money',
+    settings: true,
+    links: ['prices', 'policies', 'reimbursement', 'payments', 'receipts', 'plan'],
+  },
+  {
     key: 'business',
+    settings: true,
     links: [
       'onboarding',
       'branding',
@@ -205,46 +218,71 @@ export default async function MorePage() {
     <>
       <PageHeader icon={icons.board} title={t('title')} />
       <div className="flex flex-col gap-5">
-        {SECTIONS.map((section) => {
-          const links = section.links.filter(allowed);
-          if (links.length === 0) return null;
-          return (
-            <section key={section.key} aria-labelledby={`more-${section.key}`}>
-              <h2
-                id={`more-${section.key}`}
-                className="mb-2 text-sm font-semibold tracking-wide text-ink-muted"
-              >
-                {t(`sections.${section.key}`)}
-              </h2>
-              <ul className="stagger grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {links.map((k) => (
-                  <li key={k}>
-                    {/* On a phone a tile is one row, icon and name (about half the height); the hint joins from sm up. */}
-                    <Link
-                      href={HREF[k]}
-                      className="lift flex h-full min-h-tap items-center gap-2 rounded-2xl border border-line/70 bg-surface-raised p-2 shadow-[var(--shadow-soft)] hover:border-brand-500 sm:flex-col sm:items-start sm:gap-1 sm:p-3"
-                      data-testid={`more-${k}`}
-                    >
-                      <span
-                        aria-hidden
-                        className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink sm:size-10 [&_svg]:size-5 sm:[&_svg]:size-[22px]"
-                      >
-                        {ICON[k]}
-                      </span>
-                      <span className="text-sm font-semibold leading-tight sm:text-base">
-                        {t(`${k}.title`)}
-                      </span>
-                      <span className="hidden text-xs text-ink-muted sm:line-clamp-2">
-                        {t(`${k}.hint`)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+        {SECTIONS.filter((s) => !s.settings).map((section) => (
+          <Section key={section.key} section={section} allowed={allowed} t={t} />
+        ))}
+        <details className="group rounded-2xl" data-testid="more-settings">
+          <summary className="flex min-h-tap cursor-pointer items-center gap-2 rounded-2xl border border-line/70 bg-surface-raised px-3 font-semibold">
+            <span aria-hidden className="text-brand-ink">
+              {icons.settings}
+            </span>
+            {t('sections.settings')}
+          </summary>
+          <div className="mt-4 flex flex-col gap-5">
+            {SECTIONS.filter((s) => s.settings).map((section) => (
+              <Section key={section.key} section={section} allowed={allowed} t={t} />
+            ))}
+          </div>
+        </details>
       </div>
     </>
+  );
+}
+
+function Section({
+  section,
+  allowed,
+  t,
+}: {
+  section: (typeof SECTIONS)[number];
+  allowed: (k: (typeof LINKS)[number]) => boolean;
+  t: Awaited<ReturnType<typeof getTranslations<'admin.more'>>>;
+}) {
+  const links = section.links.filter(allowed);
+  if (links.length === 0) return null;
+  return (
+    <section aria-labelledby={`more-${section.key}`}>
+      <h2
+        id={`more-${section.key}`}
+        className="mb-2 text-sm font-semibold tracking-wide text-ink-muted"
+      >
+        {t(`sections.${section.key}`)}
+      </h2>
+      <ul className="stagger grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {links.map((k) => (
+          <li key={k}>
+            {/* On a phone a tile is one row, icon and name (about half the height); the hint joins from sm up. */}
+            <Link
+              href={HREF[k]}
+              className="lift flex h-full min-h-tap items-center gap-2 rounded-2xl border border-line/70 bg-surface-raised p-2 shadow-[var(--shadow-soft)] hover:border-brand-500 sm:flex-col sm:items-start sm:gap-1 sm:p-3"
+              data-testid={`more-${k}`}
+            >
+              <span
+                aria-hidden
+                className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink sm:size-10 [&_svg]:size-5 sm:[&_svg]:size-[22px]"
+              >
+                {ICON[k]}
+              </span>
+              <span className="text-sm font-semibold leading-tight sm:text-base">
+                {t(`${k}.title`)}
+              </span>
+              <span className="hidden text-xs text-ink-muted sm:line-clamp-2">
+                {t(`${k}.hint`)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

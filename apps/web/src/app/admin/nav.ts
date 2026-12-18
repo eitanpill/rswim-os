@@ -7,7 +7,7 @@ export async function adminNav(): Promise<NavSpec[]> {
   return [
     { href: '/admin', label: t('today'), icon: icons.today, exact: true },
     { href: '/admin/families', label: t('families'), icon: icons.families },
-    { href: '/admin/board', label: t('board'), icon: icons.board },
+    { href: '/admin/messages', label: t('messages'), icon: icons.chat },
     { href: '/admin/money', label: t('money'), icon: icons.money },
     { href: '/admin/more', label: t('more'), icon: icons.more },
   ];

@@ -9,6 +9,7 @@ import { expect, test } from '@playwright/test';
 test('the owner connects the business number and Meta can subscribe to it', async ({ page }) => {
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/more');
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-whatsapp').click();
   await expect(page).toHaveURL(/\/admin\/integrations\/whatsapp$/);
   const form = page.getByTestId('whatsapp-form');

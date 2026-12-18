@@ -218,7 +218,8 @@
       "families": "Families",
       "board": "Group board",
       "money": "Money",
-      "more": "More"
+      "more": "More",
+      "messages": "Messages"
     },
     "home": {
       "title": "Command center",
@@ -251,7 +252,18 @@
       "moneyNone": "No charges yet this month",
       "moneyNext": "Set your prices",
       "trialsLine": "{n, plural, one {One trial lesson this month} other {# trial lessons this month}}",
-      "moneyExpected": "expected"
+      "moneyExpected": "expected",
+      "actReply": "Reply",
+      "actLeads": "Follow up",
+      "actApprove": "Approve",
+      "actCollect": "Collect",
+      "actCover": "Find a cover",
+      "actMark": "Attendance",
+      "rowDebts": "{n, plural, one {One family owes} other {# families owe}} {sum}",
+      "rowDebtsHint": "Send a payment link on WhatsApp straight from the list",
+      "rowGaps": "{n, plural, one {One lesson has no instructor} other {# lessons have no instructor}} this week",
+      "rowGapsHint": "Soonest: {when}",
+      "openAttendance": "Attendance"
     },
     "more": {
       "title": "More",
@@ -405,7 +417,8 @@
         "team": "Team",
         "money": "Money and prices",
         "smart": "Smart helpers and reports",
-        "business": "Business settings"
+        "business": "Business settings",
+        "settings": "Settings (now and then)"
       },
       "leads": {
         "title": "New enquiries",
@@ -426,6 +439,10 @@
       "bot": {
         "title": "The bot and WhatsApp",
         "hint": "What the bot does now and how to set it up"
+      },
+      "board": {
+        "title": "Group board",
+        "hint": "Who is in each group, and moving children between groups"
       }
     }
   },
