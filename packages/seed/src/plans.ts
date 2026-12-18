@@ -2,7 +2,7 @@
  * The plans a school can buy (docs/saas/DECISIONS.md, approved by Pit 2026-11-06). Prices are monthly, in agorot,
  * before VAT; limits are per school (null = unlimited). The demo seed and the production seed both write these rows,
  * so the demo always shows the real offer. Every plan has the AI brain (SaaS stage 6), limited by `aiActions`, its
- * AI actions per month (`trialAiActions` while on the free trial); the parents' bot is `parent_bot` (every plan since 2026-12-18), the owner's chat assistant `copilot`.
+ * AI actions per month (`trialAiActions` while on the free trial, which lasts `trialDays`: a month since 2026-12-18, Pit's launch offer); the parents' bot is `parent_bot` (every plan since 2026-12-18), the owner's chat assistant `copilot`.
  */
 export const PLAN_CATALOG = [
   {
@@ -16,6 +16,7 @@ export const PLAN_CATALOG = [
     features: ['parent_bot'],
     aiActions: 300,
     trialAiActions: 100,
+    trialDays: 30,
   },
   {
     code: 'growth',
@@ -28,6 +29,7 @@ export const PLAN_CATALOG = [
     features: ['reports', 'courses', 'transport', 'parent_bot'],
     aiActions: 2000,
     trialAiActions: 100,
+    trialDays: 30,
   },
   {
     code: 'pro',
@@ -40,6 +42,7 @@ export const PLAN_CATALOG = [
     features: ['reports', 'courses', 'transport', 'institutions', 'copilot', 'parent_bot'],
     aiActions: 3000,
     trialAiActions: 100,
+    trialDays: 30,
   },
 ] as const;
 
@@ -50,12 +53,13 @@ export async function upsertPlans(client: {
   for (const [i, p] of PLAN_CATALOG.entries()) {
     await client.query(
       `insert into plans (code, name_he, name_en, price_agorot, max_students, max_staff, max_venues, features, sort_order,
-                          ai_monthly_actions, ai_trial_actions)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                          ai_monthly_actions, ai_trial_actions, trial_days)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        on conflict (code) do update set name_he = excluded.name_he, name_en = excluded.name_en,
          price_agorot = excluded.price_agorot, max_students = excluded.max_students, max_staff = excluded.max_staff,
          max_venues = excluded.max_venues, features = excluded.features, sort_order = excluded.sort_order,
-         ai_monthly_actions = excluded.ai_monthly_actions, ai_trial_actions = excluded.ai_trial_actions`,
+         ai_monthly_actions = excluded.ai_monthly_actions, ai_trial_actions = excluded.ai_trial_actions,
+         trial_days = excluded.trial_days`,
       [
         p.code,
         p.he,
@@ -68,6 +72,7 @@ export async function upsertPlans(client: {
         i,
         p.aiActions,
         p.trialAiActions,
+        p.trialDays,
       ],
     );
   }

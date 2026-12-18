@@ -957,7 +957,7 @@
     },
     "signup": {
       "title": "Open your business",
-      "subtitle": "A few details and you are in, with a 14-day trial.",
+      "subtitle": "A few details and you are in, with a free one-month trial.",
       "parentHint": "Parents: if you landed here and don't see your children, ask your school to send you an invite.",
       "name": "Business name",
       "namePlaceholder": "e.g. Galim",
@@ -1179,7 +1179,7 @@
       "from": "from {date}",
       "setup": {
         "title": "A card for after the trial",
-        "body": "The 14-day trial is free. The card is kept by the payment processor and not charged now.",
+        "body": "The one-month trial is free. The card is kept by the payment processor and not charged now.",
         "when": "The first charge is on {date}, for the rest of that month, then on the 1st of every month.",
         "cancelAnytime": "Cancel any time on the plan screen, at no cost until the trial ends.",
         "submit": "Save card",
@@ -6596,7 +6596,7 @@
     },
     "signup": {
       "title": "Create an owner account",
-      "subtitle": "Your account as the business owner. Next you pick the kind of business and a plan, and start a 14-day trial.",
+      "subtitle": "Your account as the business owner. Next you pick the kind of business and a plan, and start a free one-month trial.",
       "name": "Full name",
       "email": "Email",
       "password": "Password",
@@ -6645,7 +6645,7 @@
     "title": "Your business keeps running while you're in the water",
     "subtitle": "One system for a swim school or a freediving club: enrolment, schedule, makeups, payments, receipts and WhatsApp for families, with an AI assistant that answers and acts for you.",
     "cta": "Create an account",
-    "ctaHint": "14-day trial. No commitment. Free setup and data migration: send us your spreadsheet or your old system's export and we move everything.",
+    "ctaHint": "First month free. No commitment. Free setup and data migration: send us your spreadsheet or your old system's export and we move everything.",
     "videoTitle": "A day with Aqua Swim",
     "videoLabel": "A two and a half minute video: a normal day at a swim school with Aqua Swim",
     "points": {
