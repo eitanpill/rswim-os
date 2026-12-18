@@ -418,17 +418,19 @@ export function ghlTemplateDraft(f: {
   };
 }
 
-/** A message's values as the contact fields its GHL template reads (the business's name is written into the text). */
+/**
+ * A message's values as the contact fields its GHL template reads (the business's name is written into the text).
+ * A value the message leaves empty is sent empty, so the contact never keeps the one an earlier message wrote.
+ */
 export function ghlFieldValues(
   body: string,
   vars: Record<string, unknown> | null,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const name of templateVariables(body)) {
+    if (name === 'school_name') continue;
     const v = vars?.[name];
-    if (name !== 'school_name' && v !== undefined && v !== null && String(v) !== '') {
-      out[ghlFieldKey(name)] = String(v);
-    }
+    out[ghlFieldKey(name)] = v === undefined || v === null ? '' : String(v);
   }
   return out;
 }

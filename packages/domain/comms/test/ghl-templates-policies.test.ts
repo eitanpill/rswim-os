@@ -37,7 +37,7 @@ describe('GHL templates', () => {
     });
   });
 
-  it("sends the message's values its text uses, never the business's name or an empty one", () => {
+  it("sends the values its text uses, never the business's name, and an empty one as empty", () => {
     expect(
       ghlFieldValues('{{guardian_name}} {{date}} {{time}} {{school_name}}', {
         guardian_name: 'דנה',
@@ -46,9 +46,12 @@ describe('GHL templates', () => {
         school_name: 'גלים',
         extra: 'x',
       }),
-    ).toEqual({ aqua_guardian_name: 'דנה', aqua_date: '21' });
-    expect(ghlFieldValues('{{date}} {{venue}}', { venue: null })).toEqual({});
-    expect(ghlFieldValues('{{date}}', null)).toEqual({});
+    ).toEqual({ aqua_guardian_name: 'דנה', aqua_date: '21', aqua_time: '' });
+    expect(ghlFieldValues('{{date}} {{venue}}', { venue: null })).toEqual({
+      aqua_date: '',
+      aqua_venue: '',
+    });
+    expect(ghlFieldValues('{{date}}', null)).toEqual({ aqua_date: '' });
   });
 
   it('ties a message to its template by name, keeps one tied by hand, and replaces one GHL lost', () => {
