@@ -21,6 +21,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           reminderDays={account.trialReminderDays}
           priceAgorot={account.priceAgorot}
           hasCard={account.hasCard}
+          standingOrderUrl={account.standingOrderUrl}
           isOwner={session.role === 'owner'}
           planHref="/dive/plan"
         />

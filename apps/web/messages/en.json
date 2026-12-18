@@ -844,7 +844,9 @@
       "addCard": "Add a card",
       "cancelling": "The subscription was cancelled and ends on {date}.",
       "trialNoCardShort": "To keep going after it, add a card.",
-      "lockedInApp": "Access to the office screens is paused for now."
+      "lockedInApp": "Access to the office screens is paused for now.",
+      "openStandingOrder": "Set up a standing order",
+      "trialNoStandingOrderShort": "To continue after it, set up a standing order."
     },
     "plan": {
       "title": "My plan",
@@ -1025,7 +1027,28 @@
       "turnOffConfirm": "Turn off? The business's GHL connection stops working and is hidden; it comes back as it was if you turn it on again.",
       "manualDue": "Waiting for a manual payment",
       "markPaid": "Mark this month paid",
-      "markPaidConfirm": "Mark this month as paid outside the app?"
+      "markPaidConfirm": "Mark this month as paid outside the app?",
+      "standingOrders": {
+        "title": "Standing-order links (Morning)",
+        "hint": "One link per plan. While a plan has one, its owners get it at the end of the trial and on every plan change, instead of saving a card. Leave empty to turn off.",
+        "save": "Save",
+        "saved": "Link saved",
+        "state": {
+          "needed": "No standing order",
+          "reported": "Says it is set up",
+          "active": "Standing order active",
+          "off": "Standing order"
+        },
+        "activeSince": "{plan} plan, since {date}",
+        "reportedOn": "for the {plan} plan on {date}. Check in Morning and confirm.",
+        "neededFor": "Has not set up a standing order for the {plan} plan yet.",
+        "cancelOld": "Changed plan: cancel the previous standing order ({plan} plan) in Morning.",
+        "markActive": "Mark active",
+        "confirm": "Did you check in Morning that the standing order for the {plan} plan is active?",
+        "confirmWithOld": "Did you check in Morning that the {plan} standing order is active, and cancel the previous one ({old} plan)?",
+        "clear": "Standing order cancelled",
+        "clearConfirm": "Mark the standing order as not active? The owner will be asked to set up a new one."
+      }
     },
     "review": {
       "title": "Templates to review",
@@ -1073,7 +1096,9 @@
       "aiCap": "This month's AI actions are used up. A bigger plan raises the allowance, on the plan page.",
       "extra": "Unknown option",
       "notManual": "This school does not pay by hand",
-      "noOpenInvoice": "No open invoice for that month"
+      "noOpenInvoice": "No open invoice for that month",
+      "noStandingOrderLink": "This plan has no standing-order link yet",
+      "standingOrderUrl": "Invalid link. Paste a link that starts with https://"
     },
     "network": {
       "kicker": "From the top bridge",
@@ -1198,7 +1223,20 @@
         "cancel": "Back without saving",
         "note": "Demo page: nothing is sent anywhere and nothing is charged."
       },
-      "manage": "Manage subscription"
+      "manage": "Manage subscription",
+      "standingOrder": {
+        "title": "Standing order",
+        "active": "Active",
+        "activeBody": "The standing order for the {plan} plan is active. It is charged on the 1st of each month.",
+        "reported": "Being checked",
+        "reportedBody": "Got it. We will check that the standing order came through and mark it active.",
+        "needed": "The {plan} plan is paid by a monthly standing order. You set it up once, with the link here.",
+        "neededAfterChange": "You moved to the {plan} plan. Please set up a new standing order for it; we will cancel the old one.",
+        "how": "The link opens Morning's (Green Invoice) secure payment page. When you are done, press \"Done\".",
+        "open": "Set up the standing order",
+        "done": "Done",
+        "reportedToast": "Thanks! We will let you know once it is confirmed."
+      }
     },
     "ai": {
       "title": "AI use this month",
@@ -1240,7 +1278,8 @@
       "reminderTitle": "Reminder: {days, plural, one {today is the last day of your trial.} other {your trial ends in # days.}}",
       "reminderCharge": "On {date} we charge your card ",
       "reminderNoCard": "From {date} a card is needed to keep going.",
-      "changeOrCancel": "Change plan or cancel"
+      "changeOrCancel": "Change plan or cancel",
+      "reminderStandingOrder": "From {date} a standing order is needed to continue."
     },
     "support": {
       "enter": "Enter the school",

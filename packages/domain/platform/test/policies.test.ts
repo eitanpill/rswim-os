@@ -13,6 +13,7 @@ import {
   lastDayOnCancel,
   prorate,
   retryDue,
+  standingOrderState,
   normalizeHost,
   onboardingChecklist,
   parseTemplate,
@@ -482,5 +483,45 @@ describe('the free trial as the owner sees it', () => {
       firstChargeOn: '2026-12-03',
       remindFrom: '2026-11-30',
     });
+  });
+});
+
+describe('standing orders in Morning', () => {
+  const url = 'https://app.greeninvoice.co.il/payments/links/abc';
+  it('is off when the plan has no link', () => {
+    expect(
+      standingOrderState({ planCode: 'growth', url: null, activePlan: null, reportedPlan: null }),
+    ).toEqual({ kind: 'off' });
+  });
+  it('asks the owner to open the order of her plan', () => {
+    expect(
+      standingOrderState({ planCode: 'growth', url, activePlan: null, reportedPlan: null }),
+    ).toEqual({ kind: 'needed', url, previousPlan: null });
+  });
+  it('waits for the admin once the owner said she opened it', () => {
+    expect(
+      standingOrderState({ planCode: 'growth', url, activePlan: null, reportedPlan: 'growth' }),
+    ).toEqual({ kind: 'reported', url, previousPlan: null });
+  });
+  it('is active once confirmed for the plan, link or not', () => {
+    expect(
+      standingOrderState({ planCode: 'growth', url, activePlan: 'growth', reportedPlan: null }),
+    ).toEqual({ kind: 'active' });
+    expect(
+      standingOrderState({
+        planCode: 'growth',
+        url: null,
+        activePlan: 'growth',
+        reportedPlan: null,
+      }),
+    ).toEqual({ kind: 'active' });
+  });
+  it('after a plan change asks for the new order and names the old one to cancel', () => {
+    expect(
+      standingOrderState({ planCode: 'pro', url, activePlan: 'growth', reportedPlan: 'growth' }),
+    ).toEqual({ kind: 'needed', url, previousPlan: 'growth' });
+    expect(
+      standingOrderState({ planCode: 'pro', url, activePlan: 'growth', reportedPlan: 'pro' }),
+    ).toEqual({ kind: 'reported', url, previousPlan: 'growth' });
   });
 });

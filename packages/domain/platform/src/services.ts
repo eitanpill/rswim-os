@@ -45,6 +45,7 @@ import {
   normalizeHost,
   retryDue,
   onboardingChecklist,
+  standingOrderState,
   parseTemplate,
   planChangeCheck,
   subscriptionAfterCharge,
@@ -205,16 +206,28 @@ export async function accountState(tx: Tx): Promise<{
   priceAgorot: number | null;
   trialDays: number;
   trialReminderDays: number;
+  /** The plan's standing-order link in Morning while the owner still has to open it (else null). */
+  standingOrderUrl: string | null;
 }> {
   const s = await mySubscription(tx);
+  const order = s
+    ? standingOrderState({
+        planCode: s.sub.planCode,
+        url: s.plan.standingOrderUrl,
+        activePlan: s.sub.standingOrderPlan,
+        reportedPlan: s.sub.standingOrderReportedPlan,
+      })
+    : null;
   return {
+    standingOrderUrl: order?.kind === 'needed' ? order.url : null,
     status: (s?.sub.status as SubscriptionStatus | undefined) ?? null,
     trialEndsOn: s?.sub.trialEndsOn ?? null,
     priceAgorot: s?.plan.priceAgorot ?? null,
     trialDays: s?.plan.trialDays ?? 0,
     trialReminderDays: s?.plan.trialReminderDays ?? 0,
     cancelsOn: s?.sub.cancelsOn ?? null,
-    hasCard: !!s?.sub.mandateId,
+    // A confirmed (or reported) standing order pays like a saved card: nothing more to add.
+    hasCard: !!s?.sub.mandateId || order?.kind === 'active' || order?.kind === 'reported',
     locked: s?.sub.status === 'suspended' || s?.sub.status === 'cancelled',
   };
 }
@@ -941,6 +954,11 @@ export interface SchoolRow {
   lastAmount: number | null;
   /** Options the platform turned on for this school alone (ORG_EXTRAS). */
   extras: OrgExtra[];
+  /** The Morning standing order: the plan a platform admin confirmed (and since), and the plan the owner reported. */
+  standingOrderPlan: string | null;
+  standingOrderSince: string | null;
+  standingOrderReportedPlan: string | null;
+  standingOrderReportedOn: string | null;
 }
 
 export async function listSchools(tx: Tx): Promise<SchoolRow[]> {
@@ -951,8 +969,16 @@ export async function listSchools(tx: Tx): Promise<SchoolRow[]> {
         from public.platform_schools()`,
   );
   const subs = await tx
-    .select({ organizationId: orgSubscriptions.organizationId, extras: orgSubscriptions.extras })
+    .select({
+      organizationId: orgSubscriptions.organizationId,
+      extras: orgSubscriptions.extras,
+      standingOrderPlan: orgSubscriptions.standingOrderPlan,
+      standingOrderSince: orgSubscriptions.standingOrderSince,
+      standingOrderReportedPlan: orgSubscriptions.standingOrderReportedPlan,
+      standingOrderReportedOn: orgSubscriptions.standingOrderReportedOn,
+    })
     .from(orgSubscriptions);
+  const subOf = new Map(subs.map((x) => [x.organizationId, x]));
   const extrasOf = new Map(subs.map((x) => [x.organizationId, x.extras]));
   return list.map((r) => ({
     organizationId: r.organization_id as string,
@@ -973,12 +999,28 @@ export async function listSchools(tx: Tx): Promise<SchoolRow[]> {
     extras: (extrasOf.get(r.organization_id as string) ?? []).filter(
       (x): x is OrgExtra => OrgExtra.safeParse(x).success,
     ),
+    standingOrderPlan: subOf.get(r.organization_id as string)?.standingOrderPlan ?? null,
+    standingOrderSince: subOf.get(r.organization_id as string)?.standingOrderSince ?? null,
+    standingOrderReportedPlan:
+      subOf.get(r.organization_id as string)?.standingOrderReportedPlan ?? null,
+    standingOrderReportedOn:
+      subOf.get(r.organization_id as string)?.standingOrderReportedOn ?? null,
   }));
 }
 
 export const SchoolUpdateInput = z.object({
   organizationId: z.uuid(),
-  action: z.enum(['plan', 'endTrial', 'suspend', 'reactivate', 'mandate', 'extra', 'markPaid']),
+  action: z.enum([
+    'plan',
+    'endTrial',
+    'suspend',
+    'reactivate',
+    'mandate',
+    'extra',
+    'markPaid',
+    'standingOrder',
+    'standingOrderClear',
+  ]),
   /** action 'markPaid': the billed month (its 1st) a school paid outside the app. */
   period: z.iso.date().optional(),
   planCode: z.string().optional(),
@@ -1062,6 +1104,34 @@ export async function updateSchool(tx: Tx, raw: SchoolUpdateInput, today: string
       if (change.changed) await setSubscription(tx, input.organizationId, change);
       return;
     }
+    case 'standingOrder': {
+      // The admin checked Morning: the order of the school's current plan runs (and the old one, if any, is
+      // cancelled there by hand). Its invoices then wait for "paid" like any school that pays outside the app.
+      const rest = sub.extras.filter((x) => x !== 'manual_billing');
+      await tx
+        .update(orgSubscriptions)
+        .set({
+          standingOrderPlan: sub.planCode,
+          standingOrderSince: today,
+          standingOrderReportedPlan: null,
+          standingOrderReportedOn: null,
+          extras: [...rest, 'manual_billing'],
+        })
+        .where(where);
+      return;
+    }
+    case 'standingOrderClear':
+      // The order was cancelled in Morning (or never ran): the school is asked for one again.
+      await tx
+        .update(orgSubscriptions)
+        .set({
+          standingOrderPlan: null,
+          standingOrderSince: null,
+          standingOrderReportedPlan: null,
+          standingOrderReportedOn: null,
+        })
+        .where(where);
+      return;
     case 'extra': {
       if (!input.extra || !input.on) throw new DomainError('platform.errors.extra');
       const rest = sub.extras.filter((x) => x !== input.extra);
@@ -1077,6 +1147,34 @@ export async function updateSchool(tx: Tx, raw: SchoolUpdateInput, today: string
         .set({ mandateId: input.mandateId ?? null })
         .where(where);
   }
+}
+
+export const StandingOrderLinkInput = z.object({
+  planCode: z.string().min(1).max(40),
+  /** Empty (or null) clears the link. */
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || /^https:\/\/\S+$/.test(v), 'platform.errors.standingOrderUrl')
+    .nullable()
+    .transform((v) => v || null),
+});
+export type StandingOrderLinkInput = z.input<typeof StandingOrderLinkInput>;
+
+/**
+ * A platform admin sets (or clears) a plan's standing-order link in Morning. While a plan has one, its schools are
+ * asked to open their order there instead of saving a card.
+ */
+export async function setStandingOrderLink(tx: Tx, raw: StandingOrderLinkInput) {
+  const input = StandingOrderLinkInput.parse(raw);
+  await assertPlatformAdmin(tx);
+  const [p] = await tx
+    .update(plans)
+    .set({ standingOrderUrl: input.url })
+    .where(eq(plans.code, input.planCode))
+    .returning({ code: plans.code });
+  if (!p) throw new DomainError('platform.errors.plan');
 }
 
 /** A platform admin asks the worker to bill every school due this month. Returns how many schools were queued. */
