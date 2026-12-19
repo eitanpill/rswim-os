@@ -163,7 +163,7 @@ export async function Frame({
 }) {
   const t = await getTranslations('schools.join');
   return (
-    <main className="min-h-dvh bg-surface" data-surface="join">
+    <main className="min-h-dvh bg-surface pt-[env(safe-area-inset-top)]" data-surface="join">
       <section className="bg-brand-600 text-white">
         <div className="mx-auto flex max-w-xl flex-col gap-3 px-5 pt-6 pb-20">
           <div className="flex items-center justify-between gap-3">

@@ -24,7 +24,7 @@ export default async function SchoolsPage({
   const session = await getSession();
   const list = await withAnon((tx) => schoolDirectory(tx, q.trim(), only));
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-5 px-4 py-8">
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-5 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-8">
       <div className="flex items-center justify-between gap-3">
         <p className="text-2xl font-bold text-brand-ink">{tApp('name')}</p>
         <Link

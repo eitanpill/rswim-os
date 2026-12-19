@@ -138,7 +138,10 @@ async function Frame({
 }) {
   const t = await getTranslations('dive.join');
   return (
-    <main className="dive min-h-dvh bg-[var(--surface)]" data-surface="dive">
+    <main
+      className="dive min-h-dvh bg-[var(--surface)] pt-[env(safe-area-inset-top)]"
+      data-surface="dive"
+    >
       <section className="bg-ocean relative overflow-hidden text-white">
         <span aria-hidden="true" className="light-rays pointer-events-none absolute inset-0" />
         <Bubbles count={12} />

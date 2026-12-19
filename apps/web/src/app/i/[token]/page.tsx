@@ -24,7 +24,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const school = invite ? await withAnon((tx) => schoolPublic(tx, invite.slug)) : null;
   if (!invite || !school)
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6 text-center">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6 text-center">
         <h1 className="text-2xl font-bold">{t('unknownTitle')}</h1>
         <p className="text-ink-muted" data-testid="invite-unknown">
           {t('unknown')}
