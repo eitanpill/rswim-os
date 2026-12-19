@@ -1,6 +1,7 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
 import {
   addAvailabilityException,
@@ -21,6 +22,7 @@ import {
   StaffInput,
   updateStaff,
 } from '@rswim/domain-staff';
+import { myBranding } from '@rswim/domain-platform';
 import type { FormState } from '@/lib/form-state';
 import { runForm, shekelFields } from '@/lib/forms';
 
@@ -111,16 +113,50 @@ export async function addPayRuleAction(staffId: string, _: FormState, fd: FormDa
 export async function createInviteAction(_: FormState, fd: FormData) {
   const h = await headers();
   const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host') ?? 'localhost:3000'}`;
-  return runForm(fd, InviteInput, (tx, ctx, input) => createInvite(tx, ctx, input), {
-    revalidate: '/admin/staff',
-    success: 'staff.invite.created',
-    // The token exists only in this response; the database keeps its hash.
-    data: ({ token }) => ({ link: `${origin}/invite/${token}` }),
-  });
+  const t = await getTranslations('staff.invite');
+  return runForm(
+    fd,
+    InviteInput,
+    async (tx, ctx, input) => ({
+      ...(await createInvite(tx, ctx, input)),
+      school: (await myBranding(tx)).name ?? '',
+      phone: input.phoneE164 ?? null,
+      email: input.email ?? null,
+    }),
+    {
+      revalidate: '/admin/staff',
+      success: 'staff.invite.created',
+      // The token exists only in this response; the database keeps its hash. The send buttons carry it in a
+      // WhatsApp or email message the owner sends with one tap.
+      data: ({ token, school, phone, email }) => {
+        const link = `${origin}/invite/${token}`;
+        return inviteMessages(link, t('message', { school, link }), {
+          phone,
+          email,
+          subject: t('subject', { school }),
+        });
+      },
+    },
+  );
 }
 
 export async function revokeInviteAction(_: FormState, fd: FormData) {
   return runForm(fd, Id, (tx, _ctx, { id }) => revokeInvite(tx, id), {
     revalidate: '/admin/staff',
   });
+}
+
+/** The invite link, and ready-to-send WhatsApp and email messages for the contact the owner typed. */
+function inviteMessages(
+  link: string,
+  text: string,
+  to: { phone: string | null; email: string | null; subject: string },
+): Record<string, string> {
+  const out: Record<string, string> = { link };
+  if (to.phone)
+    out.whatsapp = `https://wa.me/${to.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+  if (to.email) {
+    out.email = `mailto:${to.email}?subject=${encodeURIComponent(to.subject)}&body=${encodeURIComponent(text)}`;
+  }
+  return out;
 }

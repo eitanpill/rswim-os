@@ -1,7 +1,12 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { OFFERED_EXTRAS } from '@rswim/contracts';
 import { agorot, formatILS } from '@rswim/money';
-import { listPlans, listSchools, standingOrderState } from '@rswim/domain-platform';
+import {
+  listPlans,
+  listSchools,
+  listSchoolSetups,
+  standingOrderState,
+} from '@rswim/domain-platform';
 import { recentSupportVisits } from '@rswim/domain-platform/support';
 import {
   Avatar,
@@ -31,6 +36,11 @@ const STATUS_TONE = {
   cancelled: 'warn',
 } as const;
 
+const SETUP_TONE = { done: 'ok', partial: 'warn', todo: 'neutral' } as const;
+
+/** What a new school's owner is asked to send us (the same list as her onboarding page). */
+const SETUP_REQUEST_ITEMS = ['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8'] as const;
+
 /** The platform console: every school, its plan, usage and billing, and the monthly billing run. */
 export default async function PlatformHome({
   searchParams,
@@ -42,10 +52,15 @@ export default async function PlatformHome({
   const { support } = await searchParams;
   const tEnum = await getTranslations('enums');
   const locale = (await getLocale()) === 'en' ? 'en' : 'he';
-  const { schools, plans } = await withSignedIn(
-    async (tx) => ({ schools: await listSchools(tx), plans: await listPlans(tx) }),
+  const { schools, plans, setups } = await withSignedIn(
+    async (tx) => ({
+      schools: await listSchools(tx),
+      plans: await listPlans(tx),
+      setups: await listSchoolSetups(tx),
+    }),
     { platform: true },
   );
+  const requestItems = SETUP_REQUEST_ITEMS.map((i) => `• ${t(`setup.items.${i}`)}`).join('\n');
   const visits = await recentSupportVisits(db());
   const planOptions = plans.map((p) => ({
     value: p.code,
@@ -168,6 +183,54 @@ export default async function PlatformHome({
                 <p className="mt-2 text-sm" data-testid="school-usage">
                   {t('usage', { students: s.students, staff: s.staff, venues: s.venues })}
                 </p>
+                {(() => {
+                  const setup = setups.get(s.organizationId);
+                  if (!setup) return null;
+                  const mail = setup.ownerEmail
+                    ? `mailto:${setup.ownerEmail}?subject=${encodeURIComponent(
+                        t('setup.subject', { school: s.name }),
+                      )}&body=${encodeURIComponent(`${t('setup.body')}${requestItems}`)}`
+                    : null;
+                  return (
+                    <details
+                      className="mt-2 rounded-xl border border-line/70 px-3 py-2"
+                      data-testid="school-setup"
+                      data-done={setup.done}
+                    >
+                      <summary className="cursor-pointer text-sm font-medium">
+                        {t('setup.title', { done: setup.done, total: setup.total })}
+                        {' · '}
+                        <span className="text-ink-muted">
+                          {setup.next
+                            ? t('setup.next', { step: t(`setup.steps.${setup.next}`) })
+                            : t('setup.complete')}
+                        </span>
+                      </summary>
+                      <ol className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+                        {setup.steps.map((x) => (
+                          <li
+                            key={x.step}
+                            className="flex items-center gap-2"
+                            data-testid={`setup-${x.step}`}
+                            data-state={x.state}
+                          >
+                            <Badge tone={SETUP_TONE[x.state]}>{t(`setup.state.${x.state}`)}</Badge>
+                            {t(`setup.steps.${x.step}`)}
+                          </li>
+                        ))}
+                      </ol>
+                      {mail && setup.next ? (
+                        <a
+                          href={mail}
+                          className="mt-2 inline-block text-sm font-medium text-brand-ink underline"
+                          data-testid="setup-send-list"
+                        >
+                          {t('setup.sendList')}
+                        </a>
+                      ) : null}
+                    </details>
+                  );
+                })()}
                 <p className="text-sm text-ink-muted">
                   {s.status === 'trialing' && s.trialEndsOn
                     ? `${t('trialEnds', { date: dmy(s.trialEndsOn) })} · `

@@ -14,6 +14,7 @@ import {
   PLAN_FEATURES,
   PRODUCT,
   SWIM_STARTER_CATALOG,
+  SWIM_STARTER_HEALTH_FORM,
   TemplateKind,
   type PlanFeature,
   type SubscriptionStatus,
@@ -45,6 +46,8 @@ import {
   normalizeHost,
   retryDue,
   onboardingChecklist,
+  setupProgress,
+  type SchoolSetupFacts,
   standingOrderState,
   parseTemplate,
   planChangeCheck,
@@ -70,6 +73,7 @@ const {
   priceLists,
   messageTemplates,
   policySets,
+  formTemplates,
 } = schema;
 
 const rows = async <T>(tx: Tx, q: ReturnType<typeof sql>) =>
@@ -281,10 +285,11 @@ export async function provisionSchool(tx: Tx, ctx: ServiceContext) {
     return;
   }
   const today = await todayIL(tx);
-  const [has] = await rows<{ versions: number; programs: number; lists: number }>(
+  const [has] = await rows<{ versions: number; programs: number; lists: number; health: number }>(
     tx,
     sql`select (select count(*)::int from policy_sets) versions, (select count(*)::int from programs) programs,
-               (select count(*)::int from price_lists) lists`,
+               (select count(*)::int from price_lists) lists,
+               (select count(*)::int from form_templates where kind = 'health_declaration') health`,
   );
   if (!has?.versions) {
     await installRegulations(tx, ctx, { rules: DEFAULT_ORG_RULES }, STARTER_KIT_NAME, today);
@@ -297,6 +302,20 @@ export async function provisionSchool(tx: Tx, ctx: ServiceContext) {
       STARTER_KIT_NAME,
       today,
     );
+  }
+  if (!has?.health) {
+    // Published at once, so parents are asked to sign it from their first visit; the owner edits a new version.
+    await tx.insert(formTemplates).values({
+      organizationId: ctx.orgId,
+      kind: 'health_declaration',
+      version: 1,
+      title: SWIM_STARTER_HEALTH_FORM.title,
+      body: SWIM_STARTER_HEALTH_FORM.body,
+      questions: SWIM_STARTER_HEALTH_FORM.questions.map((he, i) => ({ code: `q${i + 1}`, he })),
+      effectiveFrom: today,
+      publishedAt: new Date(),
+      createdBy: ctx.userId,
+    });
   }
 }
 
@@ -1016,6 +1035,38 @@ export async function listSchools(tx: Tx): Promise<SchoolRow[]> {
     standingOrderReportedOn:
       subOf.get(r.organization_id as string)?.standingOrderReportedOn ?? null,
   }));
+}
+
+/** Each school's setup progress for the platform console (platform admins only), keyed by organization. */
+export async function listSchoolSetups(tx: Tx) {
+  const list = await rows<Record<string, unknown>>(
+    tx,
+    sql`select * from public.platform_school_setup()`,
+  );
+  const n = (v: unknown) => Number(v ?? 0);
+  return new Map(
+    list.map((r) => {
+      const facts: SchoolSetupFacts = {
+        households: n(r.households),
+        groups: n(r.class_groups),
+        placed: n(r.placed),
+        publishedPriceLists: n(r.price_lists),
+        healthForm: r.health_form === true,
+        instructors: n(r.instructors),
+        pendingInvites: n(r.pending_invites),
+        payments: r.payments as SchoolSetupFacts['payments'],
+        whatsapp: r.whatsapp === true,
+        bot: (r.bot_mode as SchoolSetupFacts['bot']) ?? null,
+        optedIn: n(r.opted_in),
+        parents: n(r.parents),
+        subscription: r.subscription as SchoolSetupFacts['subscription'],
+      };
+      return [
+        r.organization_id as string,
+        { ownerEmail: (r.owner_email as string | null) ?? null, ...setupProgress(facts) },
+      ] as const;
+    }),
+  );
 }
 
 export const SchoolUpdateInput = z.object({

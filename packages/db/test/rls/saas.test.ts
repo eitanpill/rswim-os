@@ -314,6 +314,9 @@ describe('the platform console', () => {
       expect(await pgCode(run(`select * from public.platform_schools()`))).toBe(
         'common.errors.forbidden',
       );
+      expect(await pgCode(run(`select * from public.platform_school_setup()`))).toBe(
+        'common.errors.forbidden',
+      );
       expect(await pgCode(run(`select public.platform_request_billing('2026-11-01')`))).toBe(
         'common.errors.forbidden',
       );
@@ -327,6 +330,12 @@ describe('the platform console', () => {
         students: '2',
       });
       expect(rows.find((r) => r.slug === 'saas-b')).toMatchObject({ plan_code: null });
+      const setup = await run<{ organization_id: string; households: string; payments: string }>(
+        `select organization_id, households, payments from public.platform_school_setup()`,
+      );
+      expect(setup.find((r) => r.organization_id === A.orgId)).toMatchObject({
+        payments: 'none',
+      });
       expect(await pgCode(run(`select public.platform_request_billing('2026-11-02')`))).toBe(
         'platform.errors.period',
       );
