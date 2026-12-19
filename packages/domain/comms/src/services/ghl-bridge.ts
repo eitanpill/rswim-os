@@ -33,6 +33,7 @@ import { senderOf } from '@rswim/domain-people';
 import type { GhlBridgeClient, GhlSurvey } from '@rswim/integrations';
 import {
   ghlFieldKey,
+  GHL_TEMPLATE_FIELD,
   ghlPullPlan,
   ghlTemplateLinks,
   ghlTemplateName,
@@ -358,16 +359,22 @@ export async function linkGhlTemplates(
     ]);
     // Free text is what a person or a bot writes inside a conversation: it never goes as a template.
     const active = ours.filter((t) => t.active && t.key !== 'free_text');
-    out.missing = active
+    // GHL's public API lists no WhatsApp templates (seen on a live sub-account 2026-12-19): with none listed we can't
+    // tell what is missing, and sending goes through the setup's workflow by name anyway (`GhlMessagingProvider`).
+    out.missing = (theirs.length ? active : [])
       .filter((t) => !tied.has(t.id))
       .map((t) => ghlTemplateName(t.key, t.locale === 'en' ? 'en' : 'he'))
       .sort();
     const fields = [
       ...new Set(
         // Every active message's, before its template is pasted: the setup picks them in GHL's template editor.
-        active
-          .flatMap((t) => templateVariables(t.body).filter((v) => v !== 'school_name'))
-          .map(ghlFieldKey),
+        [
+          ...active
+            .flatMap((t) => templateVariables(t.body).filter((v) => v !== 'school_name'))
+            .map(ghlFieldKey),
+          // The name of the template the setup's workflow sends.
+          GHL_TEMPLATE_FIELD,
+        ],
       ),
     ].sort();
     if (fields.length) out.fieldsAdded = await client.ensureContactFields(fields);

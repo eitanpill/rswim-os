@@ -124,5 +124,21 @@ every other value as the contact field `{{contact.aqua_<variable>}}`). The worke
 (`GET /locations/{id}/templates?type=whatsapp`, scope `locations/templates.readonly`) after a passed check and every hour
 (`comms-ghl-template-links`), ties each message to the one named for it (a message tied by hand keeps its own), creates
 the contact fields (`locations/customFields.write`) and keeps what it found in `ghl_connections.template_links`; the
-WhatsApp page lists the names still missing. Sending such a message writes its values on the contact first
-(`customFields` on `/contacts/upsert`), then sends the template by id. Not yet exercised against a live sub-account.
+WhatsApp page lists the names still missing (only when GHL lists any templates at all).
+
+**Sending (2026-12-19): through a workflow.** On Reut's live sub-account GHL's template list answered empty while four
+templates were Active, and `POST /conversations/messages` with `templateId` = the name answered 422 "Template not
+found". The public API cannot send a WhatsApp template. So outside the 24-hour window the sender writes the values on the
+contact's `aqua_<variable>` fields and the template's name on `aqua_template` (`/contacts/upsert`), then
+`DELETE /contacts/{id}/tags` and `POST /contacts/{id}/tags` with `aqua_send`. The setup builds one workflow per
+sub-account:
+
+1. Trigger: Contact Tag added, tag `aqua_send`.
+2. If/Else on the contact field `aqua_template`: one branch per template name (`aqua_lesson_reminder_he`, ...), each with
+   the action Send WhatsApp → that template (its variables already point at `{{contact.aqua_<variable>}}`).
+3. After the branches: Remove contact tag `aqua_send`.
+
+Inside the window (someone wrote in the last 24 hours) a message still goes as free text on `/conversations/messages`.
+The message log keeps `ghl-workflow:<contactId>:...` as the provider id: delivery is GHL's (its conversation shows it).
+Two template messages to the same contact within seconds could race on `aqua_template`; the dispatcher sends one
+message per contact rarely enough that this is accepted for now.
