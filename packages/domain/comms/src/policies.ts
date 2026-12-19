@@ -389,6 +389,15 @@ export function ghlTemplateName(key: string, locale: 'he' | 'en'): string {
   return `aqua_${key}_${locale}`;
 }
 
+/**
+ * GHL's public API cannot send a WhatsApp template (it neither lists them nor takes one by name). So a message that
+ * needs one is handed to a workflow our setup builds in each sub-account: the contact's `aqua_template` field names the
+ * template and the tag `aqua_send` starts the workflow, which sends that template (its values from the contact's
+ * `aqua_*` fields) and takes the tag off.
+ */
+export const GHL_TEMPLATE_FIELD = 'aqua_template';
+export const GHL_SEND_TAG = 'aqua_send';
+
 /** The contact field (its key in GHL, under `contact.`) that carries one of our variables. */
 export function ghlFieldKey(variable: string): string {
   return `${GHL_FIELD_PREFIX}${variable}`;

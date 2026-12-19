@@ -21,6 +21,7 @@ import {
   type BotSettingsRow,
   type CommsRules,
   ghlFieldValues,
+  ghlTemplateName,
 } from '../policies';
 import { ensureCommsDefaults, templateFor } from './templates';
 
@@ -342,10 +343,14 @@ export async function dispatchDue(
           locale,
           ...(shape.kind === 'template'
             ? { template: { id: shape.name, variables: {}, values: shape.values } }
-            : !provider.window && template?.ghlTemplateId
+            : // Through GHL, outside the 24-hour window: GHL's workflow sends the template named for this message.
+              !provider.window &&
+                template &&
+                m.templateKey !== 'free_text' &&
+                !windowOpen(lastIn.get(m.toPhoneE164 as string) ?? null, now)
               ? {
                   template: {
-                    id: template.ghlTemplateId,
+                    id: ghlTemplateName(m.templateKey as string, locale),
                     variables: ghlFieldValues(
                       template.body,
                       (m.vars as Record<string, unknown> | null) ?? null,

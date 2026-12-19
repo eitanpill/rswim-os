@@ -439,4 +439,12 @@ describe('WhatsApp templates through GHL (2026-12-18)', () => {
     });
     expect(await tied()).toMatchObject({ trial_confirmation_he: 'g-trial' });
   });
+
+  it('says nothing is missing when GHL lists no templates, and makes the field the workflow reads the name from', async () => {
+    const empty = new FakeGhlBridgeClient(LOCATION);
+    empty.templates = [];
+    const r = await link(empty);
+    expect(r).toMatchObject({ found: 0, linked: 0, missing: [], error: null });
+    expect(empty.fields.has('aqua_template')).toBe(true);
+  });
 });

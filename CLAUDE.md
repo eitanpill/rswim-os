@@ -296,9 +296,12 @@ conversation from GHL's API with the school's token, brings new WhatsApp message
 someone else wrote in GHL (`ghl.foreign`; in live mode they hold the conversation). Sending goes through GHL with the same
 token. A new bridge is in shadow mode: bot answers are `suggested` messages the office sends or drops on the conversations
 screen, and brain actions from WhatsApp wait (`waitReason: 'shadow'`). `RSWIM_GHL_FAKE=1` reads an in-memory sub-account.
-Templates through GHL: our setup pastes them in the sub-account named `aqua_<key>_<locale>` (`ghlTemplateDraft`); the
-worker (`linkGhlTemplates`, `comms-ghl-template-links` hourly and after a check) ties each message to its own and creates
-the contact fields `aqua_<variable>` that carry its values, which the GHL sender writes on the contact before sending.
+Templates through GHL: our setup pastes them in the sub-account named `aqua_<key>_<locale>` (`ghlTemplateDraft`) and
+builds one workflow (trigger: tag `aqua_send` added; a branch per value of the contact field `aqua_template` sends that
+template; then removes the tag), because GHL's public API can neither list nor send WhatsApp templates (tried live
+2026-12-19). Outside the 24-hour window the GHL sender writes the values on the contact's `aqua_<variable>` fields and
+the template's name on `aqua_template`, then takes `aqua_send` off and puts it on. The worker (`linkGhlTemplates`,
+`comms-ghl-template-links` hourly and after a check) creates those contact fields.
 
 Lodging (`docs/LODGING.md`, optional per business, `@rswim/domain-lodging`): rooms by kind with beds and private or shared
 facilities, stays (dorms by the bed, overlaps refused in the database), `/admin/lodging` and `/dive/lodging` (today,
