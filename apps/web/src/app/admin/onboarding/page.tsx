@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { myBranding, onboardingStatus, type OnboardingStep } from '@rswim/domain-platform';
+import { onboardingStatus, type OnboardingStep } from '@rswim/domain-platform';
 import { Badge, Card, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 
@@ -14,18 +14,13 @@ const HREF: Record<OnboardingStep, string> = {
   staff: '/admin/staff',
 };
 
-/** What the owner sends us for the free setup (the same list the platform console emails her). */
+/** What the owner uploads for the free setup, sorted by the import brain (the same list the console emails her). */
 const SETUP_REQUEST_ITEMS = ['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8'] as const;
 
 /** A new school's first steps, ticked off from what it already has (nothing to mark by hand). */
 export default async function OnboardingPage() {
   const t = await getTranslations('platform.onboarding');
-  const { list, school } = await withSession(async (tx) => ({
-    list: await onboardingStatus(tx),
-    school: (await myBranding(tx)).name ?? '',
-  }));
-  // Our team's WhatsApp for the free setup (digits only), when the platform set one.
-  const support = (process.env.RSWIM_SUPPORT_WHATSAPP ?? '').replace(/\D/g, '');
+  const list = await withSession((tx) => onboardingStatus(tx));
   return (
     <>
       <PageHeader
@@ -51,17 +46,6 @@ export default async function OnboardingPage() {
           >
             {t('ourSetup.upload')}
           </Link>
-          {support ? (
-            <a
-              href={`https://wa.me/${support}?text=${encodeURIComponent(t('ourSetup.whatsappText', { school }))}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="our-setup-whatsapp"
-              className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold hover:border-brand-500"
-            >
-              {t('ourSetup.whatsapp')}
-            </a>
-          ) : null}
         </div>
       </Card>
       <ol className="flex flex-col gap-3">

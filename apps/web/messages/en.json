@@ -978,20 +978,18 @@
       },
       "ourSetup": {
         "title": "We set you up, free",
-        "hint": "Send us what you have and we put it all in for you: families, groups, instructors, payments and WhatsApp. What to send:",
+        "hint": "Upload what you have here, as it is, and the brain sorts it all: families, children, groups and instructors. We finish payments and WhatsApp with you. What to upload:",
         "items": {
           "i1": "Your list of children and parents, any file you have (Excel, Google Sheets or an export from your old system), as it is. Best: each child with day, hour, pool and instructor",
-          "i2": "If you work with GHL: we connect it together",
+          "i2": "If you work with GHL: connect it on the connections screen and the brain imports from it",
           "i3": "Name and phone or email of each instructor",
           "i4": "Your price list: each subscription and its price",
-          "i5": "Which payment processor you use, and its codes (Grow: user id, payment page code and Bit page code)",
+          "i5": "Which payment processor you use (Grow: user id, payment page code and Bit page code); we connect it together",
           "i6": "The list of existing standing orders from your processor, if any",
           "i7": "Which WhatsApp number you talk to parents from",
           "i8": "When you want parents to start using the app"
         },
-        "upload": "Upload files now",
-        "whatsapp": "Send to us on WhatsApp",
-        "whatsappText": "Hi, I opened {school} on Aqua Swim and would like the setup. Here is what I have:"
+        "upload": "Upload the files"
       }
     },
     "signup": {
@@ -1108,15 +1106,15 @@
           "partial": "Started",
           "todo": "Not yet"
         },
-        "sendList": "Email the owner what to send us",
-        "subject": "Setting up {school} on Aqua Swim: what to send us",
-        "body": "Hi,\nThanks for joining Aqua Swim! The setup is on us, free. So we can put everything in for you, reply to this email with what you have:\n",
+        "sendList": "Email the owner what to upload",
+        "subject": "Setting up {school} on Aqua Swim: what to upload",
+        "body": "Hi,\nThanks for joining Aqua Swim! The setup is on us, free. Upload what you have in the app, under \"Import from your old system\", as it is, and the brain sorts it all:\n",
         "items": {
           "i1": "Your list of children and parents, any file you have (Excel, Google Sheets or an export from your old system), as it is. Best: each child with day, hour, pool and instructor",
-          "i2": "If you work with GHL: we connect it together",
+          "i2": "If you work with GHL: connect it on the connections screen and the brain imports from it",
           "i3": "Name and phone or email of each instructor",
           "i4": "Your price list: each subscription and its price",
-          "i5": "Which payment processor you use, and its codes (Grow: user id, payment page code and Bit page code)",
+          "i5": "Which payment processor you use (Grow: user id, payment page code and Bit page code); we connect it together",
           "i6": "The list of existing standing orders from your processor, if any",
           "i7": "Which WhatsApp number you talk to parents from",
           "i8": "When you want parents to start using the app"
