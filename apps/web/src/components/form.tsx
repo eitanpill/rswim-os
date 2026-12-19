@@ -387,3 +387,29 @@ export function ResultValue({
     </div>
   );
 }
+
+/** Ready-to-send messages a successful form returned (WhatsApp and email links), as one-tap buttons. */
+export function ResultSend({ whatsapp, email }: { whatsapp: string; email: string }) {
+  const data = useFormResult().data;
+  const links = [
+    { key: 'whatsapp', href: data?.whatsapp, label: whatsapp },
+    { key: 'email', href: data?.email, label: email },
+  ].filter((l): l is { key: string; href: string; label: string } => Boolean(l.href));
+  if (links.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="result-send">
+      {links.map((l) => (
+        <a
+          key={l.key}
+          href={l.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid={`send-${l.key}`}
+          className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"
+        >
+          {l.label}
+        </a>
+      ))}
+    </div>
+  );
+}

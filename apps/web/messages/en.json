@@ -975,6 +975,23 @@
       "import": {
         "title": "Import from your previous system",
         "hint": "Have your families in Excel? Bring them over in minutes"
+      },
+      "ourSetup": {
+        "title": "We set you up, free",
+        "hint": "Send us what you have and we put it all in for you: families, groups, instructors, payments and WhatsApp. What to send:",
+        "items": {
+          "i1": "Your list of children and parents, any file you have (Excel, Google Sheets or an export from your old system), as it is. Best: each child with day, hour, pool and instructor",
+          "i2": "If you work with GHL: we connect it together",
+          "i3": "Name and phone or email of each instructor",
+          "i4": "Your price list: each subscription and its price",
+          "i5": "Which payment processor you use, and its codes (Grow: user id, payment page code and Bit page code)",
+          "i6": "The list of existing standing orders from your processor, if any",
+          "i7": "Which WhatsApp number you talk to parents from",
+          "i8": "When you want parents to start using the app"
+        },
+        "upload": "Upload files now",
+        "whatsapp": "Send to us on WhatsApp",
+        "whatsappText": "Hi, I opened {school} on Aqua Swim and would like the setup. Here is what I have:"
       }
     },
     "signup": {
@@ -1068,6 +1085,42 @@
         "confirmWithOld": "Did you check in Morning that the {plan} standing order is active, and cancel the previous one ({old} plan)?",
         "clear": "Standing order cancelled",
         "clearConfirm": "Mark the standing order as not active? The owner will be asked to set up a new one."
+      },
+      "setup": {
+        "title": "Setup: {done} of {total}",
+        "next": "Next step: {step}",
+        "complete": "Setup complete",
+        "steps": {
+          "signup": "Sign-up",
+          "import": "Families imported",
+          "groups": "Groups and placing",
+          "prices": "Price list published",
+          "health": "Health declaration",
+          "instructors": "Instructors",
+          "payments": "Payments",
+          "whatsapp": "WhatsApp",
+          "bot": "The bot",
+          "parents": "Parents and message consent",
+          "subscription": "Subscription standing order"
+        },
+        "state": {
+          "done": "Done",
+          "partial": "Started",
+          "todo": "Not yet"
+        },
+        "sendList": "Email the owner what to send us",
+        "subject": "Setting up {school} on Aqua Swim: what to send us",
+        "body": "Hi,\nThanks for joining Aqua Swim! The setup is on us, free. So we can put everything in for you, reply to this email with what you have:\n",
+        "items": {
+          "i1": "Your list of children and parents, any file you have (Excel, Google Sheets or an export from your old system), as it is. Best: each child with day, hour, pool and instructor",
+          "i2": "If you work with GHL: we connect it together",
+          "i3": "Name and phone or email of each instructor",
+          "i4": "Your price list: each subscription and its price",
+          "i5": "Which payment processor you use, and its codes (Grow: user id, payment page code and Bit page code)",
+          "i6": "The list of existing standing orders from your processor, if any",
+          "i7": "Which WhatsApp number you talk to parents from",
+          "i8": "When you want parents to start using the app"
+        }
       }
     },
     "review": {
@@ -2325,18 +2378,22 @@
     },
     "invite": {
       "title": "Invite to the system",
-      "hint": "Create a personal link and send it. It's valid for 7 days and shown only once.",
+      "hint": "Enter a phone or email, create a personal link and send it with one tap on WhatsApp or by email. It is valid for 7 days.",
       "role": "Role",
       "staff": "Staff record",
       "noStaff": "None",
       "create": "Create link",
-      "created": "Link created. Copy and send it now.",
+      "created": "Link created. Send it now with one tap.",
       "link": "Invite link",
       "copy": "Copy",
       "accepted": "Accepted",
       "expired": "Expired",
       "pending": "Pending",
-      "revoke": "Revoke"
+      "revoke": "Revoke",
+      "sendWhatsapp": "Send on WhatsApp",
+      "sendEmail": "Send by email",
+      "subject": "Invitation to the {school} team",
+      "message": "Hi! {school} invites you to join the team on the Aqua Swim app. Open the link, sign in with your phone or email, and see your lessons and attendance:\n{link}\nThe link is valid for 7 days."
     }
   },
   "families": {

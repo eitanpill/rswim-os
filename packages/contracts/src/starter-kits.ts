@@ -275,3 +275,23 @@ export const DIVE_STARTER_FORMS: readonly {
   { kind: 'waiver', title: 'כתב ויתור ושחרור מאחריות', body: DIVE_WAIVER_BODY, questions: [] },
   { kind: 'insurance', title: 'עדכון ביטוח צלילה', body: DIVE_INSURANCE_BODY, questions: [] },
 ];
+
+/**
+ * The health declaration a new swim school starts with, published on opening (parents are asked to sign it per
+ * child). The owner edits it on the forms screen as a new version.
+ */
+export const SWIM_STARTER_HEALTH_FORM = {
+  title: 'הצהרת בריאות לשחייה',
+  body: `הצהרת בריאות לפעילות שחייה (נוסח לדוגמה, בית הספר יכול לשנות אותו)
+
+אני, ההורה או האפוטרופוס, מצהיר/ה שמצב בריאותו של הילד/ה מאפשר להשתתף בשיעורי שחייה, ושמסרתי לבית הספר כל מידע רפואי שהמדריך צריך לדעת. אעדכן את בית הספר על כל שינוי במצב הבריאות.
+
+תשובת "כן" לאחת השאלות אינה פוסלת: בית הספר ייצור קשר כדי לבדוק יחד מה נדרש לפני הכניסה למים.`,
+  questions: [
+    'האם יש לילד/ה מחלה או מגבלה רפואית שהמדריך צריך לדעת עליה (למשל אסתמה, סוכרת או מחלת לב)?',
+    'האם היו לילד/ה פרכוסים, אובדן הכרה או עילפונים?',
+    'האם הילד/ה נוטל/ת תרופות קבועות?',
+    'האם יש לילד/ה בעיה באוזניים, פצע פתוח או מחלת עור?',
+    'האם רופא הגביל את הילד/ה מפעילות גופנית או מכניסה למים?',
+  ],
+} as const;

@@ -39,6 +39,7 @@ import {
   myPlanPage,
   onboardingStatus,
   provisionSchool,
+  listSchoolSetups,
   requestBilling,
   reviewTemplate,
   saveBranding,
@@ -133,6 +134,15 @@ describe('a new school', () => {
       ),
     );
     expect(kit.rows[0]).toEqual({ programs: 4, levels: 5, drafts: 1, items: 6, versions: 1 });
+    // The health declaration is published at once, so parents are asked to sign it from their first visit.
+    const health = await owner((tx) =>
+      tx.execute<{ n: number; published: boolean; questions: number }>(
+        sql`select count(*)::int n, bool_and(published_at is not null) published,
+                   max(jsonb_array_length(questions))::int questions
+              from form_templates where kind = 'health_declaration'`,
+      ),
+    );
+    expect(health.rows[0]).toEqual({ n: 1, published: true, questions: 5 });
     // Opening it again adds nothing twice.
     await owner((tx) => provisionSchool(tx, ctx()));
     const again = await owner((tx) =>
@@ -141,6 +151,13 @@ describe('a new school', () => {
       ),
     );
     expect(again.rows[0]).toEqual({ programs: 4, versions: 1 });
+    expect(
+      (
+        await owner((tx) =>
+          tx.execute<{ n: number }>(sql`select count(*)::int n from form_templates`),
+        )
+      ).rows[0],
+    ).toEqual({ n: 1 });
     // The demo school sees nothing of it.
     expect(
       await asUser(t.db, { sub: PERSONAS.owner.userId, org_id: DEMO_ORG.id }, (tx) =>
@@ -444,6 +461,16 @@ describe('platform billing', () => {
     ).toBe('platform.errors.tooBigForPlan');
     expect(await admin((tx) => requestBilling(tx, '2027-01-01'))).toBeGreaterThanOrEqual(3);
     expect(await code(owner((tx) => listSchools(tx)))).toBe('common.errors.forbidden');
+    // The setup our team runs: ticked off from what the school has, with its owner's email for the request list.
+    const setup = (await admin((tx) => listSchoolSetups(tx))).get(orgId);
+    expect(setup).toMatchObject({ total: 11 });
+    expect(setup?.ownerEmail).toContain('@');
+    expect(Object.fromEntries(setup!.steps.map((x) => [x.step, x.state]))).toMatchObject({
+      signup: 'done',
+      health: 'done',
+      payments: 'todo',
+    });
+    expect(await code(owner((tx) => listSchoolSetups(tx)))).toBe('common.errors.forbidden');
   });
 
   it('turns an option kept for one business (the GHL bridge) on and off for that school alone', async () => {

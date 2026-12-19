@@ -6,6 +6,7 @@ import {
   ActionButton,
   ActionForm,
   Field,
+  ResultSend,
   ResultValue,
   SelectField,
   SubmitButton,
@@ -118,6 +119,7 @@ export default async function StaffPage() {
                 <Field name="phoneE164" label={t('form.phone')} type="tel" dir="ltr" />
               </div>
               <ResultValue field="link" label={t('invite.link')} copy={t('invite.copy')} />
+              <ResultSend whatsapp={t('invite.sendWhatsapp')} email={t('invite.sendEmail')} />
               <div>
                 <SubmitButton>{t('invite.create')}</SubmitButton>
               </div>
