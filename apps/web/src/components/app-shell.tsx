@@ -87,7 +87,7 @@ export async function AppShell({
             >
               {[session.displayName, session.role ? t(`role.${session.role}`) : null]
                 .filter(Boolean)
-                .join(' · ')}
+                .join(' · ') || t('myAccount')}
             </Link>
           </div>
         </div>
