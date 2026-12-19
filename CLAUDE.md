@@ -316,7 +316,7 @@ a link for what is owed; the lead bot answers availability with `lodging_availab
 (brain kind `book_lodging`, run by the module's handler from `registerActionHandler`: the room held and the deposit link
 sent to the lead).
 
-Setup by our team: `/platform` shows each school's setup (`platform_school_setup()`, `setupProgress` in `@rswim/domain-platform`, eleven steps ticked from what it has) and a mail to its owner listing what to send us; `/admin/onboarding` shows her the same list (WhatsApp to our team with `RSWIM_SUPPORT_WHATSAPP`). A new swim school's starter kit publishes a sample health declaration (`SWIM_STARTER_HEALTH_FORM`).
+Setup by our team: `/platform` shows each school's setup (`platform_school_setup()`, `setupProgress` in `@rswim/domain-platform`, eleven steps ticked from what it has) and a mail to its owner listing what to upload; `/admin/onboarding` shows her the same list with the way to the import, where the brain sorts her files. A new swim school's starter kit publishes a sample health declaration (`SWIM_STARTER_HEALTH_FORM`).
 
 Support access (`docs/PLATFORM-SUPPORT.md`): on `/platform` each school has "enter the school"; the platform admin works
 in it as owner (a visit-long owner membership, `@rswim/domain-platform/support`, table `platform_support_sessions`)
