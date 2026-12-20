@@ -9,6 +9,7 @@ import {
   runGhlBridgeCheck,
   runGhlBridgePull,
 } from '@rswim/domain-comms';
+import { requestWhatsappScan } from '@rswim/domain-imports';
 import { consumeOnce } from '@rswim/domain-core/worker';
 import { getDb, inngest } from '../client';
 import { ghlBridgeFor } from '../ghl';
@@ -34,6 +35,8 @@ export const commsGhlBridgeCheck = inngest.createFunction(
           return;
         }
         const outcome = await runGhlBridgeCheck(tx, own.bridge, own.client);
+        // The first passed check starts the WhatsApp scan at setup (once per business; later scans the owner asks for).
+        if (outcome === 'ok') await requestWhatsappScan(tx, sys(envelope), { auto: true });
         // A passed check also ties the messages to the WhatsApp templates our setup pasted into the sub-account.
         result =
           outcome === 'ok' && own.bridge.whatsapp

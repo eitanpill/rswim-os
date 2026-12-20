@@ -1331,7 +1331,9 @@
         "insights": "Morning insight notes",
         "import_columns": "Import column matching",
         "import_contacts": "Sorting GHL contacts on import",
-        "import_sheets": "Reading files in the smart import"
+        "import_sheets": "Reading files in the smart import",
+        "whatsapp_scan": "Scanning WhatsApp at setup",
+        "whatsapp_faq": "Sorting the answers from WhatsApp"
       },
       "nothingYet": "No AI use yet this month.",
       "hint": "An AI action is any piece of AI work: a copilot or parents' bot answer, sorting a message, a morning insight note or matching an import's columns. The allowance is part of the plan's price and resets on the 1st of each month."
@@ -3721,7 +3723,9 @@
       "actionsJournal": "(in the brain's journal)",
       "newCustomer": "New customer: {name}",
       "leadsOn": "Also answers new customers",
-      "leadsOff": "Doesn't answer new customers"
+      "leadsOff": "Doesn't answer new customers",
+      "fromWhatsapp": "Read from your WhatsApp",
+      "approveAll": "Approve all suggestions"
     },
     "log": {
       "title": "Message log",
@@ -8344,5 +8348,27 @@
       "visitOpen": "From {from}, still inside",
       "hint": "Every change saved during the visit is logged. Didn't ask for help? Write to us right away."
     }
+  },
+  "whatsappScan": {
+    "errors": {
+      "running": "The scan is already running. It takes a few minutes."
+    },
+    "title": "Scanning your WhatsApp",
+    "hint": "The brain reads your WhatsApp chats and prepares two things for your approval: the children who attend today with their groups, and the answers you give parents again and again (prices, pools, cancellations, make-ups), so the bot answers like you. Nothing goes in and no message goes out before you approve.",
+    "start": "Scan my WhatsApp",
+    "again": "Scan again",
+    "started": "The scan started. It takes a few minutes; you can close this screen.",
+    "running": "Reading your chats… this takes a few minutes.",
+    "done": "Read {read} chats. Found {rows} children who attend today in {groups} groups, and {answers} new answers for the bot.",
+    "more": "{noSlot} more children without a regular hour in the chat and {leads} interested families were left out.",
+    "reviewRoster": "Review and approve the children",
+    "reviewAnswers": "Review and approve the bot’s answers",
+    "failed": "The scan did not finish: {why}",
+    "why": {
+      "no_whatsapp": "No WhatsApp chats are connected yet. Connect GHL or your number and the scan runs by itself.",
+      "ai_unavailable": "This month’s AI allowance is used up or unavailable.",
+      "other": "A temporary problem. You can try again."
+    },
+    "auto": "Ran by itself when WhatsApp was connected"
   }
 }

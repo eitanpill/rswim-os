@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import { eq, schema, sql, type Db, type Tx } from '@rswim/db';
 import { withOrg } from '@rswim/db/service';
+import { emit } from '@rswim/domain-core';
 import { isPersonalContact } from '@rswim/domain-crm';
 import type { WhatsAppAdmin } from '@rswim/integrations';
 import type { MetaAppSync } from '../policies';
@@ -79,6 +80,9 @@ export async function requestAppSync(
     return 'failed';
   }
 }
+
+/** Chats of the phone app arrived: the worker scans them once they stop coming (the WhatsApp scan at setup). */
+export const WHATSAPP_HISTORY_ARRIVED = 'comms.whatsapp_history_arrived';
 
 export interface AppSyncOutcome {
   history: number;
@@ -173,6 +177,14 @@ export async function ingestAppSync(
             .onConflictDoNothing();
       }
     }
+    const first = part.history[0];
+    if (out.history && first)
+      await emit(tx, {
+        organizationId: orgId,
+        type: WHATSAPP_HISTORY_ARRIVED,
+        payload: { connectionId, lines: out.history },
+        idempotencyKey: `${WHATSAPP_HISTORY_ARRIVED}:${first.id}`,
+      });
     const now = await currentSync(tx, connectionId);
     await patchSync(tx, connectionId, {
       ...(part.historyDeclined.length ? { historyDeclined: true } : {}),
@@ -181,4 +193,57 @@ export async function ingestAppSync(
     });
     return out;
   });
+}
+
+/** One person's chat from the phone app's history, for the WhatsApp scan. */
+export interface HistoryChat {
+  phone: string;
+  /** As the phone saved the contact, or ''. */
+  name: string;
+  /** Oldest first, at most `perChat` of the newest. */
+  messages: { fromBusiness: boolean; text: string; at: Date }[];
+}
+
+/**
+ * The phone app's chats kept at connection (owner only, apart from the inbox), newest chats first: at most `max`
+ * chats and `perChat` messages of each. Personal contacts were never kept.
+ */
+export async function historyChats(
+  tx: Tx,
+  opts: { max: number; perChat: number; phones?: readonly string[] },
+): Promise<HistoryChat[]> {
+  if (opts.phones && opts.phones.length === 0) return [];
+  const only = opts.phones
+    ? sql`where phone_e164 in (${sql.join(
+        opts.phones.map((p) => sql`${p}`),
+        sql`, `,
+      )})`
+    : sql``;
+  const res = await tx.execute<{
+    phone: string;
+    name: string | null;
+    from_business: boolean;
+    body: string;
+    sent_at: Date | string;
+  }>(sql`
+    with chats as (
+      select phone_e164, max(sent_at) as last from whatsapp_history ${only} group by phone_e164
+      order by last desc limit ${opts.max}
+    ), lines as (
+      select h.phone_e164, h.from_business, h.body, h.sent_at, h.external_id,
+             row_number() over (partition by h.phone_e164 order by h.sent_at desc, h.external_id desc) as n
+      from whatsapp_history h join chats c using (phone_e164)
+    )
+    select l.phone_e164 as phone, a.full_name as name, l.from_business, l.body, l.sent_at
+    from lines l join chats c using (phone_e164)
+    left join whatsapp_app_contacts a on a.phone_e164 = l.phone_e164 and not a.removed
+    where l.n <= ${opts.perChat}
+    order by c.last desc, l.phone_e164, l.sent_at, l.external_id`);
+  const out = new Map<string, HistoryChat>();
+  for (const r of res.rows) {
+    let chat = out.get(r.phone);
+    if (!chat) out.set(r.phone, (chat = { phone: r.phone, name: r.name ?? '', messages: [] }));
+    chat.messages.push({ fromBusiness: r.from_business, text: r.body, at: new Date(r.sent_at) });
+  }
+  return [...out.values()];
 }

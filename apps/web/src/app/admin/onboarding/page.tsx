@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { latestWhatsappScan } from '@rswim/domain-imports';
 import { onboardingStatus, type OnboardingStep } from '@rswim/domain-platform';
 import { Badge, Card, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
+import { WhatsappScanCard } from '@/components/whatsapp-scan/card';
 
 const HREF: Record<OnboardingStep, string> = {
   regulations: '/admin/templates',
@@ -20,7 +22,10 @@ const SETUP_REQUEST_ITEMS = ['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8'] as 
 /** A new school's first steps, ticked off from what it already has (nothing to mark by hand). */
 export default async function OnboardingPage() {
   const t = await getTranslations('platform.onboarding');
-  const list = await withSession((tx) => onboardingStatus(tx));
+  const { list, scan } = await withSession(async (tx) => ({
+    list: await onboardingStatus(tx),
+    scan: await latestWhatsappScan(tx),
+  }));
   return (
     <>
       <PageHeader
@@ -48,6 +53,7 @@ export default async function OnboardingPage() {
           </Link>
         </div>
       </Card>
+      <WhatsappScanCard scan={scan} />
       <ol className="flex flex-col gap-3">
         {list.steps.map((s, i) => (
           <li key={s.step}>

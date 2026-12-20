@@ -1198,3 +1198,51 @@ export async function setKnowledgeStatus(
     .returning({ id: botKnowledge.id });
   if (!r.length) throw new DomainError('common.errors.notFound');
 }
+
+/** Every question the knowledge base has, whatever its status (the WhatsApp scan skips them). */
+export async function knowledgeQuestions(tx: Tx): Promise<string[]> {
+  const r = await tx.select({ q: botKnowledge.question }).from(botKnowledge);
+  return r.map((x) => x.q);
+}
+
+const sameQuestion = (q: string) => q.replace(/[\s?!.,״"׳']+/g, ' ').trim();
+
+/**
+ * The answers the WhatsApp scan read from the business's own chats, kept as suggestions for the owner's approval (the
+ * bot never uses a suggestion). A question the knowledge base already has, in any status, is skipped, so a second
+ * scan adds only what is new. Answers how many it added.
+ */
+export async function suggestScannedKnowledge(
+  tx: Tx,
+  ctx: ServiceContext,
+  entries: readonly { question: string; answer: string }[],
+): Promise<number> {
+  const seen = new Set((await knowledgeQuestions(tx)).map(sameQuestion));
+  let added = 0;
+  for (const e of entries) {
+    const question = e.question.trim().slice(0, 500);
+    const answer = e.answer.trim().slice(0, 1000);
+    if (!question || !answer || seen.has(sameQuestion(question))) continue;
+    seen.add(sameQuestion(question));
+    await tx.insert(botKnowledge).values({
+      organizationId: ctx.orgId,
+      question,
+      answer,
+      status: 'suggested',
+      source: 'whatsapp',
+      createdBy: ctx.userId,
+    });
+    added++;
+  }
+  return added;
+}
+
+/** The owner approves every waiting suggestion at once. Answers how many became active. */
+export async function approveAllKnowledge(tx: Tx, ctx: ServiceContext): Promise<number> {
+  const r = await tx
+    .update(botKnowledge)
+    .set({ status: 'active', decidedBy: ctx.userId, decidedAt: new Date() })
+    .where(eq(botKnowledge.status, 'suggested'))
+    .returning({ id: botKnowledge.id });
+  return r.length;
+}

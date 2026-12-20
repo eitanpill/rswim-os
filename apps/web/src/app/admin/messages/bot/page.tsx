@@ -9,7 +9,12 @@ import { withSession } from '@/lib/db';
 import { enumLabel } from '@/lib/options';
 import { ACTION_TONE, agentSummaryText } from '../../brain/summary';
 import { MessagesTabs, when } from '../tabs';
-import { knowledgeStatusAction, reviewBotReplyAction, saveKnowledgeAction } from './actions';
+import {
+  approveAllKnowledgeAction,
+  knowledgeStatusAction,
+  reviewBotReplyAction,
+  saveKnowledgeAction,
+} from './actions';
 import { icons } from '@/components/icons';
 
 /** One entry's form: a new one, an edit, or a learned suggestion approved in the same step. */
@@ -89,6 +94,13 @@ export default async function BotPage() {
         <Card data-testid="bot-suggestions">
           <CardTitle>{t('suggestions', { n: suggestions.length })}</CardTitle>
           <p className="mt-1 text-sm text-ink-muted">{t('suggestionsHint')}</p>
+          {suggestions.length > 1 ? (
+            <div className="mt-3">
+              <ActionButton action={approveAllKnowledgeAction} data-testid="bot-approve-all">
+                {t('approveAll')}
+              </ActionButton>
+            </div>
+          ) : null}
           {suggestions.length === 0 ? (
             <p className="mt-3 text-sm">{t('noSuggestions')}</p>
           ) : (
@@ -99,6 +111,9 @@ export default async function BotPage() {
                   className="rounded-2xl border border-line/70 bg-surface/50 p-3"
                   data-testid="bot-suggestion"
                 >
+                  {s.source === 'whatsapp' ? (
+                    <p className="mb-1 text-xs text-ink-muted">{t('fromWhatsapp')}</p>
+                  ) : null}
                   <KnowledgeForm entry={s} approve />
                   <div className="mt-2">
                     <ActionButton
@@ -245,6 +260,8 @@ export default async function BotPage() {
                   </p>
                   {k.source === 'learned' ? (
                     <p className="mt-1 text-xs text-ink-muted">{t('learned')}</p>
+                  ) : k.source === 'whatsapp' ? (
+                    <p className="mt-1 text-xs text-ink-muted">{t('fromWhatsapp')}</p>
                   ) : null}
                   <details className="mt-2">
                     <summary className="min-h-tap cursor-pointer py-2 text-sm text-brand-ink">

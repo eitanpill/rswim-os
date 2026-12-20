@@ -17,12 +17,14 @@ import { FakeWhatsAppAdmin } from '@rswim/integrations';
 import {
   botSetup,
   connectWhatsAppBySignup,
+  historyChats,
   ingestPlatformPart,
   loadWhatsApp,
   orgOfPhoneNumber,
   runWhatsAppOnboard,
   setBotMode,
   splitByNumber,
+  WHATSAPP_HISTORY_ARRIVED,
   WHATSAPP_ONBOARD_REQUESTED,
   whatsappConnection,
 } from '../src';
@@ -314,6 +316,26 @@ describe('what the phone app hands over (coexistence)', () => {
     ).toMatchObject({ app: { history: 0 } });
     const [row] = await q(`select app_sync from whatsapp_connections`);
     expect(row.app_sync).toMatchObject({ historyLines: 2, historyDeclined: true });
+    // The chats that arrived wake the WhatsApp scan, which reads them back by chat, oldest first.
+    expect(
+      await q(`select payload->>'lines' as lines from outbox where event_type = $1`, [
+        WHATSAPP_HISTORY_ARRIVED,
+      ]),
+    ).toEqual([{ lines: '2' }]);
+    const chats = await system((tx) => historyChats(tx, { max: 10, perChat: 1 }));
+    expect(chats).toEqual([
+      {
+        phone: '+972525550123',
+        name: '',
+        messages: [{ fromBusiness: true, text: '350 לחודש', at: expect.any(Date) }],
+      },
+    ]);
+    expect(
+      (
+        await system((tx) => historyChats(tx, { max: 10, perChat: 5, phones: ['+972525550123'] }))
+      )[0]?.messages.map((m) => m.text),
+    ).toEqual(['כמה עולה מנוי?', '350 לחודש']);
+    expect(await system((tx) => historyChats(tx, { max: 10, perChat: 5, phones: [] }))).toEqual([]);
   });
 
   it('keeps the app contacts, and marks a removed one', async () => {

@@ -31,6 +31,7 @@ import {
 } from './brain';
 import { corePing } from './core-ping';
 import { crmApplyWebhook, crmImportContacts, crmPushGuardian, crmSmartImport } from './crm';
+import { importsWhatsappScan, importsWhatsappScanAuto } from './whatsapp-scan';
 import { outboxRelay } from './outbox-relay';
 import {
   schedulingApplyShiftChange,
@@ -94,6 +95,8 @@ export const functions = [
   crmPushGuardian,
   crmImportContacts,
   crmSmartImport,
+  importsWhatsappScan,
+  importsWhatsappScanAuto,
   crmApplyWebhook,
   schedulingApplyShiftChange,
   schedulingEscalateShiftChanges,
