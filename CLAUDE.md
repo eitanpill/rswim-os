@@ -317,6 +317,15 @@ a link for what is owed; the lead bot answers availability with `lodging_availab
 sent to the lead).
 
 Setup by our team: `/platform` shows each school's setup (`platform_school_setup()`, `setupProgress` in `@rswim/domain-platform`, eleven steps ticked from what it has) and a mail to its owner listing what to upload; `/admin/onboarding` shows her the same list with the way to the import, where the brain sorts her files. A new swim school's starter kit publishes a sample health declaration (`SWIM_STARTER_HEALTH_FORM`).
+The WhatsApp scan (`whatsapp-scan.ts` + `whatsapp-scan-policies.ts` in `@rswim/domain-imports`, worker
+`imports-whatsapp-scan`, `ClaudeWhatsappScanReader` in `whatsapp-scan-ai.ts`, AI features `whatsapp_scan` and
+`whatsapp_faq`): once a school's WhatsApp is connected (its GHL sub-account's first passed check, or the phone app's
+chats arriving, debounced 15 minutes by `imports-whatsapp-scan-auto`) the worker reads up to 1,500 of its newest chats
+(long digit runs and emails masked) and leaves, for the owner's approval only: a smart-import draft of the children who
+attend with a weekly slot (`rosterOfScan`, groups "<day> <HH:MM> <place>") and the business's recurring answers as
+`bot_knowledge` suggestions with source `whatsapp` (`suggestScannedKnowledge`, "approve all" on the bot screen). It
+starts by itself once per business; the owner scans again from `/admin/onboarding` (`import_runs` provider `whatsapp`,
+kind `scan`). Nothing is sent to anyone.
 
 Support access (`docs/PLATFORM-SUPPORT.md`): on `/platform` each school has "enter the school"; the platform admin works
 in it as owner (a visit-long owner membership, `@rswim/domain-platform/support`, table `platform_support_sessions`)

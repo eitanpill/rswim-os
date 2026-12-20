@@ -813,6 +813,13 @@
       "when": 1797289411967,
       "tag": "0115_school_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797375811967,
+      "tag": "0116_whatsapp_scan",
+      "breakpoints": true
     }
   ]
 }
