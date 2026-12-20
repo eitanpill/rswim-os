@@ -249,7 +249,8 @@ async function contextsFor(tx: Tx, run: SmartRun) {
         k,
         {
           ...ctx,
-          families: await existingFamilies(tx, Boolean(run.syncOf)),
+          // Each child's groups today: a sheet read again moves them, a first file seats those in none (`joins`).
+          families: await existingFamilies(tx, true),
           keepApart: new Set(run.keepApart),
           moves: Boolean(run.syncOf),
         },
@@ -481,6 +482,11 @@ export async function commitSmartImport(
           if (id) move.to.groupId = id;
           else move.off = true;
         }
+        fam.joins = fam.joins?.flatMap((j) => {
+          if (!j.groupId.startsWith('new:')) return [j];
+          const id = opened.ids.get(j.groupId);
+          return id ? [{ ...j, groupId: id }] : [];
+        });
         for (const child of fam.children) {
           child.alsoGroups = child.alsoGroups?.flatMap((g) => {
             if (!g.groupId.startsWith('new:')) return [g];

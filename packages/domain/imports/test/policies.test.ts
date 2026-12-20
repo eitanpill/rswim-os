@@ -733,6 +733,33 @@ describe('a sheet read again moves a child who changed group (stage ב׳ 4)', ()
     expect(plan.issues.some((i) => i.code === 'groupMoved')).toBe(false);
   });
 
+  it('seats a child in no group on a first file, and shows a child in another group', () => {
+    const plan = read({ moves: false });
+    expect(plan.families[0]?.joins).toEqual([
+      { row: 6, studentId: 'st-4', firstName: 'טל', groupId: 'grp-2', groupName: 'כרישים ב' },
+    ]);
+    const codes = plan.issues
+      .filter((i) => i.code === 'groupMoved' || i.code === 'groupDiffers')
+      .map((i) => `${i.row}:${i.code}:${i.value}`);
+    expect(codes).toEqual(['2:groupDiffers:רוני', '4:groupDiffers:נוי']);
+  });
+
+  it('asks to open a group a first file names for a child already in the system', () => {
+    const plan = planImport(
+      'families',
+      [['טל גל', 'מיכל גל', '0507100001', 'שלישי 17:00 אפרת']],
+      mapping,
+      ctx({
+        phones: new Set(['+972507100001']),
+        groups,
+        families: new Map([['+972507100001', family]]),
+      }),
+    );
+    expect(
+      plan.issues.some((i) => i.code === 'unknownGroup' && i.value === 'שלישי 17:00 אפרת'),
+    ).toBe(true);
+  });
+
   it('moves nobody on a first read', () => {
     expect(read({ moves: false }).families[0]?.moves).toBeUndefined();
     expect(
