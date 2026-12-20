@@ -345,6 +345,20 @@ export interface PlannedFamily {
   notes: string | null;
   /** Children already in the family who move to another group (a sheet read again). */
   moves?: GroupMove[];
+  /** Children already in the family, in no group today, whom the file places in a group (`GroupJoin`). */
+  joins?: GroupJoin[];
+}
+
+/**
+ * A child already in the system (brought in before, from GHL say) whom a first file places in a group, while it is in
+ * no group today: it takes that seat on saving. A child already in another group is only reported (`groupDiffers`).
+ */
+export interface GroupJoin {
+  row: number;
+  studentId: string;
+  firstName: string;
+  groupId: string;
+  groupName: string;
 }
 
 export interface PlannedPerson {
@@ -509,7 +523,9 @@ function planFamilies(
     if (!childName.first) return;
     const first = normalizeHeader(childName.first);
     if (fam.known.has(first)) {
-      const group = ctx.moves && c.group ? ctx.groups.get(normalizeHeader(c.group)) : undefined;
+      const group = c.group ? ctx.groups.get(normalizeHeader(c.group)) : undefined;
+      // A first file that names a group the school does not have yet: open it for this child too (`joins`).
+      if (c.group && !group && !ctx.moves) warn('unknownGroup', c.group);
       if (group) {
         fam.sheetGroups ??= new Map();
         const seen = fam.sheetGroups.get(first) ?? [];
@@ -697,7 +713,8 @@ function planFamilies(
   }
 
   for (const fam of families) {
-    planMoves(fam, apart, issues);
+    if (ctx.moves) planMoves(fam, apart, issues);
+    else planJoins(fam, issues);
     const distinct = [...new Set(fam.balances)];
     fam.balanceAgorot = distinct.reduce((a, b) => a + b, 0);
     if (distinct.length > 1) {
@@ -743,6 +760,31 @@ function planMoves(fam: Family, apart: ReadonlySet<string>, issues: Issue[]) {
       to: { groupId: to.groupId, groupName: to.groupName },
     });
     if (!off) issues.push({ row: at.row, code: 'groupMoved', severity: 'warning', value: at.name });
+  }
+}
+
+/** A first file: a child already in the family and in no group today joins the groups the file names for it. */
+function planJoins(fam: Family, issues: Issue[]) {
+  for (const [first, seen] of fam.sheetGroups ?? []) {
+    const seat = fam.seats?.[first];
+    if (!seat) continue;
+    const sheet = [...new Map(seen.map((g) => [g.groupId, g])).values()];
+    const now = seat.groups;
+    if (sheet.every((g) => now.some((o) => o.id === g.groupId))) continue;
+    if (now.length > 0) {
+      const at = seen[0] as (typeof seen)[number];
+      issues.push({ row: at.row, code: 'groupDiffers', severity: 'warning', value: at.name });
+      continue;
+    }
+    for (const g of sheet) {
+      (fam.joins ??= []).push({
+        row: g.row,
+        studentId: seat.studentId,
+        firstName: g.name,
+        groupId: g.groupId,
+        groupName: g.groupName,
+      });
+    }
   }
 }
 
