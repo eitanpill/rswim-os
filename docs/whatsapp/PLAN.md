@@ -261,7 +261,7 @@ Pit, 2026-12-15: a business with no GHL connects its own WhatsApp with one butto
   Configurations, `META_WEBHOOK_VERIFY_TOKEN`) must be a Tech Provider: business verification, then app review for
   advanced access to `whatsapp_business_messaging` and `whatsapp_business_management`. Until then only people with a
   role on the app can finish the flow. `META_APP_ID` must be there at build time too (the content policy lets Meta's
-  SDK in only then).
+  SDK in only then; `turbo.json` passes it to the build, since Turborepo hides undeclared variables from a task).
 - The owner's WhatsApp page shows "חברו את הוואטסאפ של העסק" while no number is connected. Meta's popup returns a code
   (30 seconds) and the ids; `signupWhatsAppAction` exchanges the code (`MetaGraphSignup`), saves the connection with
   `source = 'signup'` (`connectWhatsAppBySignup`), sets the bot to "suggests only" and emits
