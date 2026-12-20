@@ -331,6 +331,15 @@ export interface GhlBridgeClient {
   whatsappConversations(max?: number): Promise<GhlConversationRef[]>;
   /** One conversation's latest messages, newest first (at most `limit`). */
   conversationMessages(conversationId: string, limit?: number): Promise<GhlChatMessage[]>;
+  /** The sub-account's WhatsApp templates, by id and name (at most `max`). */
+  whatsappTemplates(max?: number): Promise<GhlTemplateRef[]>;
+  /** Makes sure each contact field (by its key, without `contact.`) exists, as text; answers how many it added. */
+  ensureContactFields(keys: string[]): Promise<number>;
+}
+
+export interface GhlTemplateRef {
+  id: string;
+  name: string;
 }
 
 /** A contact's place in one of the sub-account's pipelines. */
@@ -417,6 +426,70 @@ export class HttpGhlBridgeClient implements GhlBridgeClient {
     const text = await res.text();
     if (!res.ok) throw new GhlApiError(res.status, text);
     return JSON.parse(text) as T;
+  }
+
+  private async post<T>(path: string, version: string, body: unknown): Promise<T> {
+    const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.opts.token}`,
+        Version: version,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new GhlApiError(res.status, text);
+    return JSON.parse(text) as T;
+  }
+
+  /**
+   * GET /locations/{id}/templates?originId={id}&type=whatsapp, 100 a page until a short one (scope
+   * locations/templates.readonly). GHL has no API that creates a WhatsApp template; our setup pastes them in its UI.
+   */
+  async whatsappTemplates(max = 1000) {
+    const loc = encodeURIComponent(this.opts.locationId);
+    const out: GhlTemplateRef[] = [];
+    for (let skip = 0; out.length < max; skip += 100) {
+      const res = await this.get<{ templates?: { id?: string; _id?: string; name?: string }[] }>(
+        `/locations/${loc}/templates?originId=${loc}&type=whatsapp&skip=${skip}&limit=100`,
+        '2021-07-28',
+      );
+      const page = res.templates ?? [];
+      for (const t of page) {
+        const id = t.id ?? t._id;
+        if (id && t.name) out.push({ id, name: t.name });
+      }
+      if (page.length < 100) break;
+    }
+    return out.slice(0, max);
+  }
+
+  /**
+   * GET /locations/{id}/customFields?model=contact, then POST one text field for each key GHL lacks (scope
+   * locations/customFields.write). GHL makes a field's key from its name, so the name is the key itself.
+   */
+  async ensureContactFields(keys: string[]) {
+    const loc = encodeURIComponent(this.opts.locationId);
+    const res = await this.get<{ customFields?: { fieldKey?: string; name?: string }[] }>(
+      `/locations/${loc}/customFields?model=contact`,
+      '2021-07-28',
+    );
+    const have = new Set(
+      (res.customFields ?? []).flatMap((f) => [f.fieldKey?.replace(/^contact\./, ''), f.name]),
+    );
+    let added = 0;
+    for (const key of keys) {
+      if (have.has(key)) continue;
+      await this.post(`/locations/${loc}/customFields`, '2021-07-28', {
+        name: key,
+        dataType: 'TEXT',
+        model: 'contact',
+      });
+      added++;
+    }
+    return added;
   }
 
   async location() {
@@ -652,6 +725,21 @@ export class FakeGhlBridgeClient implements GhlBridgeClient {
 
   async conversationMessages(conversationId: string, limit = 20) {
     return this.recentMessages(conversationId.replace(/^conv-/, ''), limit);
+  }
+
+  /** The WhatsApp templates a test (or the demo) put in the sub-account. */
+  templates: GhlTemplateRef[] = [];
+  /** The contact fields the sub-account has, by key. */
+  readonly fields = new Set<string>();
+
+  async whatsappTemplates(max = 1000) {
+    return this.templates.slice(0, max);
+  }
+
+  async ensureContactFields(keys: string[]) {
+    const fresh = keys.filter((k) => !this.fields.has(k));
+    for (const k of fresh) this.fields.add(k);
+    return fresh.length;
   }
 
   /** A person writes on WhatsApp (or the old bot, or a person in GHL, answers). */

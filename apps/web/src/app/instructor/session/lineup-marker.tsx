@@ -149,6 +149,32 @@ export function LineupMarker({
     startTransition(() => void flush());
   };
 
+  /** "Everyone came": each child not marked yet is present, a child the parent said won't come is absent. */
+  const markRest = () => {
+    const rest = rows.filter((r) => !marks[r.studentId] && !r.frozen);
+    if (rest.length === 0) return;
+    const at = new Date().toISOString();
+    const fresh: QueuedMark[] = rest.map((r) => ({
+      studentId: r.studentId,
+      status: r.notified ? 'absent' : 'present',
+      minutesLate: null,
+      clientMarkId: newId(),
+      markedAt: at,
+      note: null,
+    }));
+    setMarks((m) => ({
+      ...m,
+      ...Object.fromEntries(
+        fresh.map((q) => [q.studentId, { status: q.status, minutesLate: null }]),
+      ),
+    }));
+    const ids = new Set(fresh.map((q) => q.studentId));
+    const queue = [...readQueue(key).filter((q) => !ids.has(q.studentId)), ...fresh];
+    writeQueue(key, queue);
+    setPending(queue.length);
+    startTransition(() => void flush());
+  };
+
   const tick = (r: MarkerRow, code: string, achieved: boolean) => {
     if (!r.levelId) return;
     const k = `${r.studentId}:${code}`;
@@ -172,6 +198,7 @@ export function LineupMarker({
   for (const m of Object.values(marks)) counts[m.status]++;
   const marked = counts.present + counts.late + counts.absent;
   const allMarked = rows.length > 0 && marked >= rows.length;
+  const unmarked = rows.filter((r) => !marks[r.studentId] && !r.frozen).length;
   const pick = (selected: boolean, tone: string) =>
     cn(
       'min-h-12 gap-1 px-2 font-semibold',
@@ -212,6 +239,20 @@ export function LineupMarker({
           style={{ width: `${rows.length ? (marked / rows.length) * 100 : 0}%` }}
         />
       </div>
+      {canMark && unmarked > 0 ? (
+        <Button
+          type="button"
+          className="min-h-14 text-lg font-semibold"
+          onClick={markRest}
+          data-testid="mark-all-present"
+        >
+          <span aria-hidden>✅ </span>
+          {marked === 0 ? t('allCame') : t('restCame', { n: unmarked })}
+        </Button>
+      ) : null}
+      {canMark && unmarked > 0 ? (
+        <p className="text-sm text-ink-muted">{t('allCameHint')}</p>
+      ) : null}
       {allMarked ? (
         <p
           className="pop-in rounded-2xl bg-ok/10 px-3 py-2 text-center font-semibold text-ok-ink"

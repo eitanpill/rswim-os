@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { accountState } from '@rswim/domain-platform';
 import { TrialBanner } from '@/components/trial-banner';
+import { StandingOrderBanner } from '@/components/standing-order-banner';
 import { requireSurface } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
 import { diveRole } from './_ui/access';
@@ -21,6 +22,13 @@ export default async function Layout({ children }: { children: ReactNode }) {
           reminderDays={account.trialReminderDays}
           priceAgorot={account.priceAgorot}
           hasCard={account.hasCard}
+          standingOrderMode={account.standingOrderMode}
+          isOwner={session.role === 'owner'}
+          planHref="/dive/plan"
+        />
+      ) : account?.standingOrderUrl && !account.cancelsOn ? (
+        <StandingOrderBanner
+          url={account.standingOrderUrl}
           isOwner={session.role === 'owner'}
           planHref="/dive/plan"
         />

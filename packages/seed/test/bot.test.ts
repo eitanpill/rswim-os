@@ -11,14 +11,17 @@ import { withOrg } from '@rswim/db/service';
 import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import { intakeInbound, listInbox, replyToInbound } from '@rswim/domain-comms';
 import {
+  approveAllKnowledge,
   botToolbox,
   FakeParentBotModel,
+  knowledgeQuestions,
   listBotReplies,
   listKnowledge,
   reviewBotReply,
   runParentBot,
   saveKnowledge,
   setKnowledgeStatus,
+  suggestScannedKnowledge,
 } from '@rswim/domain-copilot';
 import type { ServiceContext } from '@rswim/domain-core';
 import { todayIL } from '@rswim/domain-scheduling';
@@ -189,6 +192,31 @@ describe("parents' bot", () => {
     );
     const r = await write(1, 'מה צריך להביא לשיעור?');
     expect(r.reply).toMatchObject({ outcome: 'answered', knowledge_ids: [id] });
+  });
+
+  it('keeps what the WhatsApp scan read as suggestions, skipping questions it has, until the owner approves all', async () => {
+    const added = await withOrg(t.db, DEMO_ORG.id, (tx) =>
+      suggestScannedKnowledge(tx, worker, [
+        { question: 'מה צריך להביא לשיעור', answer: 'כבר יש' },
+        { question: 'כמה עולה חודש?', answer: '350 ₪ לחודש' },
+        { question: 'כמה עולה חודש', answer: 'כפול' },
+        { question: 'איפה הבריכה?', answer: 'בקאנטרי' },
+        { question: '  ', answer: 'ריק' },
+      ]),
+    );
+    expect(added).toBe(2);
+    const waiting = await as('owner', (tx) => listKnowledge(tx, ['suggested']));
+    expect(waiting.map((k) => [k.question, k.source])).toEqual(
+      expect.arrayContaining([
+        ['כמה עולה חודש?', 'whatsapp'],
+        ['איפה הבריכה?', 'whatsapp'],
+      ]),
+    );
+    expect(await withOrg(t.db, DEMO_ORG.id, (tx) => knowledgeQuestions(tx))).toContain(
+      'איפה הבריכה?',
+    );
+    expect(await as('owner', (tx) => approveAllKnowledge(tx, office))).toBe(waiting.length);
+    expect(await as('owner', (tx) => listKnowledge(tx, ['suggested']))).toEqual([]);
   });
 
   it('is visible to the office only', async () => {

@@ -92,6 +92,9 @@ export type BotReview = (typeof BOT_REVIEWS)[number];
 export const BOT_KNOWLEDGE_STATUSES = ['suggested', 'active', 'archived'] as const;
 export type BotKnowledgeStatus = (typeof BOT_KNOWLEDGE_STATUSES)[number];
 
-/** Written by the office, or learned from the office's answer to a question the bot handed off. */
-export const BOT_KNOWLEDGE_SOURCES = ['office', 'learned'] as const;
+/**
+ * Written by the office, learned from the office's answer to a question the bot handed off, or read from the
+ * business's own WhatsApp chats at setup (the WhatsApp scan).
+ */
+export const BOT_KNOWLEDGE_SOURCES = ['office', 'learned', 'whatsapp'] as const;
 export type BotKnowledgeSource = (typeof BOT_KNOWLEDGE_SOURCES)[number];

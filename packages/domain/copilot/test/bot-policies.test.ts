@@ -9,6 +9,7 @@ import {
   fakeBotIntent,
   fakeFreezeDates,
   handoffNoteDue,
+  hasText,
   keywords,
   matchKnowledge,
   policyFacts,
@@ -216,5 +217,14 @@ describe('fakeBotIntent', () => {
       to: '2026-12-31',
     });
     expect(fakeFreezeDates('להקפיא את נועה')).toBeNull();
+  });
+});
+
+describe('hasText', () => {
+  it('is false for a message with no words (a picture, voice note or sticker)', () => {
+    expect(hasText('')).toBe(false);
+    expect(hasText('  \n ')).toBe(false);
+    expect(hasText(null)).toBe(false);
+    expect(hasText('היי')).toBe(true);
   });
 });

@@ -1,6 +1,8 @@
 'use server';
 
+import { z } from 'zod';
 import {
+  approveAllKnowledge,
   BotReviewInput,
   KnowledgeInput,
   KnowledgeStatusInput,
@@ -31,5 +33,12 @@ export async function reviewBotReplyAction(_: FormState, fd: FormData) {
   return runForm(fd, BotReviewInput, (tx, ctx, input) => reviewBotReply(tx, ctx, input), {
     revalidate: PATH,
     success: 'comms.bot.reviewed',
+  });
+}
+
+/** Every waiting suggestion becomes active at once (after the WhatsApp scan brought many). */
+export async function approveAllKnowledgeAction(_: FormState, fd: FormData) {
+  return runForm(fd, z.object({}), (tx, ctx) => approveAllKnowledge(tx, ctx), {
+    revalidate: PATH,
   });
 }

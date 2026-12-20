@@ -34,14 +34,9 @@ describe('FakeMessagingProvider', () => {
 });
 
 describe('GhlMessagingProvider', () => {
-  it('upserts the contact by phone, then sends WhatsApp', async () => {
+  it('upserts the contact by phone, then sends WhatsApp text', async () => {
     const requests: { url: string; body: unknown; key: string | null }[] = [];
-    const replies = [
-      { contact: { id: 'c1' } },
-      { messageId: 'm1' },
-      { contact: { id: 'c1' } },
-      { messageId: 'm2' },
-    ];
+    const replies = [{ contact: { id: 'c1' } }, { messageId: 'm1' }];
     const fetchImpl = (async (url: string, init: RequestInit) => {
       requests.push({
         url,
@@ -51,19 +46,52 @@ describe('GhlMessagingProvider', () => {
       return new Response(JSON.stringify(replies.shift()), { status: 200 });
     }) as unknown as typeof fetch;
     const p = new GhlMessagingProvider({ token: 't', locationId: 'l', fetch: fetchImpl });
-    expect(await p.send(ctx, { ...msg, template: { id: 'tpl', variables: {} } })).toEqual({
-      providerMessageId: 'm1',
-    });
+    expect(await p.send(ctx, msg)).toEqual({ providerMessageId: 'm1' });
     expect(requests.map((r) => r.url.split('.com')[1])).toEqual([
       '/contacts/upsert',
       '/conversations/messages',
     ]);
     expect(requests[1]).toMatchObject({
-      body: { type: 'WhatsApp', contactId: 'c1', message: 'שלום', templateId: 'tpl' },
+      body: { type: 'WhatsApp', contactId: 'c1', message: 'שלום' },
       key: 'msg-1',
     });
-    await p.send(ctx, msg);
-    expect(requests[3]?.body).not.toHaveProperty('templateId');
+    expect(requests[1]?.body).not.toHaveProperty('templateId');
+    expect(requests[0]?.body).not.toHaveProperty('customFields');
+  });
+  it("hands a template to the setup's workflow: values and name on the contact, then the tag off and on", async () => {
+    const requests: { url: string; method: string; body: unknown }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      requests.push({ url, method: String(init.method), body: JSON.parse(String(init.body)) });
+      // Taking off a tag the contact does not have may be refused: the send goes on.
+      if (init.method === 'DELETE') return new Response('no tag', { status: 400 });
+      return new Response(url.endsWith('/tags') ? '' : JSON.stringify({ contact: { id: 'c1' } }), {
+        status: 200,
+      });
+    }) as unknown as typeof fetch;
+    const p = new GhlMessagingProvider({ token: 't', locationId: 'l', fetch: fetchImpl });
+    const sent = await p.send(ctx, {
+      ...msg,
+      template: {
+        id: 'aqua_lesson_reminder_he',
+        variables: { aqua_date: '21.11', aqua_time: '17:00' },
+      },
+    });
+    expect(sent.providerMessageId).toMatch(/^ghl-workflow:c1:/);
+    expect(requests.map((r) => `${r.method} ${r.url.split('.com')[1]}`)).toEqual([
+      'POST /contacts/upsert',
+      'DELETE /contacts/c1/tags',
+      'POST /contacts/c1/tags',
+    ]);
+    expect(requests[0]?.body).toEqual({
+      locationId: 'l',
+      phone: '+972501234567',
+      customFields: [
+        { key: 'aqua_date', field_value: '21.11' },
+        { key: 'aqua_time', field_value: '17:00' },
+        { key: 'aqua_template', field_value: 'aqua_lesson_reminder_he' },
+      ],
+    });
+    expect(requests[2]?.body).toEqual({ tags: ['aqua_send'] });
   });
   it('raises API errors', async () => {
     const fetchImpl = (async () =>

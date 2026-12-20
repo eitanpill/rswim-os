@@ -9,6 +9,7 @@ import { expect, test } from '@playwright/test';
 test('the owner sees the processor connected, with its secret key masked', async ({ page }) => {
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/more');
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-payments').click();
   await expect(page).toHaveURL(/\/admin\/integrations\/payments$/);
   const status = page.getByTestId('payments-status');

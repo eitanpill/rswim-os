@@ -58,6 +58,7 @@ export async function newerFromSender(
   const r = await tx.execute<{ n: number }>(sql`
     select count(*)::int n from inbound_messages
     where from_phone_e164 = ${row.fromPhoneE164} and id <> ${row.id}
+      and btrim(coalesce(body, '')) <> ''
       and (received_at > ${row.receivedAt} or (received_at = ${row.receivedAt} and id > ${row.id}))
   `);
   return (r.rows[0]?.n ?? 0) > 0;

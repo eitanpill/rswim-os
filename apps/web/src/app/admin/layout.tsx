@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { accountState } from '@rswim/domain-platform';
 import { AppShell } from '@/components/app-shell';
 import { TrialBanner } from '@/components/trial-banner';
+import { StandingOrderBanner } from '@/components/standing-order-banner';
 import { requireSurface } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
 import { inNativeApp } from '@/lib/native-app-server';
@@ -46,6 +47,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           reminderDays={account.trialReminderDays}
           priceAgorot={account.priceAgorot}
           hasCard={account.hasCard}
+          standingOrderMode={account.standingOrderMode}
+          isOwner={session.role === 'owner'}
+          planHref="/admin/plan"
+        />
+      ) : account.standingOrderUrl ? (
+        <StandingOrderBanner
+          url={account.standingOrderUrl}
           isOwner={session.role === 'owner'}
           planHref="/admin/plan"
         />

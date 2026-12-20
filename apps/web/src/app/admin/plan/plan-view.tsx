@@ -1,13 +1,19 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { agorot } from '@rswim/money';
-import { lastDayOnCancel, myPlanPage, subFacts, todayIL } from '@rswim/domain-platform';
+import {
+  lastDayOnCancel,
+  myPlanPage,
+  standingOrderState,
+  subFacts,
+  todayIL,
+} from '@rswim/domain-platform';
 import { Badge, Card, CardTitle, Money, PageHeader } from '@rswim/ui';
 import { AiMeter } from '@/components/ai-meter';
 import { ActionForm, SubmitButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { dmy } from '@/lib/options';
 import { changePlanAction } from '@/app/billing/actions';
-import { CancelBox, CardBox, DetailsBox } from '@/app/billing/manage';
+import { CancelBox, CardBox, DetailsBox, StandingOrderBox } from '@/app/billing/manage';
 
 const STATUS_TONE = {
   trialing: 'neutral',
@@ -47,6 +53,16 @@ export async function PlanView({
   const planName = (p: { nameHe: string; nameEn: string }) =>
     locale === 'en' ? p.nameEn : p.nameHe;
   const sub = page.subscription;
+  // While the plan has a Morning standing-order link, the owner opens her order there instead of saving a card.
+  const order =
+    sub && page.plan
+      ? standingOrderState({
+          planCode: sub.planCode,
+          url: page.plan.standingOrderUrl,
+          activePlan: sub.standingOrderPlan,
+          reportedPlan: sub.standingOrderReportedPlan,
+        })
+      : ({ kind: 'off' } as const);
   return (
     <>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
@@ -114,7 +130,7 @@ export async function PlanView({
                 </p>
               ) : null}
               <p className="text-sm text-ink-muted">
-                {sub.mandateId ? t('mandateOk') : t('mandateMissing')}
+                {sub.mandateId || order.kind === 'active' ? t('mandateOk') : t('mandateMissing')}
               </p>
             </div>
           ) : (
@@ -207,7 +223,15 @@ export async function PlanView({
         <>
           <h2 className="mt-6 mb-2 text-lg font-semibold">{tb('manage')}</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <CardBox sub={sub} back={back} />
+            {order.kind === 'off' ? (
+              <CardBox sub={sub} back={back} />
+            ) : (
+              <StandingOrderBox
+                state={order}
+                planName={page.plan ? planName(page.plan) : ''}
+                trialEndsOn={sub.status === 'trialing' ? sub.trialEndsOn : null}
+              />
+            )}
             <DetailsBox sub={sub} />
             <CancelBox sub={sub} lastDay={lastDayOnCancel(subFacts(sub), today)} />
           </div>

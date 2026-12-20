@@ -7,7 +7,12 @@ import { z } from 'zod';
 import { eq, schema, sql, type Tx } from '@rswim/db';
 import { DomainError, type ServiceContext } from '@rswim/domain-core';
 import type { CardSetupEvent } from '@rswim/integrations';
-import { lastDayOnCancel, planChangeCheck } from './policies';
+import {
+  lastDayOnCancel,
+  planChangeCheck,
+  standingOrderState,
+  type StandingOrderState,
+} from './policies';
 import { mySubscription, myUsage, planFacts, subFacts } from './services';
 
 const { plans, platformCardSetups } = schema;
@@ -105,4 +110,21 @@ export async function saveBillingDetails(tx: Tx, raw: BillingDetailsInput) {
   await tx.execute(
     sql`select public.owner_billing_details(${i.billingName}, ${i.billingTaxId}, ${i.billingEmail})`,
   );
+}
+
+/** The school's standing order in Morning (one link per plan): what the owner still has to do, if anything. */
+export async function myStandingOrder(tx: Tx): Promise<StandingOrderState> {
+  const s = await mySubscription(tx);
+  if (!s) return { kind: 'off' };
+  return standingOrderState({
+    planCode: s.sub.planCode,
+    url: s.plan.standingOrderUrl,
+    activePlan: s.sub.standingOrderPlan,
+    reportedPlan: s.sub.standingOrderReportedPlan,
+  });
+}
+
+/** The owner tells the platform she opened the standing order of her plan in Morning; an admin confirms it there. */
+export async function reportMyStandingOrder(tx: Tx) {
+  await tx.execute(sql`select public.owner_report_standing_order()`);
 }

@@ -14,6 +14,7 @@ import {
   PLAN_FEATURES,
   PRODUCT,
   SWIM_STARTER_CATALOG,
+  SWIM_STARTER_HEALTH_FORM,
   TemplateKind,
   type PlanFeature,
   type SubscriptionStatus,
@@ -45,6 +46,9 @@ import {
   normalizeHost,
   retryDue,
   onboardingChecklist,
+  setupProgress,
+  type SchoolSetupFacts,
+  standingOrderState,
   parseTemplate,
   planChangeCheck,
   subscriptionAfterCharge,
@@ -69,6 +73,7 @@ const {
   priceLists,
   messageTemplates,
   policySets,
+  formTemplates,
 } = schema;
 
 const rows = async <T>(tx: Tx, q: ReturnType<typeof sql>) =>
@@ -205,16 +210,32 @@ export async function accountState(tx: Tx): Promise<{
   priceAgorot: number | null;
   trialDays: number;
   trialReminderDays: number;
+  /** The plan's standing-order link in Morning once the trial is over and the owner still has to open it. */
+  standingOrderUrl: string | null;
+  /** The plan is paid by a Morning standing order (its link is set), not by a card. */
+  standingOrderMode: boolean;
 }> {
   const s = await mySubscription(tx);
+  const order = s
+    ? standingOrderState({
+        planCode: s.sub.planCode,
+        url: s.plan.standingOrderUrl,
+        activePlan: s.sub.standingOrderPlan,
+        reportedPlan: s.sub.standingOrderReportedPlan,
+      })
+    : null;
   return {
+    // The link comes after the free month (Pit, 2026-12-18): the first charge is then the next 1st.
+    standingOrderUrl: order?.kind === 'needed' && s?.sub.status !== 'trialing' ? order.url : null,
+    standingOrderMode: !!order && order.kind !== 'off',
     status: (s?.sub.status as SubscriptionStatus | undefined) ?? null,
     trialEndsOn: s?.sub.trialEndsOn ?? null,
     priceAgorot: s?.plan.priceAgorot ?? null,
     trialDays: s?.plan.trialDays ?? 0,
     trialReminderDays: s?.plan.trialReminderDays ?? 0,
     cancelsOn: s?.sub.cancelsOn ?? null,
-    hasCard: !!s?.sub.mandateId,
+    // A confirmed (or reported) standing order pays like a saved card: nothing more to add.
+    hasCard: !!s?.sub.mandateId || order?.kind === 'active' || order?.kind === 'reported',
     locked: s?.sub.status === 'suspended' || s?.sub.status === 'cancelled',
   };
 }
@@ -264,10 +285,11 @@ export async function provisionSchool(tx: Tx, ctx: ServiceContext) {
     return;
   }
   const today = await todayIL(tx);
-  const [has] = await rows<{ versions: number; programs: number; lists: number }>(
+  const [has] = await rows<{ versions: number; programs: number; lists: number; health: number }>(
     tx,
     sql`select (select count(*)::int from policy_sets) versions, (select count(*)::int from programs) programs,
-               (select count(*)::int from price_lists) lists`,
+               (select count(*)::int from price_lists) lists,
+               (select count(*)::int from form_templates where kind = 'health_declaration') health`,
   );
   if (!has?.versions) {
     await installRegulations(tx, ctx, { rules: DEFAULT_ORG_RULES }, STARTER_KIT_NAME, today);
@@ -280,6 +302,20 @@ export async function provisionSchool(tx: Tx, ctx: ServiceContext) {
       STARTER_KIT_NAME,
       today,
     );
+  }
+  if (!has?.health) {
+    // Published at once, so parents are asked to sign it from their first visit; the owner edits a new version.
+    await tx.insert(formTemplates).values({
+      organizationId: ctx.orgId,
+      kind: 'health_declaration',
+      version: 1,
+      title: SWIM_STARTER_HEALTH_FORM.title,
+      body: SWIM_STARTER_HEALTH_FORM.body,
+      questions: SWIM_STARTER_HEALTH_FORM.questions.map((he, i) => ({ code: `q${i + 1}`, he })),
+      effectiveFrom: today,
+      publishedAt: new Date(),
+      createdBy: ctx.userId,
+    });
   }
 }
 
@@ -520,6 +556,11 @@ export async function billSchool(
     .from(platformInvoices)
     .where(eq(platformInvoices.period, period));
   if (!invoice) {
+    // A plan paid by a Morning standing order is charged only on the 1st (Pit, 2026-12-18): the days between a
+    // trial's end (or a renewal) and the next 1st are not billed, so our invoices match what Morning charges.
+    if (opts.from && opts.from !== period && s.plan.standingOrderUrl) {
+      return { billed: false, reason: 'standingOrderFromFirst' };
+    }
     const due = invoiceFor(sub, planFacts(s.plan), period, opts.from);
     if (!due.bill) return { billed: false, reason: due.reason };
     [invoice] = await tx
@@ -543,7 +584,8 @@ export async function billSchool(
   const decision = chargeDecision(
     inv,
     sub.mandateId,
-    s.sub.extras.includes('manual_billing') || !payments,
+    // A plan paid by a Morning standing order is never charged here: Morning charges it on the 1st.
+    s.sub.extras.includes('manual_billing') || !!s.plan.standingOrderUrl || !payments,
   );
   if (!decision.charge) {
     if (decision.code) {
@@ -941,6 +983,11 @@ export interface SchoolRow {
   lastAmount: number | null;
   /** Options the platform turned on for this school alone (ORG_EXTRAS). */
   extras: OrgExtra[];
+  /** The Morning standing order: the plan a platform admin confirmed (and since), and the plan the owner reported. */
+  standingOrderPlan: string | null;
+  standingOrderSince: string | null;
+  standingOrderReportedPlan: string | null;
+  standingOrderReportedOn: string | null;
 }
 
 export async function listSchools(tx: Tx): Promise<SchoolRow[]> {
@@ -951,8 +998,16 @@ export async function listSchools(tx: Tx): Promise<SchoolRow[]> {
         from public.platform_schools()`,
   );
   const subs = await tx
-    .select({ organizationId: orgSubscriptions.organizationId, extras: orgSubscriptions.extras })
+    .select({
+      organizationId: orgSubscriptions.organizationId,
+      extras: orgSubscriptions.extras,
+      standingOrderPlan: orgSubscriptions.standingOrderPlan,
+      standingOrderSince: orgSubscriptions.standingOrderSince,
+      standingOrderReportedPlan: orgSubscriptions.standingOrderReportedPlan,
+      standingOrderReportedOn: orgSubscriptions.standingOrderReportedOn,
+    })
     .from(orgSubscriptions);
+  const subOf = new Map(subs.map((x) => [x.organizationId, x]));
   const extrasOf = new Map(subs.map((x) => [x.organizationId, x.extras]));
   return list.map((r) => ({
     organizationId: r.organization_id as string,
@@ -973,12 +1028,60 @@ export async function listSchools(tx: Tx): Promise<SchoolRow[]> {
     extras: (extrasOf.get(r.organization_id as string) ?? []).filter(
       (x): x is OrgExtra => OrgExtra.safeParse(x).success,
     ),
+    standingOrderPlan: subOf.get(r.organization_id as string)?.standingOrderPlan ?? null,
+    standingOrderSince: subOf.get(r.organization_id as string)?.standingOrderSince ?? null,
+    standingOrderReportedPlan:
+      subOf.get(r.organization_id as string)?.standingOrderReportedPlan ?? null,
+    standingOrderReportedOn:
+      subOf.get(r.organization_id as string)?.standingOrderReportedOn ?? null,
   }));
+}
+
+/** Each school's setup progress for the platform console (platform admins only), keyed by organization. */
+export async function listSchoolSetups(tx: Tx) {
+  const list = await rows<Record<string, unknown>>(
+    tx,
+    sql`select * from public.platform_school_setup()`,
+  );
+  const n = (v: unknown) => Number(v ?? 0);
+  return new Map(
+    list.map((r) => {
+      const facts: SchoolSetupFacts = {
+        households: n(r.households),
+        groups: n(r.class_groups),
+        placed: n(r.placed),
+        publishedPriceLists: n(r.price_lists),
+        healthForm: r.health_form === true,
+        instructors: n(r.instructors),
+        pendingInvites: n(r.pending_invites),
+        payments: r.payments as SchoolSetupFacts['payments'],
+        whatsapp: r.whatsapp === true,
+        bot: (r.bot_mode as SchoolSetupFacts['bot']) ?? null,
+        optedIn: n(r.opted_in),
+        parents: n(r.parents),
+        subscription: r.subscription as SchoolSetupFacts['subscription'],
+      };
+      return [
+        r.organization_id as string,
+        { ownerEmail: (r.owner_email as string | null) ?? null, ...setupProgress(facts) },
+      ] as const;
+    }),
+  );
 }
 
 export const SchoolUpdateInput = z.object({
   organizationId: z.uuid(),
-  action: z.enum(['plan', 'endTrial', 'suspend', 'reactivate', 'mandate', 'extra', 'markPaid']),
+  action: z.enum([
+    'plan',
+    'endTrial',
+    'suspend',
+    'reactivate',
+    'mandate',
+    'extra',
+    'markPaid',
+    'standingOrder',
+    'standingOrderClear',
+  ]),
   /** action 'markPaid': the billed month (its 1st) a school paid outside the app. */
   period: z.iso.date().optional(),
   planCode: z.string().optional(),
@@ -1062,6 +1165,34 @@ export async function updateSchool(tx: Tx, raw: SchoolUpdateInput, today: string
       if (change.changed) await setSubscription(tx, input.organizationId, change);
       return;
     }
+    case 'standingOrder': {
+      // The admin checked Morning: the order of the school's current plan runs (and the old one, if any, is
+      // cancelled there by hand). Its invoices then wait for "paid" like any school that pays outside the app.
+      const rest = sub.extras.filter((x) => x !== 'manual_billing');
+      await tx
+        .update(orgSubscriptions)
+        .set({
+          standingOrderPlan: sub.planCode,
+          standingOrderSince: today,
+          standingOrderReportedPlan: null,
+          standingOrderReportedOn: null,
+          extras: [...rest, 'manual_billing'],
+        })
+        .where(where);
+      return;
+    }
+    case 'standingOrderClear':
+      // The order was cancelled in Morning (or never ran): the school is asked for one again.
+      await tx
+        .update(orgSubscriptions)
+        .set({
+          standingOrderPlan: null,
+          standingOrderSince: null,
+          standingOrderReportedPlan: null,
+          standingOrderReportedOn: null,
+        })
+        .where(where);
+      return;
     case 'extra': {
       if (!input.extra || !input.on) throw new DomainError('platform.errors.extra');
       const rest = sub.extras.filter((x) => x !== input.extra);
@@ -1077,6 +1208,34 @@ export async function updateSchool(tx: Tx, raw: SchoolUpdateInput, today: string
         .set({ mandateId: input.mandateId ?? null })
         .where(where);
   }
+}
+
+export const StandingOrderLinkInput = z.object({
+  planCode: z.string().min(1).max(40),
+  /** Empty (or null) clears the link. */
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || /^https:\/\/\S+$/.test(v), 'platform.errors.standingOrderUrl')
+    .nullable()
+    .transform((v) => v || null),
+});
+export type StandingOrderLinkInput = z.input<typeof StandingOrderLinkInput>;
+
+/**
+ * A platform admin sets (or clears) a plan's standing-order link in Morning. While a plan has one, its schools are
+ * asked to open their order there instead of saving a card.
+ */
+export async function setStandingOrderLink(tx: Tx, raw: StandingOrderLinkInput) {
+  const input = StandingOrderLinkInput.parse(raw);
+  await assertPlatformAdmin(tx);
+  const [p] = await tx
+    .update(plans)
+    .set({ standingOrderUrl: input.url })
+    .where(eq(plans.code, input.planCode))
+    .returning({ code: plans.code });
+  if (!p) throw new DomainError('platform.errors.plan');
 }
 
 /** A platform admin asks the worker to bill every school due this month. Returns how many schools were queued. */

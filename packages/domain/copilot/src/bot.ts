@@ -61,6 +61,7 @@ import {
   handoffNoteDue,
   matchKnowledge,
   policyFacts,
+  hasText,
 } from './bot-policies';
 import { proposalSummary, type ProposalParams } from './policies';
 import { takeAction } from './services';
@@ -589,7 +590,11 @@ export async function runParentBot(
   if (await isOwnerReply(tx, row)) return { outcome: 'skipped', reason: 'owner_reply' };
   // A person at the office took this conversation (W9): no bot answers until they give it back.
   if (await chatHeld(tx, row.fromPhoneE164)) return { outcome: 'skipped', reason: 'taken_over' };
-  // A burst of lines gets one answer: the newest message's, which sees this one in its earlier turns.
+  // A picture, voice note or sticker comes in with no text: the bot can't read it, so it stays in the inbox for a
+  // person instead of an answer like "I got an empty message" (Reut, 2026-12-20).
+  if (!hasText(row.body)) return { outcome: 'skipped', reason: 'no_text' };
+  // A burst of lines gets one answer: the newest message's, which sees this one in its earlier turns. A newer line
+  // with no text doesn't count, so "text + picture" still gets its text answered.
   if (await newerFromSender(tx, row)) return { outcome: 'skipped', reason: 'newer_message' };
   // A new customer (a lead, not a family) gets the front-desk bot (lead-bot.ts, WhatsApp track W2).
   if (row.householdId === null && row.leadId !== null) return runLeadBot(tx, ctx, model, row, opts);
@@ -1192,4 +1197,52 @@ export async function setKnowledgeStatus(
     .where(eq(botKnowledge.id, input.id))
     .returning({ id: botKnowledge.id });
   if (!r.length) throw new DomainError('common.errors.notFound');
+}
+
+/** Every question the knowledge base has, whatever its status (the WhatsApp scan skips them). */
+export async function knowledgeQuestions(tx: Tx): Promise<string[]> {
+  const r = await tx.select({ q: botKnowledge.question }).from(botKnowledge);
+  return r.map((x) => x.q);
+}
+
+const sameQuestion = (q: string) => q.replace(/[\s?!.,״"׳']+/g, ' ').trim();
+
+/**
+ * The answers the WhatsApp scan read from the business's own chats, kept as suggestions for the owner's approval (the
+ * bot never uses a suggestion). A question the knowledge base already has, in any status, is skipped, so a second
+ * scan adds only what is new. Answers how many it added.
+ */
+export async function suggestScannedKnowledge(
+  tx: Tx,
+  ctx: ServiceContext,
+  entries: readonly { question: string; answer: string }[],
+): Promise<number> {
+  const seen = new Set((await knowledgeQuestions(tx)).map(sameQuestion));
+  let added = 0;
+  for (const e of entries) {
+    const question = e.question.trim().slice(0, 500);
+    const answer = e.answer.trim().slice(0, 1000);
+    if (!question || !answer || seen.has(sameQuestion(question))) continue;
+    seen.add(sameQuestion(question));
+    await tx.insert(botKnowledge).values({
+      organizationId: ctx.orgId,
+      question,
+      answer,
+      status: 'suggested',
+      source: 'whatsapp',
+      createdBy: ctx.userId,
+    });
+    added++;
+  }
+  return added;
+}
+
+/** The owner approves every waiting suggestion at once. Answers how many became active. */
+export async function approveAllKnowledge(tx: Tx, ctx: ServiceContext): Promise<number> {
+  const r = await tx
+    .update(botKnowledge)
+    .set({ status: 'active', decidedBy: ctx.userId, decidedAt: new Date() })
+    .where(eq(botKnowledge.status, 'suggested'))
+    .returning({ id: botKnowledge.id });
+  return r.length;
 }

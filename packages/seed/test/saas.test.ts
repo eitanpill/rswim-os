@@ -20,6 +20,11 @@ import {
   changeMyPlan,
   completeCardSetup,
   invoicesToRetry,
+  listPlans,
+  myStandingOrder,
+  reportMyStandingOrder,
+  setStandingOrderLink,
+  StandingOrderLinkInput,
   openCardSetup,
   renewMySubscription,
   saveBillingDetails,
@@ -34,6 +39,7 @@ import {
   myPlanPage,
   onboardingStatus,
   provisionSchool,
+  listSchoolSetups,
   requestBilling,
   reviewTemplate,
   saveBranding,
@@ -128,6 +134,15 @@ describe('a new school', () => {
       ),
     );
     expect(kit.rows[0]).toEqual({ programs: 4, levels: 5, drafts: 1, items: 6, versions: 1 });
+    // The health declaration is published at once, so parents are asked to sign it from their first visit.
+    const health = await owner((tx) =>
+      tx.execute<{ n: number; published: boolean; questions: number }>(
+        sql`select count(*)::int n, bool_and(published_at is not null) published,
+                   max(jsonb_array_length(questions))::int questions
+              from form_templates where kind = 'health_declaration'`,
+      ),
+    );
+    expect(health.rows[0]).toEqual({ n: 1, published: true, questions: 5 });
     // Opening it again adds nothing twice.
     await owner((tx) => provisionSchool(tx, ctx()));
     const again = await owner((tx) =>
@@ -136,6 +151,13 @@ describe('a new school', () => {
       ),
     );
     expect(again.rows[0]).toEqual({ programs: 4, versions: 1 });
+    expect(
+      (
+        await owner((tx) =>
+          tx.execute<{ n: number }>(sql`select count(*)::int n from form_templates`),
+        )
+      ).rows[0],
+    ).toEqual({ n: 1 });
     // The demo school sees nothing of it.
     expect(
       await asUser(t.db, { sub: PERSONAS.owner.userId, org_id: DEMO_ORG.id }, (tx) =>
@@ -439,6 +461,16 @@ describe('platform billing', () => {
     ).toBe('platform.errors.tooBigForPlan');
     expect(await admin((tx) => requestBilling(tx, '2027-01-01'))).toBeGreaterThanOrEqual(3);
     expect(await code(owner((tx) => listSchools(tx)))).toBe('common.errors.forbidden');
+    // The setup our team runs: ticked off from what the school has, with its owner's email for the request list.
+    const setup = (await admin((tx) => listSchoolSetups(tx))).get(orgId);
+    expect(setup).toMatchObject({ total: 11 });
+    expect(setup?.ownerEmail).toContain('@');
+    expect(Object.fromEntries(setup!.steps.map((x) => [x.step, x.state]))).toMatchObject({
+      signup: 'done',
+      health: 'done',
+      payments: 'todo',
+    });
+    expect(await code(owner((tx) => listSchoolSetups(tx)))).toBe('common.errors.forbidden');
   });
 
   it('turns an option kept for one business (the GHL bridge) on and off for that school alone', async () => {
@@ -509,6 +541,94 @@ describe('platform billing', () => {
     expect(await code(update({ organizationId: orgId, action: 'markPaid', period }))).toBe(
       'platform.errors.noOpenInvoice',
     );
+    await update({ organizationId: orgId, action: 'extra', extra: 'manual_billing', on: '0' });
+  });
+
+  it('asks the owner for the Morning standing order of her plan, again after a plan change, and lets the admin confirm it', async () => {
+    const update = (raw: Parameters<typeof updateSchool>[1]) =>
+      admin((tx) => updateSchool(tx, raw, '2027-04-02'));
+    const school = async () =>
+      (await admin((tx) => listSchools(tx))).find((x) => x.organizationId === orgId)!;
+    const plansNow = await admin((tx) => listPlans(tx));
+    const mine = (await school()).planCode!;
+    const other = plansNow.find((p) => p.code !== mine)!.code;
+    // No link yet: the card flow as before.
+    expect(await owner((tx) => myStandingOrder(tx))).toEqual({ kind: 'off' });
+    expect(await code(owner((tx) => reportMyStandingOrder(tx)))).toBe(
+      'platform.errors.noStandingOrderLink',
+    );
+    expect(
+      await code(
+        owner((tx) => setStandingOrderLink(tx, { planCode: mine, url: 'https://x.test/a' })),
+      ),
+    ).toBe('common.errors.forbidden');
+    // The console's form checks the link (runForm) before the service runs.
+    expect(
+      StandingOrderLinkInput.safeParse({ planCode: mine, url: 'http://x.test/a' }).error?.issues[0]
+        ?.message,
+    ).toBe('platform.errors.standingOrderUrl');
+    for (const p of plansNow) {
+      await admin((tx) =>
+        setStandingOrderLink(tx, { planCode: p.code, url: `https://pay.example.test/${p.code}` }),
+      );
+    }
+    expect(await owner((tx) => myStandingOrder(tx))).toEqual({
+      kind: 'needed',
+      url: `https://pay.example.test/${mine}`,
+      previousPlan: null,
+    });
+    expect(await owner((tx) => accountState(tx))).toMatchObject({
+      standingOrderUrl: `https://pay.example.test/${mine}`,
+    });
+    // The owner says she opened it; the admin sees it and confirms it.
+    await owner((tx) => reportMyStandingOrder(tx));
+    expect(await owner((tx) => myStandingOrder(tx))).toMatchObject({ kind: 'reported' });
+    expect(await owner((tx) => accountState(tx))).toMatchObject({
+      standingOrderUrl: null,
+      hasCard: true,
+    });
+    expect(await school()).toMatchObject({
+      standingOrderReportedPlan: mine,
+      standingOrderPlan: null,
+    });
+    expect(
+      await code(
+        owner((tx) =>
+          updateSchool(tx, { organizationId: orgId, action: 'standingOrder' }, '2027-04-02'),
+        ),
+      ),
+    ).toBe('common.errors.forbidden');
+    await update({ organizationId: orgId, action: 'standingOrder' });
+    expect(await school()).toMatchObject({
+      standingOrderPlan: mine,
+      standingOrderSince: '2027-04-02',
+      standingOrderReportedPlan: null,
+    });
+    expect((await school()).extras).toContain('manual_billing');
+    expect(await owner((tx) => myStandingOrder(tx))).toEqual({ kind: 'active' });
+    // Morning charges only on the 1st: the days from a trial's end to the next 1st are not billed.
+    expect(
+      await system((tx) =>
+        billSchool(tx, ctx(), '2027-06-01', null, '2027-06-12', { from: '2027-06-12' }),
+      ),
+    ).toEqual({ billed: false, reason: 'standingOrderFromFirst' });
+    // A plan change: the link of the new plan, and the old order to cancel by hand.
+    await owner((tx) => changeMyPlan(tx, { planCode: other }));
+    expect(await owner((tx) => myStandingOrder(tx))).toEqual({
+      kind: 'needed',
+      url: `https://pay.example.test/${other}`,
+      previousPlan: mine,
+    });
+    await update({ organizationId: orgId, action: 'standingOrder' });
+    expect(await owner((tx) => myStandingOrder(tx))).toEqual({ kind: 'active' });
+    // Cancelled in Morning: asked again. Clearing the links turns the whole thing off.
+    await update({ organizationId: orgId, action: 'standingOrderClear' });
+    expect(await owner((tx) => myStandingOrder(tx))).toMatchObject({ kind: 'needed' });
+    for (const p of plansNow) {
+      await admin((tx) => setStandingOrderLink(tx, { planCode: p.code, url: '' }));
+    }
+    expect(await owner((tx) => myStandingOrder(tx))).toEqual({ kind: 'off' });
+    await owner((tx) => changeMyPlan(tx, { planCode: mine }));
     await update({ organizationId: orgId, action: 'extra', extra: 'manual_billing', on: '0' });
   });
 });

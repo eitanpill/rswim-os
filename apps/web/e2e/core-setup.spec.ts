@@ -40,6 +40,7 @@ test('owner sets up Har Homa with gender windows and two dated price lists', asy
 
   // ─── Venue, pool and lanes ────────────────────────────────────────────────
   await page.getByRole('link', { name: 'עוד' }).last().click();
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-venues').click();
   await page.getByRole('link', { name: 'מקום חדש' }).click();
   const venueForm = page.getByTestId('venue-form');
@@ -92,6 +93,7 @@ test('owner sets up Har Homa with gender windows and two dated price lists', asy
 
   // ─── Price list from 1 September: ₪330 for the kids group ─────────────────
   await page.getByRole('link', { name: 'עוד' }).last().click();
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-prices').click();
   const listForm = page.getByTestId('price-list-form');
   await listForm.getByLabel('שם המחירון').fill(`${VENUE} ספטמבר`);
@@ -129,6 +131,7 @@ test('owner sets up Har Homa with gender windows and two dated price lists', asy
 
   // ─── Price check: the same question on two dates ──────────────────────────
   await page.getByRole('link', { name: 'עוד' }).last().click();
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-prices').click();
   const check = page.getByTestId('price-check');
   const ask = async (date: string) => {

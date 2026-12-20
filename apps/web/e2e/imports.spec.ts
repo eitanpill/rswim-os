@@ -63,6 +63,7 @@ test('AC: a families file is previewed with its problems, imported, and taken ba
 
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/more');
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-import').click();
   await expect(page).toHaveURL(/\/admin\/import$/);
 

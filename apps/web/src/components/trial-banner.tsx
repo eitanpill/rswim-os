@@ -18,6 +18,7 @@ export async function TrialBanner({
   hasCard,
   isOwner,
   planHref,
+  standingOrderMode = false,
 }: {
   trialEndsOn: string;
   trialDays: number;
@@ -26,6 +27,8 @@ export async function TrialBanner({
   hasCard: boolean;
   isOwner: boolean;
   planHref: string;
+  /** The plan is paid by a Morning standing order: its link comes when the trial ends, instead of a card now. */
+  standingOrderMode?: boolean;
 }) {
   // The store app never shows the subscription (its price, the card, the plan): store stage 8.
   if (await inNativeApp()) return null;
@@ -53,7 +56,9 @@ export async function TrialBanner({
           <>
             <span aria-hidden="true">🔔 </span>
             <strong>{t('reminderTitle', { days: tl.daysLeft })}</strong>{' '}
-            {hasCard && priceAgorot !== null ? (
+            {standingOrderMode && !hasCard ? (
+              t('reminderStandingOrder', { date: dmy(tl.endsOn) })
+            ) : hasCard && priceAgorot !== null ? (
               <>
                 {t('reminderCharge', { date: dmy(tl.firstChargeOn) })}{' '}
                 <Money agorot={agorot(priceAgorot)} locale={locale} />.
@@ -65,10 +70,14 @@ export async function TrialBanner({
         ) : (
           <>
             {tAccount('trial', { date: dmy(trialEndsOn) })} {t('daysLeft', { days: tl.daysLeft })}{' '}
-            {hasCard ? null : tAccount('trialNoCardShort')}
+            {hasCard
+              ? null
+              : standingOrderMode
+                ? tAccount('trialNoStandingOrderShort')
+                : tAccount('trialNoCardShort')}
           </>
         )}{' '}
-        {isOwner && !hasCard ? (
+        {isOwner && !hasCard && !standingOrderMode ? (
           <Link href="/billing/card" className="font-medium underline" data-testid="trial-add-card">
             {tAccount('addCard')}
           </Link>

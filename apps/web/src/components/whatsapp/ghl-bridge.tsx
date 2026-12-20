@@ -79,6 +79,22 @@ export async function GhlBridgeSection({
               {t('checkOk', { name: bridge.locationName ?? bridge.locationId })}
             </p>
           )}
+          {bridge.templateLinks && bridge.templateLinks.missing.length > 0 ? (
+            <details
+              className="rounded-xl bg-surface px-3 py-2 text-sm"
+              data-testid="ghl-bridge-templates-missing"
+              data-count={bridge.templateLinks.missing.length}
+            >
+              <summary className="cursor-pointer">
+                {t('templatesMissing', { n: bridge.templateLinks.missing.length })}
+              </summary>
+              <ul dir="ltr" className="mt-2 font-mono text-xs text-ink-muted">
+                {bridge.templateLinks.missing.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
           {bridge.lastError ? (
             <p className="rounded-xl bg-warn/10 px-3 py-2 text-sm" data-testid="ghl-bridge-error">
               {t('lastError')} <span dir="ltr">{bridge.lastError}</span>

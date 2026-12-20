@@ -25,8 +25,23 @@ declare global {
 const SDK_ID = 'facebook-jssdk';
 const GRAPH_VERSION = 'v23.0';
 
-/** Loads Meta's JavaScript SDK once and initialises it with the platform's app. */
+let sdk: Promise<Fb> | null = null;
+
+/**
+ * Loads Meta's JavaScript SDK once and initialises it with the platform's app. Every call shares the one load, so a
+ * script the browser refused (a blocker, the page's content policy) fails each later click too instead of leaving the
+ * button waiting; a failed load is tried again on the next click.
+ */
 function loadSdk(appId: string): Promise<Fb> {
+  sdk ??= startSdk(appId).catch((e: unknown) => {
+    sdk = null;
+    document.getElementById(SDK_ID)?.remove();
+    throw e;
+  });
+  return sdk;
+}
+
+function startSdk(appId: string): Promise<Fb> {
   return new Promise((resolve, reject) => {
     if (window.FB) return resolve(window.FB);
     window.fbAsyncInit = () => {
@@ -35,7 +50,6 @@ function loadSdk(appId: string): Promise<Fb> {
       fb.init({ appId, autoLogAppEvents: true, xfbml: false, version: GRAPH_VERSION });
       resolve(fb);
     };
-    if (document.getElementById(SDK_ID)) return;
     const s = document.createElement('script');
     s.id = SDK_ID;
     s.async = true;

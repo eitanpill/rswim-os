@@ -63,7 +63,7 @@ export async function AppShell({
         </p>
       ) : null}
       {surface === 'platform' ? null : <SupportBanner session={session} name={name} />}
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line/70 bg-surface-raised/85 px-4 py-2 backdrop-blur-md print:hidden">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line/70 bg-surface-raised/85 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-md print:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href={home}
@@ -87,7 +87,7 @@ export async function AppShell({
             >
               {[session.displayName, session.role ? t(`role.${session.role}`) : null]
                 .filter(Boolean)
-                .join(' · ')}
+                .join(' · ') || t('myAccount')}
             </Link>
           </div>
         </div>

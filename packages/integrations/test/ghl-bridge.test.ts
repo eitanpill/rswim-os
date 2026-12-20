@@ -490,3 +490,94 @@ describe("GHL's published Ed25519 keys (rotation on 2026-12-21)", () => {
       expect(createPublicKey(pem).asymmetricKeyType).toBe('ed25519');
   });
 });
+
+describe('WhatsApp templates through GHL (2026-12-18)', () => {
+  const route = (handler: (url: string, init: RequestInit) => unknown) => {
+    const calls: { url: string; method: string; body: unknown; version: string | null }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push({
+        url,
+        method: init.method ?? 'GET',
+        body: init.body ? JSON.parse(String(init.body)) : null,
+        version: new Headers(init.headers).get('Version'),
+      });
+      const reply = handler(url, init);
+      return reply instanceof Response ? reply : new Response(JSON.stringify(reply));
+    }) as unknown as typeof fetch;
+    return { calls, fetchImpl };
+  };
+
+  it('lists the WhatsApp templates page by page, by id and name', async () => {
+    const page = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `t${from + i}`, name: `n${from + i}` }));
+    const { calls, fetchImpl } = route((url) =>
+      url.includes('skip=0')
+        ? { templates: page(100, 0) }
+        : { templates: [{ _id: 'x1', name: 'aqua_a_he' }, { id: 'nameless' }] },
+    );
+    const c = new HttpGhlBridgeClient({ token: 't', locationId: 'loc 1', fetch: fetchImpl });
+    const list = await c.whatsappTemplates();
+    expect(list).toHaveLength(101);
+    expect(list.at(-1)).toEqual({ id: 'x1', name: 'aqua_a_he' });
+    expect(calls[0]?.url).toBe(
+      'https://services.leadconnectorhq.com/locations/loc%201/templates?originId=loc%201&type=whatsapp&skip=0&limit=100',
+    );
+    expect(calls[0]?.version).toBe('2021-07-28');
+    expect(await c.whatsappTemplates(3)).toHaveLength(3);
+    const empty = route(() => ({}));
+    expect(
+      await new HttpGhlBridgeClient({
+        token: 't',
+        locationId: 'l',
+        fetch: empty.fetchImpl,
+      }).whatsappTemplates(),
+    ).toEqual([]);
+  });
+
+  it('adds only the contact fields the sub-account lacks, and says how many', async () => {
+    const { calls, fetchImpl } = route((url, init) =>
+      init.method === 'POST'
+        ? { customField: { id: 'f' } }
+        : url.includes('customFields')
+          ? { customFields: [{ fieldKey: 'contact.aqua_date' }, { name: 'aqua_time' }, {}] }
+          : {},
+    );
+    const c = new HttpGhlBridgeClient({ token: 't', locationId: 'l', fetch: fetchImpl });
+    expect(await c.ensureContactFields(['aqua_date', 'aqua_time', 'aqua_link'])).toBe(1);
+    expect(calls.map((x) => [x.method, x.url.split('.com')[1]])).toEqual([
+      ['GET', '/locations/l/customFields?model=contact'],
+      ['POST', '/locations/l/customFields'],
+    ]);
+    expect(calls[1]?.body).toEqual({ name: 'aqua_link', dataType: 'TEXT', model: 'contact' });
+    const none = route(() => ({}));
+    expect(
+      await new HttpGhlBridgeClient({
+        token: 't',
+        locationId: 'l',
+        fetch: none.fetchImpl,
+      }).ensureContactFields([]),
+    ).toBe(0);
+    const refused = route((_url, init) =>
+      init.method === 'POST' ? new Response('no scope', { status: 403 }) : {},
+    );
+    await expect(
+      new HttpGhlBridgeClient({
+        token: 't',
+        locationId: 'l',
+        fetch: refused.fetchImpl,
+      }).ensureContactFields(['aqua_x']),
+    ).rejects.toBeInstanceOf(GhlApiError);
+  });
+
+  it('the in-memory sub-account keeps templates and fields', async () => {
+    const f = new FakeGhlBridgeClient('loc');
+    f.templates = [
+      { id: '1', name: 'a' },
+      { id: '2', name: 'b' },
+    ];
+    expect(await f.whatsappTemplates()).toHaveLength(2);
+    expect(await f.whatsappTemplates(1)).toHaveLength(1);
+    expect(await f.ensureContactFields(['aqua_a', 'aqua_b'])).toBe(2);
+    expect(await f.ensureContactFields(['aqua_a'])).toBe(0);
+  });
+});

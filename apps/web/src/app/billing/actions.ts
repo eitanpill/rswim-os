@@ -10,6 +10,7 @@ import {
   changeMyPlan,
   keepMySubscription,
   PlanChangeInput,
+  reportMyStandingOrder,
   renewMySubscription,
   saveBillingDetails,
   todayIL,
@@ -95,5 +96,14 @@ export async function billingDetailsAction(_: FormState, fd: FormData): Promise<
     scope: 'control',
     revalidate: REFRESH,
     success: 'platform.billing.details.saved',
+  });
+}
+
+/** The owner says she opened her plan's standing order in Morning; the platform confirms it there. */
+export async function reportStandingOrderAction(_: FormState, fd: FormData): Promise<FormState> {
+  return runForm(fd, Nothing, (tx) => reportMyStandingOrder(tx), {
+    scope: 'control',
+    revalidate: [...REFRESH, '/billing/card'],
+    success: 'platform.billing.standingOrder.reportedToast',
   });
 }

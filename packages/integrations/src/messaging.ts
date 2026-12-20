@@ -9,6 +9,10 @@ import { GhlApiError } from './ghl';
 import type { MessagingProvider, OutboundMessage, ProviderContext } from './index';
 import { reportUsage } from './usage';
 
+/** Kept in step with `GHL_TEMPLATE_FIELD` and `GHL_SEND_TAG` in `@rswim/domain-comms` (the setup's workflow reads them). */
+const GHL_TEMPLATE_FIELD = 'aqua_template';
+const GHL_SEND_TAG = 'aqua_send';
+
 const short = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
 export interface FakeSent {
@@ -51,8 +55,10 @@ export interface GhlMessagingOptions {
 /**
  * WhatsApp through GHL (LeadConnector API v2). A message goes to a contact, so the phone is first upserted to its
  * contact (GHL dedupes on phone), then POST /conversations/messages with type WhatsApp. Outside WhatsApp's 24-hour
- * window GHL needs an approved template, which the template's GHL id names.
- * Verified against the public API description at build time (2026-10); not yet exercised against a live sub-account.
+ * window a message needs an approved template, which GHL's public API cannot send (its templateId finds no WhatsApp
+ * template, tried on a live sub-account 2026-12-19). So a template goes through the workflow our setup builds: the
+ * contact gets the template's values in its `aqua_*` fields and the template's name in `aqua_template`, then the tag
+ * `aqua_send` is taken off and put on again, which starts the workflow; it sends the template and removes the tag.
  */
 export class GhlMessagingProvider implements MessagingProvider {
   private readonly baseUrl: string;
@@ -63,9 +69,14 @@ export class GhlMessagingProvider implements MessagingProvider {
     this.fetchImpl = opts.fetch ?? fetch;
   }
 
-  private async call<T>(path: string, body: unknown, idempotencyKey: string): Promise<T> {
+  private async call<T>(
+    path: string,
+    body: unknown,
+    idempotencyKey: string,
+    method: 'POST' | 'DELETE' = 'POST',
+  ): Promise<T> {
     const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
-      method: 'POST',
+      method,
       headers: {
         Authorization: `Bearer ${this.opts.token}`,
         Version: '2021-04-15',
@@ -77,23 +88,42 @@ export class GhlMessagingProvider implements MessagingProvider {
     });
     const text = await res.text();
     if (!res.ok) throw new GhlApiError(res.status, text);
-    return JSON.parse(text) as T;
+    return (text ? JSON.parse(text) : {}) as T;
   }
 
   async send(ctx: ProviderContext, message: OutboundMessage) {
+    // GHL fills a template only from the contact: its values go on the contact's fields first (keys as our setup made them).
+    const fields = Object.entries(message.template?.variables ?? {});
+    if (message.template) fields.push([GHL_TEMPLATE_FIELD, message.template.id]);
     const contact = await this.call<{ contact: { id: string } }>(
       '/contacts/upsert',
-      { locationId: this.opts.locationId, phone: message.toPhoneE164 },
+      {
+        locationId: this.opts.locationId,
+        phone: message.toPhoneE164,
+        ...(fields.length
+          ? { customFields: fields.map(([key, value]) => ({ key, field_value: value })) }
+          : {}),
+      },
       `${ctx.idempotencyKey}:contact`,
     );
+    const contactId = contact.contact.id;
+    if (message.template) {
+      // Off and on again, so a tag the workflow has not yet removed still starts it this time.
+      const tags = `/contacts/${encodeURIComponent(contactId)}/tags`;
+      await this.call(
+        tags,
+        { tags: [GHL_SEND_TAG] },
+        `${ctx.idempotencyKey}:untag`,
+        'DELETE',
+      ).catch(
+        () => undefined, // a contact without the tag: nothing to take off
+      );
+      await this.call(tags, { tags: [GHL_SEND_TAG] }, `${ctx.idempotencyKey}:tag`);
+      return { providerMessageId: `ghl-workflow:${contactId}:${short(ctx.idempotencyKey)}` };
+    }
     const res = await this.call<{ messageId: string }>(
       '/conversations/messages',
-      {
-        type: 'WhatsApp',
-        contactId: contact.contact.id,
-        message: message.text,
-        ...(message.template ? { templateId: message.template.id } : {}),
-      },
+      { type: 'WhatsApp', contactId, message: message.text },
       ctx.idempotencyKey,
     );
     return { providerMessageId: res.messageId };

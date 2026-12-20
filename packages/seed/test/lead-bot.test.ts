@@ -159,6 +159,34 @@ describe('the bot for new customers', () => {
     expect(prompt.endsWith('<customer_message>\nדנה\n</customer_message>')).toBe(true);
   });
 
+  it('leaves a message with no text (a picture or voice note) to a person and still answers the text before it', async () => {
+    const phone = '+972585550011';
+    const worker: ServiceContext = { orgId: DEMO_ORG.id, userId: null };
+    await write(DEMO_ORG.id, phone, 'היי');
+    const intake = async (body: string) => {
+      const r = await withOrg(t.db, DEMO_ORG.id, (tx) =>
+        intakeInbound(tx, worker, {
+          provider: 'ghl',
+          externalId: randomUUID(),
+          phoneE164: phone,
+          ghlContactId: null,
+          body,
+          receivedAt: new Date(),
+        }),
+      );
+      if (r.outcome !== 'stored') throw new Error('not stored');
+      return r.inboundMessageId;
+    };
+    const text = await intake('קוראים לי דנה');
+    const picture = await intake('');
+    const none = await withOrg(t.db, DEMO_ORG.id, (tx) => runParentBot(tx, worker, model, picture));
+    expect(none).toEqual({ outcome: 'skipped', reason: 'no_text' });
+    const answered = await withOrg(t.db, DEMO_ORG.id, (tx) =>
+      runParentBot(tx, worker, model, text),
+    );
+    expect(answered.outcome).toBe('answered');
+  });
+
   it('keeps out of a conversation the office is in', async () => {
     const first = await write(DEMO_ORG.id, '+972585550005', 'שלום');
     await asUser(t.db, { sub: PERSONAS.owner.userId, org_id: DEMO_ORG.id }, (tx) =>

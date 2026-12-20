@@ -218,7 +218,8 @@
       "families": "Families",
       "board": "Group board",
       "money": "Money",
-      "more": "More"
+      "more": "More",
+      "messages": "Messages"
     },
     "home": {
       "title": "Command center",
@@ -251,7 +252,18 @@
       "moneyNone": "No charges yet this month",
       "moneyNext": "Set your prices",
       "trialsLine": "{n, plural, one {One trial lesson this month} other {# trial lessons this month}}",
-      "moneyExpected": "expected"
+      "moneyExpected": "expected",
+      "actReply": "Reply",
+      "actLeads": "Follow up",
+      "actApprove": "Approve",
+      "actCollect": "Collect",
+      "actCover": "Find a cover",
+      "actMark": "Attendance",
+      "rowDebts": "{n, plural, one {One family owes} other {# families owe}} {sum}",
+      "rowDebtsHint": "Send a payment link on WhatsApp straight from the list",
+      "rowGaps": "{n, plural, one {One lesson has no instructor} other {# lessons have no instructor}} this week",
+      "rowGapsHint": "Soonest: {when}",
+      "openAttendance": "Attendance"
     },
     "more": {
       "title": "More",
@@ -405,7 +417,8 @@
         "team": "Team",
         "money": "Money and prices",
         "smart": "Smart helpers and reports",
-        "business": "Business settings"
+        "business": "Business settings",
+        "settings": "Settings (now and then)"
       },
       "leads": {
         "title": "New enquiries",
@@ -426,6 +439,10 @@
       "bot": {
         "title": "The bot and WhatsApp",
         "hint": "What the bot does now and how to set it up"
+      },
+      "board": {
+        "title": "Group board",
+        "hint": "Who is in each group, and moving children between groups"
       }
     }
   },
@@ -709,7 +726,9 @@
       "fullSchedule": "All lessons",
       "nextLessonEmptyHint": "When a lesson is booked it shows up here",
       "formsHint": "Takes a minute, sign right from your phone",
-      "noCreditsHint": "Miss a lesson with notice and a makeup opens here"
+      "noCreditsHint": "Miss a lesson with notice and a makeup opens here",
+      "notComing": "{name} won't come this time",
+      "toldNotComing": "You told us you won't come ✓"
     },
     "schedule": {
       "title": "Upcoming lessons",
@@ -844,7 +863,10 @@
       "addCard": "Add a card",
       "cancelling": "The subscription was cancelled and ends on {date}.",
       "trialNoCardShort": "To keep going after it, add a card.",
-      "lockedInApp": "Access to the office screens is paused for now."
+      "lockedInApp": "Access to the office screens is paused for now.",
+      "openStandingOrder": "Set up a standing order",
+      "trialNoStandingOrderShort": "At its end you will get a standing-order link.",
+      "standingOrderDue": "The trial is over. To continue, set up a monthly standing order: the first charge is on the 1st of next month."
     },
     "plan": {
       "title": "My plan",
@@ -953,6 +975,21 @@
       "import": {
         "title": "Import from your previous system",
         "hint": "Have your families in Excel? Bring them over in minutes"
+      },
+      "ourSetup": {
+        "title": "We set you up, free",
+        "hint": "Upload what you have here, as it is, and the brain sorts it all: families, children, groups and instructors. We finish payments and WhatsApp with you. What to upload:",
+        "items": {
+          "i1": "Your list of children and parents, any file you have (Excel, Google Sheets or an export from your old system), as it is. Best: each child with day, hour, pool and instructor",
+          "i2": "If you work with GHL: connect it on the connections screen and the brain imports from it",
+          "i3": "Name and phone or email of each instructor",
+          "i4": "Your price list: each subscription and its price",
+          "i5": "Which payment processor you use (Grow: user id, payment page code and Bit page code); we connect it together",
+          "i6": "The list of existing standing orders from your processor, if any",
+          "i7": "Which WhatsApp number you talk to parents from",
+          "i8": "When you want parents to start using the app"
+        },
+        "upload": "Upload the files"
       }
     },
     "signup": {
@@ -1025,7 +1062,64 @@
       "turnOffConfirm": "Turn off? The business's GHL connection stops working and is hidden; it comes back as it was if you turn it on again.",
       "manualDue": "Waiting for a manual payment",
       "markPaid": "Mark this month paid",
-      "markPaidConfirm": "Mark this month as paid outside the app?"
+      "markPaidConfirm": "Mark this month as paid outside the app?",
+      "standingOrders": {
+        "title": "Standing-order links (Morning)",
+        "hint": "One link per plan. While a plan has one, its owners get it at the end of the trial and on every plan change, instead of saving a card. Leave empty to turn off.",
+        "save": "Save",
+        "saved": "Link saved",
+        "state": {
+          "needed": "No standing order",
+          "reported": "Says it is set up",
+          "active": "Standing order active",
+          "off": "Standing order"
+        },
+        "activeSince": "{plan} plan, since {date}",
+        "reportedOn": "for the {plan} plan on {date}. Check in Morning and confirm.",
+        "neededFor": "Has not set up a standing order for the {plan} plan yet.",
+        "cancelOld": "Changed plan: cancel the previous standing order ({plan} plan) in Morning.",
+        "markActive": "Mark active",
+        "confirm": "Did you check in Morning that the standing order for the {plan} plan is active?",
+        "confirmWithOld": "Did you check in Morning that the {plan} standing order is active, and cancel the previous one ({old} plan)?",
+        "clear": "Standing order cancelled",
+        "clearConfirm": "Mark the standing order as not active? The owner will be asked to set up a new one."
+      },
+      "setup": {
+        "title": "Setup: {done} of {total}",
+        "next": "Next step: {step}",
+        "complete": "Setup complete",
+        "steps": {
+          "signup": "Sign-up",
+          "import": "Families imported",
+          "groups": "Groups and placing",
+          "prices": "Price list published",
+          "health": "Health declaration",
+          "instructors": "Instructors",
+          "payments": "Payments",
+          "whatsapp": "WhatsApp",
+          "bot": "The bot",
+          "parents": "Parents and message consent",
+          "subscription": "Subscription standing order"
+        },
+        "state": {
+          "done": "Done",
+          "partial": "Started",
+          "todo": "Not yet"
+        },
+        "sendList": "Email the owner what to upload",
+        "subject": "Setting up {school} on Aqua Swim: what to upload",
+        "body": "Hi,\nThanks for joining Aqua Swim! The setup is on us, free. Upload what you have in the app, under \"Import from your old system\", as it is, and the brain sorts it all:\n",
+        "items": {
+          "i1": "Your list of children and parents, any file you have (Excel, Google Sheets or an export from your old system), as it is. Best: each child with day, hour, pool and instructor",
+          "i2": "If you work with GHL: connect it on the connections screen and the brain imports from it",
+          "i3": "Name and phone or email of each instructor",
+          "i4": "Your price list: each subscription and its price",
+          "i5": "Which payment processor you use (Grow: user id, payment page code and Bit page code); we connect it together",
+          "i6": "The list of existing standing orders from your processor, if any",
+          "i7": "Which WhatsApp number you talk to parents from",
+          "i8": "When you want parents to start using the app"
+        }
+      }
     },
     "review": {
       "title": "Templates to review",
@@ -1073,7 +1167,9 @@
       "aiCap": "This month's AI actions are used up. A bigger plan raises the allowance, on the plan page.",
       "extra": "Unknown option",
       "notManual": "This school does not pay by hand",
-      "noOpenInvoice": "No open invoice for that month"
+      "noOpenInvoice": "No open invoice for that month",
+      "noStandingOrderLink": "This plan has no standing-order link yet",
+      "standingOrderUrl": "Invalid link. Paste a link that starts with https://"
     },
     "network": {
       "kicker": "From the top bridge",
@@ -1198,7 +1294,21 @@
         "cancel": "Back without saving",
         "note": "Demo page: nothing is sent anywhere and nothing is charged."
       },
-      "manage": "Manage subscription"
+      "manage": "Manage subscription",
+      "standingOrder": {
+        "title": "Standing order",
+        "active": "Active",
+        "activeBody": "The standing order for the {plan} plan is active. It is charged on the 1st of each month.",
+        "reported": "Being checked",
+        "reportedBody": "Got it. We will check that the standing order came through and mark it active.",
+        "needed": "The {plan} plan is paid by a monthly standing order. You set it up once, with the link here.",
+        "neededAfterChange": "You moved to the {plan} plan. Please set up a new standing order for it; we will cancel the old one.",
+        "how": "It is charged only on the 1st of each month, from the 1st after you open it. The link opens Morning's (Green Invoice) secure payment page. When you are done, press \"Done\".",
+        "open": "Set up the standing order",
+        "done": "Done",
+        "reportedToast": "Thanks! We will let you know once it is confirmed.",
+        "afterTrial": "The first month is free, until {date}. When it ends, a link to set up the monthly standing order for the {plan} plan appears here, and the first charge is on the 1st of the month after you open it."
+      }
     },
     "ai": {
       "title": "AI use this month",
@@ -1221,7 +1331,9 @@
         "insights": "Morning insight notes",
         "import_columns": "Import column matching",
         "import_contacts": "Sorting GHL contacts on import",
-        "import_sheets": "Reading files in the smart import"
+        "import_sheets": "Reading files in the smart import",
+        "whatsapp_scan": "Scanning WhatsApp at setup",
+        "whatsapp_faq": "Sorting the answers from WhatsApp"
       },
       "nothingYet": "No AI use yet this month.",
       "hint": "An AI action is any piece of AI work: a copilot or parents' bot answer, sorting a message, a morning insight note or matching an import's columns. The allowance is part of the plan's price and resets on the 1st of each month."
@@ -1240,7 +1352,8 @@
       "reminderTitle": "Reminder: {days, plural, one {today is the last day of your trial.} other {your trial ends in # days.}}",
       "reminderCharge": "On {date} we charge your card ",
       "reminderNoCard": "From {date} a card is needed to keep going.",
-      "changeOrCancel": "Change plan or cancel"
+      "changeOrCancel": "Change plan or cancel",
+      "reminderStandingOrder": "The trial ends on {date}. A standing-order link then appears here, and the first charge is on the 1st after it."
     },
     "support": {
       "enter": "Enter the school",
@@ -2265,18 +2378,22 @@
     },
     "invite": {
       "title": "Invite to the system",
-      "hint": "Create a personal link and send it. It's valid for 7 days and shown only once.",
+      "hint": "Enter a phone or email, create a personal link and send it with one tap on WhatsApp or by email. It is valid for 7 days.",
       "role": "Role",
       "staff": "Staff record",
       "noStaff": "None",
       "create": "Create link",
-      "created": "Link created. Copy and send it now.",
+      "created": "Link created. Send it now with one tap.",
       "link": "Invite link",
       "copy": "Copy",
       "accepted": "Accepted",
       "expired": "Expired",
       "pending": "Pending",
-      "revoke": "Revoke"
+      "revoke": "Revoke",
+      "sendWhatsapp": "Send on WhatsApp",
+      "sendEmail": "Send by email",
+      "subject": "Invitation to the {school} team",
+      "message": "Hi! {school} invites you to join the team on the Aqua Swim app. Open the link, sign in with your phone or email, and see your lessons and attendance:\n{link}\nThe link is valid for 7 days."
     }
   },
   "families": {
@@ -2311,7 +2428,15 @@
       "billing": "Billing contact",
       "billingBadge": "Billing",
       "inCrm": "In CRM",
-      "notInCrm": "Not in CRM yet"
+      "notInCrm": "Not in CRM yet",
+      "relations": {
+        "mother": "Mother",
+        "father": "Father",
+        "grandmother": "Grandmother",
+        "grandfather": "Grandfather",
+        "guardian": "Guardian",
+        "parent": "Parent"
+      }
     },
     "student": {
       "add": "Add student",
@@ -2332,7 +2457,9 @@
       "selfGuardian": "Adult student (own guardian)",
       "custody": "Custody pattern",
       "custodyHint": "e.g. Mondays with dad",
-      "age": "{years, plural, one {1 year} other {# years}}, {months} months"
+      "age": "{years, plural, one {1 year} other {# years}}, {months} months",
+      "ageMonths": "{months} months",
+      "ageYears": "{years, plural, one {1 year} other {# years}}"
     },
     "relations": {
       "title": "Student relations",
@@ -2354,6 +2481,15 @@
       "button": "Mark them all",
       "confirm": "Mark {n} parents as agreeing to WhatsApp service messages? You can undo it for any parent on the family card.",
       "done": "{n} parents marked"
+    },
+    "quick": {
+      "contact": "Contact: {name}",
+      "whatsapp": "WhatsApp",
+      "call": "Call",
+      "noPhone": "No phone in this family",
+      "owes": "Owes {amount}",
+      "settled": "Nothing owed",
+      "collect": "Send a payment link"
     }
   },
   "people": {
@@ -2730,7 +2866,7 @@
     },
     "board": {
       "title": "Group board",
-      "subtitle": "Drag a child to another group, or pick \"Move\". Every rule is checked before anything changes",
+      "subtitle": "Drag a child to another group, or tap ⇄. Every rule is checked before anything changes",
       "allGroups": "All groups",
       "venues": "Venues",
       "onDate": "As of",
@@ -3030,7 +3166,10 @@
       "progressOffline": "No connection. The skill wasn't saved; try again when you're back online",
       "back": "Back to my day",
       "progress": "How many children are marked",
-      "allMarked": "Everyone's marked. Into the water!"
+      "allMarked": "Everyone's marked. Into the water!",
+      "allCame": "Everyone came",
+      "restCame": "Everyone else came ({n})",
+      "allCameHint": "A child whose parent said they won't come is marked absent. You can then fix any child with one tap."
     },
     "flags": {
       "waterFear": "Afraid of water",
@@ -3350,7 +3489,14 @@
       "writeOff": "Write off",
       "writeOffNote": "Reason",
       "writeOffSubmit": "Write off the debt",
-      "writtenOff": "Debt written off"
+      "writtenOff": "Debt written off",
+      "linkText": "Balance due",
+      "linkSent": "The link went to the family on WhatsApp",
+      "linksSent": "{n, plural, =0 {Nobody to send to: everyone has an active standing order} one {Sent a link to one family} other {Sent links to # families}}",
+      "sendLink": "Payment link on WhatsApp",
+      "sendAll": "Send a link to everyone who owes ({n})",
+      "sendAllHint": "Families with an active standing order are skipped: they are charged by themselves.",
+      "sendAllConfirm": "Send a WhatsApp payment link to {n} families?"
     },
     "runs": {
       "title": "Monthly runs",
@@ -3577,7 +3723,9 @@
       "actionsJournal": "(in the brain's journal)",
       "newCustomer": "New customer: {name}",
       "leadsOn": "Also answers new customers",
-      "leadsOff": "Doesn't answer new customers"
+      "leadsOff": "Doesn't answer new customers",
+      "fromWhatsapp": "Read from your WhatsApp",
+      "approveAll": "Approve all suggestions"
     },
     "log": {
       "title": "Message log",
@@ -7924,7 +8072,8 @@
     "turnOnConfirm": "Is the business's number already connected to WhatsApp inside GHL, officially?",
     "turnOff": "Stop WhatsApp through GHL",
     "turnOffConfirm": "Stop? New messages will not reach us through GHL. Contacts and pipelines keep working.",
-    "toBot": "To the bot screen: suggests only or answers alone"
+    "toBot": "To the bot screen: suggests only or answers alone",
+    "templatesMissing": "{n} set messages (like reminders and payment requests) can't go yet to someone who hasn't written lately. We finish them during setup."
   },
   "ghlConnection": {
     "kickerDive": "Settings",
@@ -8199,5 +8348,27 @@
       "visitOpen": "From {from}, still inside",
       "hint": "Every change saved during the visit is logged. Didn't ask for help? Write to us right away."
     }
+  },
+  "whatsappScan": {
+    "errors": {
+      "running": "The scan is already running. It takes a few minutes."
+    },
+    "title": "Scanning your WhatsApp",
+    "hint": "The brain reads your WhatsApp chats and prepares two things for your approval: the children who attend today with their groups, and the answers you give parents again and again (prices, pools, cancellations, make-ups), so the bot answers like you. Nothing goes in and no message goes out before you approve.",
+    "start": "Scan my WhatsApp",
+    "again": "Scan again",
+    "started": "The scan started. It takes a few minutes; you can close this screen.",
+    "running": "Reading your chats… this takes a few minutes.",
+    "done": "Read {read} chats. Found {rows} children who attend today in {groups} groups, and {answers} new answers for the bot.",
+    "more": "{noSlot} more children without a regular hour in the chat and {leads} interested families were left out.",
+    "reviewRoster": "Review and approve the children",
+    "reviewAnswers": "Review and approve the bot’s answers",
+    "failed": "The scan did not finish: {why}",
+    "why": {
+      "no_whatsapp": "No WhatsApp chats are connected yet. Connect GHL or your number and the scan runs by itself.",
+      "ai_unavailable": "This month’s AI allowance is used up or unavailable.",
+      "other": "A temporary problem. You can try again."
+    },
+    "auto": "Ran by itself when WhatsApp was connected"
   }
 }

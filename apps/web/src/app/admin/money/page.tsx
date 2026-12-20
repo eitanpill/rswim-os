@@ -2,11 +2,11 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { debtsDashboard } from '@rswim/domain-billing';
 import { Badge, Card, cn, EmptyState, PageHeader } from '@rswim/ui';
-import { ActionForm, Field, SubmitButton } from '@/components/form';
+import { ActionButton, ActionForm, Field, SubmitButton } from '@/components/form';
 import { money } from '@/lib/billing';
 import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
-import { writeOffAction } from './actions';
+import { sendAllDebtLinksAction, sendDebtLinkAction, writeOffAction } from './actions';
 import { MoneyTabs } from './tabs';
 import { icons } from '@/components/icons';
 
@@ -25,6 +25,7 @@ export default async function MoneyPage() {
   const label = await enumLabel();
   const fmt = await money();
   const { rows, totals } = await withSession((tx) => debtsDashboard(tx));
+  const unpaid = rows.filter((r) => r.mandate !== 'active').length;
 
   return (
     <>
@@ -65,6 +66,18 @@ export default async function MoneyPage() {
             ))}
           </dl>
         </Card>
+        {unpaid > 0 ? (
+          <Card data-testid="send-all-links" className="flex flex-col gap-2">
+            <ActionButton
+              action={sendAllDebtLinksAction}
+              confirm={t('sendAllConfirm', { n: unpaid })}
+              showSuccess
+            >
+              {t('sendAll', { n: unpaid })}
+            </ActionButton>
+            <p className="text-sm text-ink-muted">{t('sendAllHint')}</p>
+          </Card>
+        ) : null}
         <Card data-testid="debts">
           {rows.length === 0 ? (
             <EmptyState art="/illustrations/rubber-duck.webp" title={t('empty')} />
@@ -85,6 +98,19 @@ export default async function MoneyPage() {
                     </Link>
                     <span className="font-semibold">{fmt(r.balance)}</span>
                   </div>
+                  {r.mandate !== 'active' ? (
+                    <div className="mt-2">
+                      <ActionButton
+                        action={sendDebtLinkAction}
+                        fields={{ householdId: r.householdId }}
+                        showSuccess
+                        size="sm"
+                        data-testid="debt-send-link"
+                      >
+                        {t('sendLink')}
+                      </ActionButton>
+                    </div>
+                  ) : null}
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
                     {r.oldest ? <span>{t('since', { date: dmy(r.oldest) })}</span> : null}
                     <Badge

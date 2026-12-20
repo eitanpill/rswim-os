@@ -792,6 +792,34 @@
       "when": 1797031211967,
       "tag": "0112_whatsapp_app_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1797117611967,
+      "tag": "0113_standing_order_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1797203011967,
+      "tag": "0114_ghl_template_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797289411967,
+      "tag": "0115_school_setup",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797375811967,
+      "tag": "0116_whatsapp_scan",
+      "breakpoints": true
     }
   ]
 }

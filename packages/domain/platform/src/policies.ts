@@ -305,6 +305,78 @@ export function onboardingChecklist(f: OnboardingFacts) {
   };
 }
 
+// ─── Setup by the platform (each new school) ────────────────────────────────
+
+/** What a school has, as the platform console sees it (`public.platform_school_setup()`). */
+export interface SchoolSetupFacts {
+  households: number;
+  /** Groups open for lessons and the children placed in one today. */
+  groups: number;
+  placed: number;
+  publishedPriceLists: number;
+  healthForm: boolean;
+  instructors: number;
+  pendingInvites: number;
+  /** The best payment connection: none, only in test mode, or open to families. */
+  payments: 'none' | 'test' | 'live';
+  /** A channel that sends WhatsApp: the school's own number, or its GHL sub-account with WhatsApp on. */
+  whatsapp: boolean;
+  bot: 'off' | 'suggest' | 'live' | null;
+  optedIn: number;
+  parents: number;
+  /** The platform subscription: paid by standing order (or by hand), reported by the owner, or nothing yet. */
+  subscription: 'active' | 'reported' | 'none';
+}
+
+export const SETUP_STEPS = [
+  'signup',
+  'import',
+  'groups',
+  'prices',
+  'health',
+  'instructors',
+  'payments',
+  'whatsapp',
+  'bot',
+  'parents',
+  'subscription',
+] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+export type SetupState = 'done' | 'partial' | 'todo';
+
+const state = (done: boolean, partial = false): SetupState =>
+  done ? 'done' : partial ? 'partial' : 'todo';
+
+/**
+ * The setup our team runs for every new school (master doc tab "הקמה לבית ספר חדש"), ticked off from what the
+ * school has; nothing is marked by hand. "Partial" is a step begun: groups with nobody placed, invites not yet
+ * accepted, a processor in test mode, a bot that only suggests, parents in but none agreed to messages, a standing
+ * order the owner reported and the admin has not confirmed.
+ */
+export function setupProgress(f: SchoolSetupFacts) {
+  const states: Record<SetupStep, SetupState> = {
+    signup: 'done',
+    import: state(f.households > 0),
+    groups: state(f.groups > 0 && f.placed > 0, f.groups > 0),
+    prices: state(f.publishedPriceLists > 0),
+    health: state(f.healthForm),
+    instructors: state(f.instructors > 0, f.pendingInvites > 0),
+    payments: state(f.payments === 'live', f.payments === 'test'),
+    whatsapp: state(f.whatsapp),
+    bot: state(f.bot === 'live', f.bot === 'suggest'),
+    parents: state(f.parents > 0 && f.optedIn > 0, f.parents > 0 || f.optedIn > 0),
+    subscription: state(f.subscription === 'active', f.subscription === 'reported'),
+  };
+  const steps = SETUP_STEPS.map((step) => ({ step, state: states[step] }));
+  return {
+    steps,
+    done: steps.filter((s) => s.state === 'done').length,
+    total: steps.length,
+    /** The first step not done, where the setup stands. */
+    next: steps.find((s) => s.state !== 'done')?.step ?? null,
+  };
+}
+
 // ─── Brand ──────────────────────────────────────────────────────────────────
 
 /**
@@ -440,4 +512,42 @@ export function trialPreview(
   reminderDays: number,
 ): TrialTimeline {
   return trialTimeline(addDays(today, trialDays), today, reminderDays);
+}
+
+// ─── Standing orders in Morning (one link per plan) ─────────────────────────
+
+export interface StandingOrderFacts {
+  /** The school's plan now. */
+  planCode: string;
+  /** That plan's standing-order link in Morning; null = the plan is paid by card (or by hand). */
+  url: string | null;
+  /** The plan whose standing order a platform admin confirmed. */
+  activePlan: string | null;
+  /** The plan the owner said she opened one for. */
+  reportedPlan: string | null;
+}
+
+/**
+ * Where the school's standing order stands:
+ * - `off`: its plan has no link (the card, or paying by hand, as before);
+ * - `active`: a platform admin confirmed the order of its plan;
+ * - `reported`: the owner said she opened the order of its plan, the admin still has to check it in Morning;
+ * - `needed`: the owner still has to open it (on the link of her plan).
+ * `previousPlan` is an order still running for another plan (the owner changed plan): the admin cancels it in Morning
+ * by hand, since Morning's API cannot.
+ */
+export type StandingOrderState =
+  | { kind: 'off' }
+  | { kind: 'active' }
+  | { kind: 'reported' | 'needed'; url: string; previousPlan: string | null };
+
+export function standingOrderState(f: StandingOrderFacts): StandingOrderState {
+  if (f.activePlan && f.activePlan === f.planCode) return { kind: 'active' };
+  if (!f.url) return { kind: 'off' };
+  const previousPlan = f.activePlan && f.activePlan !== f.planCode ? f.activePlan : null;
+  return {
+    kind: f.reportedPlan === f.planCode ? 'reported' : 'needed',
+    url: f.url,
+    previousPlan,
+  };
 }

@@ -13,8 +13,11 @@ import {
   lastDayOnCancel,
   prorate,
   retryDue,
+  standingOrderState,
   normalizeHost,
   onboardingChecklist,
+  setupProgress,
+  type SchoolSetupFacts,
   parseTemplate,
   planChangeCheck,
   subscriptionAfterCharge,
@@ -482,5 +485,115 @@ describe('the free trial as the owner sees it', () => {
       firstChargeOn: '2026-12-03',
       remindFrom: '2026-11-30',
     });
+  });
+});
+
+describe('standing orders in Morning', () => {
+  const url = 'https://app.greeninvoice.co.il/payments/links/abc';
+  it('is off when the plan has no link', () => {
+    expect(
+      standingOrderState({ planCode: 'growth', url: null, activePlan: null, reportedPlan: null }),
+    ).toEqual({ kind: 'off' });
+  });
+  it('asks the owner to open the order of her plan', () => {
+    expect(
+      standingOrderState({ planCode: 'growth', url, activePlan: null, reportedPlan: null }),
+    ).toEqual({ kind: 'needed', url, previousPlan: null });
+  });
+  it('waits for the admin once the owner said she opened it', () => {
+    expect(
+      standingOrderState({ planCode: 'growth', url, activePlan: null, reportedPlan: 'growth' }),
+    ).toEqual({ kind: 'reported', url, previousPlan: null });
+  });
+  it('is active once confirmed for the plan, link or not', () => {
+    expect(
+      standingOrderState({ planCode: 'growth', url, activePlan: 'growth', reportedPlan: null }),
+    ).toEqual({ kind: 'active' });
+    expect(
+      standingOrderState({
+        planCode: 'growth',
+        url: null,
+        activePlan: 'growth',
+        reportedPlan: null,
+      }),
+    ).toEqual({ kind: 'active' });
+  });
+  it('after a plan change asks for the new order and names the old one to cancel', () => {
+    expect(
+      standingOrderState({ planCode: 'pro', url, activePlan: 'growth', reportedPlan: 'growth' }),
+    ).toEqual({ kind: 'needed', url, previousPlan: 'growth' });
+    expect(
+      standingOrderState({ planCode: 'pro', url, activePlan: 'growth', reportedPlan: 'pro' }),
+    ).toEqual({ kind: 'reported', url, previousPlan: 'growth' });
+  });
+});
+
+describe('setupProgress', () => {
+  const blank: SchoolSetupFacts = {
+    households: 0,
+    groups: 0,
+    placed: 0,
+    publishedPriceLists: 0,
+    healthForm: false,
+    instructors: 0,
+    pendingInvites: 0,
+    payments: 'none',
+    whatsapp: false,
+    bot: null,
+    optedIn: 0,
+    parents: 0,
+    subscription: 'none',
+  };
+  const stateOf = (f: SchoolSetupFacts) =>
+    Object.fromEntries(setupProgress(f).steps.map((s) => [s.step, s.state]));
+
+  it('starts with only the sign-up done', () => {
+    const p = setupProgress(blank);
+    expect(p).toMatchObject({ done: 1, total: 11, next: 'import' });
+    expect(stateOf(blank)).toMatchObject({ signup: 'done', groups: 'todo', bot: 'todo' });
+  });
+
+  it('marks steps begun as partial', () => {
+    expect(
+      stateOf({
+        ...blank,
+        groups: 3,
+        pendingInvites: 1,
+        payments: 'test',
+        bot: 'suggest',
+        optedIn: 5,
+        subscription: 'reported',
+      }),
+    ).toMatchObject({
+      groups: 'partial',
+      instructors: 'partial',
+      payments: 'partial',
+      bot: 'partial',
+      parents: 'partial',
+      subscription: 'partial',
+    });
+    expect(stateOf({ ...blank, parents: 2, bot: 'off' })).toMatchObject({
+      parents: 'partial',
+      bot: 'todo',
+    });
+  });
+
+  it('is complete when every step is done', () => {
+    const p = setupProgress({
+      households: 10,
+      groups: 2,
+      placed: 12,
+      publishedPriceLists: 1,
+      healthForm: true,
+      instructors: 2,
+      pendingInvites: 0,
+      payments: 'live',
+      whatsapp: true,
+      bot: 'live',
+      optedIn: 8,
+      parents: 4,
+      subscription: 'active',
+    });
+    expect(p).toMatchObject({ done: 11, next: null });
   });
 });

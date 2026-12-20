@@ -400,6 +400,31 @@ async function commitFamilies(
         });
       }
     }
+    // A child already in the system and in no group takes the seat the file names (undone like a move).
+    for (const join of fam.joins ?? []) {
+      try {
+        const r = await tx.transaction((sp) =>
+          placeStudent(sp as unknown as Tx, ctx, {
+            studentId: join.studentId,
+            toTemplateId: join.groupId,
+            fromTemplateId: null,
+            onDate: today,
+            status: 'active',
+          }),
+        );
+        created.moved.push(r.enrollmentId);
+        placed++;
+      } catch (e) {
+        const de = toDomainError(e);
+        if (!de) throw e;
+        extra.push({
+          row: join.row,
+          code: 'notPlaced',
+          severity: 'warning',
+          value: `${join.groupName}|${de.code}`,
+        });
+      }
+    }
     const householdId = fam.householdId ?? (await newHousehold(tx, ctx, fam, optIn));
     if (!fam.householdId) created.households.push(householdId);
     const p2 = fam.parent2;

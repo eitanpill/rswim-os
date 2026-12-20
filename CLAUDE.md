@@ -296,6 +296,12 @@ conversation from GHL's API with the school's token, brings new WhatsApp message
 someone else wrote in GHL (`ghl.foreign`; in live mode they hold the conversation). Sending goes through GHL with the same
 token. A new bridge is in shadow mode: bot answers are `suggested` messages the office sends or drops on the conversations
 screen, and brain actions from WhatsApp wait (`waitReason: 'shadow'`). `RSWIM_GHL_FAKE=1` reads an in-memory sub-account.
+Templates through GHL: our setup pastes them in the sub-account named `aqua_<key>_<locale>` (`ghlTemplateDraft`) and
+builds one workflow (trigger: tag `aqua_send` added; a branch per value of the contact field `aqua_template` sends that
+template; then removes the tag), because GHL's public API can neither list nor send WhatsApp templates (tried live
+2026-12-19). Outside the 24-hour window the GHL sender writes the values on the contact's `aqua_<variable>` fields and
+the template's name on `aqua_template`, then takes `aqua_send` off and puts it on. The worker (`linkGhlTemplates`,
+`comms-ghl-template-links` hourly and after a check) creates those contact fields.
 
 Lodging (`docs/LODGING.md`, optional per business, `@rswim/domain-lodging`): rooms by kind with beds and private or shared
 facilities, stays (dorms by the bed, overlaps refused in the database), `/admin/lodging` and `/dive/lodging` (today,
@@ -309,6 +315,17 @@ on WhatsApp, and at 17:00 (`lodging-guest-reminders`) each guest arriving tomorr
 a link for what is owed; the lead bot answers availability with `lodging_availability` and books with `lodging_book`
 (brain kind `book_lodging`, run by the module's handler from `registerActionHandler`: the room held and the deposit link
 sent to the lead).
+
+Setup by our team: `/platform` shows each school's setup (`platform_school_setup()`, `setupProgress` in `@rswim/domain-platform`, eleven steps ticked from what it has) and a mail to its owner listing what to upload; `/admin/onboarding` shows her the same list with the way to the import, where the brain sorts her files. A new swim school's starter kit publishes a sample health declaration (`SWIM_STARTER_HEALTH_FORM`).
+The WhatsApp scan (`whatsapp-scan.ts` + `whatsapp-scan-policies.ts` in `@rswim/domain-imports`, worker
+`imports-whatsapp-scan`, `ClaudeWhatsappScanReader` in `whatsapp-scan-ai.ts`, AI features `whatsapp_scan` and
+`whatsapp_faq`): once a school's WhatsApp is connected (its GHL sub-account's first passed check, or the phone app's
+chats arriving, debounced 15 minutes by `imports-whatsapp-scan-auto`) the worker reads up to 1,500 of its newest chats
+(long digit runs and emails masked) and leaves, for the owner's approval only: a smart-import draft of the children who
+attend with a weekly slot (`rosterOfScan`, groups "<day> <HH:MM> <place>") and the business's recurring answers as
+`bot_knowledge` suggestions with source `whatsapp` (`suggestScannedKnowledge`, "approve all" on the bot screen). It
+starts by itself once per business; the owner scans again from `/admin/onboarding` (`import_runs` provider `whatsapp`,
+kind `scan`). Nothing is sent to anyone.
 
 Support access (`docs/PLATFORM-SUPPORT.md`): on `/platform` each school has "enter the school"; the platform admin works
 in it as owner (a visit-long owner membership, `@rswim/domain-platform/support`, table `platform_support_sessions`)

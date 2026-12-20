@@ -13,6 +13,8 @@ export const AI_FEATURES = [
   'import_columns',
   'import_contacts',
   'import_sheets',
+  'whatsapp_scan',
+  'whatsapp_faq',
 ] as const;
 export const AiFeature = z.enum(AI_FEATURES);
 export type AiFeature = z.infer<typeof AiFeature>;
@@ -31,6 +33,9 @@ export const AI_MODEL_FOR: Record<AiFeature, string> = {
   import_contacts: 'claude-haiku-5-5',
   // Reading every sheet of an upload (headers and digit-masked samples) to tell what each holds: the balanced model.
   import_sheets: 'claude-sonnet-5-5',
+  // The WhatsApp scan at setup: reading many chats for children and answers (small), then merging the answers (balanced).
+  whatsapp_scan: 'claude-haiku-5-5',
+  whatsapp_faq: 'claude-sonnet-5-5',
 };
 
 /**

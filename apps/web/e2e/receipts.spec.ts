@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 test('the owner connects Morning and the secret is never shown again', async ({ page }) => {
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/more');
+  await page.getByTestId('more-settings').click();
   await page.getByTestId('more-receipts').click();
   await expect(page).toHaveURL(/\/admin\/integrations\/receipts$/);
   const form = page.getByTestId('receipts-form');

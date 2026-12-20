@@ -31,6 +31,7 @@ import {
 } from './brain';
 import { corePing } from './core-ping';
 import { crmApplyWebhook, crmImportContacts, crmPushGuardian, crmSmartImport } from './crm';
+import { importsWhatsappScan, importsWhatsappScanAuto } from './whatsapp-scan';
 import { outboxRelay } from './outbox-relay';
 import {
   schedulingApplyShiftChange,
@@ -50,7 +51,7 @@ import {
 } from './platform';
 import { diveDailyReminders } from './dive';
 import { formsSeal } from './seal-forms';
-import { commsGhlBridgeCheck, commsGhlBridgePull } from './ghl-bridge';
+import { commsGhlBridgeCheck, commsGhlBridgePull, commsGhlTemplateLinks } from './ghl-bridge';
 import { lodgingGuestReminders, lodgingMorningBrief } from './lodging';
 import { brainLeadFollowUps, enrollmentTrialReminders } from './leads';
 import { platformProvisionDatabase, platformSyncSchool } from './tenancy';
@@ -67,6 +68,7 @@ export const functions = [
   outboxRelay,
   commsGhlBridgeCheck,
   commsGhlBridgePull,
+  commsGhlTemplateLinks,
   commsWhatsAppCheck,
   commsWhatsAppOnboard,
   commsWhatsAppRegister,
@@ -93,6 +95,8 @@ export const functions = [
   crmPushGuardian,
   crmImportContacts,
   crmSmartImport,
+  importsWhatsappScan,
+  importsWhatsappScanAuto,
   crmApplyWebhook,
   schedulingApplyShiftChange,
   schedulingEscalateShiftChanges,

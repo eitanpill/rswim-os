@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
-import { Card, CardTitle } from '@rswim/ui';
+import type { StandingOrderState } from '@rswim/domain-platform';
+import { Badge, Card, CardTitle } from '@rswim/ui';
 import { ActionButton, ActionForm, Field, SubmitButton } from '@/components/form';
 import { dmy } from '@/lib/options';
 import {
@@ -7,6 +8,7 @@ import {
   cancelSubscriptionAction,
   keepSubscriptionAction,
   renewSubscriptionAction,
+  reportStandingOrderAction,
   startCardAction,
 } from './actions';
 
@@ -45,6 +47,81 @@ export async function CardBox({ sub, back }: { sub: ManagedSubscription; back: s
           </SubmitButton>
         </div>
       </ActionForm>
+    </Card>
+  );
+}
+
+/**
+ * The plan's standing order in Morning, in place of the card while the platform bills that way: the link of the
+ * owner's plan (a new one after a plan change), and "I set it up" once she has.
+ */
+export async function StandingOrderBox({
+  state,
+  planName,
+  trialEndsOn = null,
+}: {
+  state: Exclude<StandingOrderState, { kind: 'off' }>;
+  planName: string;
+  /** While the free month runs: the link comes when it ends (Pit, 2026-12-18), so it is not offered yet. */
+  trialEndsOn?: string | null;
+}) {
+  const t = await getTranslations('platform.billing.standingOrder');
+  if (state.kind === 'needed' && trialEndsOn) {
+    return (
+      <Card data-testid="standing-order">
+        <CardTitle>{t('title')}</CardTitle>
+        <p data-testid="standing-order-state">
+          {t('afterTrial', { plan: planName, date: dmy(trialEndsOn) })}
+        </p>
+      </Card>
+    );
+  }
+  return (
+    <Card data-testid="standing-order">
+      <CardTitle>{t('title')}</CardTitle>
+      {state.kind === 'active' ? (
+        <p className="flex flex-wrap items-center gap-2" data-testid="standing-order-state">
+          <Badge tone="ok">{t('active')}</Badge>
+          {t('activeBody', { plan: planName })}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {state.kind === 'reported' ? (
+            <p className="flex flex-wrap items-center gap-2" data-testid="standing-order-state">
+              <Badge tone="neutral">{t('reported')}</Badge>
+              {t('reportedBody')}
+            </p>
+          ) : (
+            <p data-testid="standing-order-state">
+              {state.previousPlan
+                ? t('neededAfterChange', { plan: planName })
+                : t('needed', { plan: planName })}
+            </p>
+          )}
+          <p className="text-sm text-ink-muted">{t('how')}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href={state.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-tap items-center rounded-xl bg-brand-600 px-4 font-semibold text-white"
+              data-testid="standing-order-link"
+            >
+              {t('open')}
+            </a>
+            {state.kind === 'needed' ? (
+              <ActionButton
+                action={reportStandingOrderAction}
+                fields={{}}
+                variant="secondary"
+                data-testid="standing-order-done"
+              >
+                {t('done')}
+              </ActionButton>
+            ) : null}
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

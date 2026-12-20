@@ -391,6 +391,31 @@ describe('triage routes', () => {
 const FRIDAY_AFTERNOON = israelInstant('2026-10-09', '16:00');
 const FRIDAY_EVENING = israelInstant('2026-10-09', '17:30');
 
+describe("WhatsApp templates through GHL (2026-12-19: by name, through the setup's workflow)", () => {
+  it("names the template of a message outside the window, with its values as the contact's fields", async () => {
+    const provider = new FakeMessagingProvider();
+    await system((tx) =>
+      enqueueMessage(tx, sys(), {
+        guardian: guardianOf('cohen'),
+        templateKey: 'trial_confirmation',
+        vars: { student_name: 'נועה', date: '21.10', time: '17:00', venue: 'בריכת גלים' },
+        idempotencyKey: 'test:ghl-template',
+        notBefore: israelInstant('2026-10-07', '11:00'),
+      }),
+    );
+    await system((tx) => dispatchDue(tx, sys(), provider, israelInstant('2026-10-07', '11:00')));
+    const sent = provider.sent.find((x) => x.ctx.idempotencyKey === 'test:ghl-template');
+    expect(sent?.message.template?.id).toBe('aqua_trial_confirmation_he');
+    expect(sent?.message.template?.variables).toMatchObject({
+      aqua_student_name: 'נועה',
+      aqua_date: '21.10',
+      aqua_time: '17:00',
+      aqua_venue: 'בריכת גלים',
+    });
+    expect(sent?.message.template?.variables).not.toHaveProperty('aqua_school_name');
+  });
+});
+
 describe('AC2: nothing is sent on Shabbat', () => {
   it('holds a message still waiting at candle lighting and sends it after havdalah', async () => {
     const provider = new FakeMessagingProvider();

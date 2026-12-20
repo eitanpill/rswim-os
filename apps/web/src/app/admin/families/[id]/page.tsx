@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { FORM_CHANNELS, STUDENT_RELATION_TYPES } from '@rswim/contracts';
@@ -11,7 +12,9 @@ import { FormsDue } from '@/components/forms-due';
 import { dateTimeIL } from '@/lib/attendance';
 import { withSession } from '@/lib/db';
 import { enumLabel, enumOptions } from '@/lib/options';
+import { money as moneyFormat } from '@/lib/billing';
 import { recordAcceptanceAction } from '../../forms/actions';
+import { sendDebtLinkAction } from '../../money/actions';
 import {
   addGuardianAction,
   addStudentAction,
@@ -68,11 +71,76 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
   const studentName = (sid: string) =>
     students.find((s) => s.id === sid)?.firstName ?? t('otherFamily');
   const studentOptions = students.map((s) => ({ value: s.id, label: s.firstName }));
+  const fmt = await moneyFormat();
+  // The person the office calls first: the billing contact, else the first parent with a phone.
+  const contact =
+    guardians.find((g) => g.isBillingContact && g.phoneE164) ?? guardians.find((g) => g.phoneE164);
+  const digits = contact?.phoneE164?.replace(/\D/g, '') ?? '';
+  const chargedAlone = money.mandates.some((m) => m.status === 'active');
+  const relation = (r: string) =>
+    t.has(`guardian.relations.${r.toLowerCase()}`) ? t(`guardian.relations.${r.toLowerCase()}`) : r;
+  const ageText = (a: { years: number; months: number }) =>
+    a.years === 0
+      ? t('student.ageMonths', { months: a.months })
+      : a.months === 0
+        ? t('student.ageYears', { years: a.years })
+        : t('student.age', a);
 
   return (
     <>
       <PageHeader icon={icons.families} title={household.displayName} />
       <div className="flex flex-col gap-4">
+        <Card data-testid="family-quick">
+          {contact ? (
+            <p className="text-sm text-ink-muted">
+              {t('quick.contact', { name: `${contact.firstName} ${contact.lastName}`.trim() })}
+            </p>
+          ) : null}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {digits ? (
+              <>
+                <Link
+                  href={`/admin/messages/chats/${digits}`}
+                  className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white"
+                  data-testid="family-whatsapp"
+                >
+                  {t('quick.whatsapp')}
+                </Link>
+                <a
+                  href={`tel:${contact?.phoneE164 ?? ''}`}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold"
+                  data-testid="family-call"
+                >
+                  {t('quick.call')}
+                </a>
+              </>
+            ) : (
+              <p className="text-sm text-ink-muted">{t('quick.noPhone')}</p>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+            <span
+              className={
+                money.balance > 0 ? 'font-semibold text-danger-ink' : 'font-semibold text-ok-ink'
+              }
+            >
+              {money.balance > 0
+                ? t('quick.owes', { amount: fmt(money.balance) })
+                : t('quick.settled')}
+            </span>
+            {money.balance > 0 && !chargedAlone ? (
+              <ActionButton
+                action={sendDebtLinkAction}
+                fields={{ householdId: household.id }}
+                showSuccess
+                size="sm"
+                data-testid="family-collect"
+              >
+                {t('quick.collect')}
+              </ActionButton>
+            ) : null}
+          </div>
+        </Card>
         <Card>
           <CardTitle>{t('guardians')}</CardTitle>
           <ul className="flex flex-col gap-2">
@@ -86,7 +154,9 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                   <div>
                     <p className="font-medium">
                       {g.firstName} {g.lastName}
-                      {g.relation ? <span className="text-ink-muted"> · {g.relation}</span> : null}
+                      {g.relation ? (
+                        <span className="text-ink-muted"> · {relation(g.relation)}</span>
+                      ) : null}
                     </p>
                     <p className="text-sm text-ink-muted" dir="ltr">
                       {[g.phoneE164, g.email].filter(Boolean).join(' · ')}
@@ -150,7 +220,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
                 >
                   <p className="font-medium">
                     {s.firstName} {s.lastName}
-                    {a ? <span className="text-ink-muted"> · {t('student.age', a)}</span> : null}
+                    {a ? <span className="text-ink-muted"> · {ageText(a)}</span> : null}
                   </p>
                   <p className="text-sm text-ink-muted">
                     {[levels.find((l) => l.value === s.levelId)?.name, s.school, s.grade]

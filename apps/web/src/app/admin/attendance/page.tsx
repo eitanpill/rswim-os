@@ -9,6 +9,7 @@ import { dmy, enumLabel, todayIL } from '@/lib/options';
 import { clockIL } from '@/lib/scheduling';
 import { inputClass } from '@/components/form';
 import { AttendanceTabs } from './tabs';
+import { AutoDateInput } from '@/components/auto-date';
 import { icons } from '@/components/icons';
 
 /** The office's day: every lesson on a date, each opening its lineup and the absence form. */
@@ -39,9 +40,9 @@ export default async function AttendancePage({
           </Link>
           <label className="flex flex-col gap-1 text-sm font-medium">
             {t('date')}
-            <input type="date" name="date" defaultValue={date} className={inputClass} />
+            <AutoDateInput name="date" defaultValue={date} className={inputClass} />
           </label>
-          <button type="submit" className="min-h-tap px-2 text-brand-ink underline">
+          <button type="submit" className="sr-only">
             {t('show')}
           </button>
           <Link href={`?date=${addDays(date, 1)}`} className="min-h-tap px-2 py-3 text-brand-ink">

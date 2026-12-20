@@ -85,7 +85,7 @@ export async function DiveShell({
             fill="white"
           />
         </svg>
-        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 pt-3 pb-2">
+        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
           <div className="flex min-w-0 items-center gap-3">
             <ClubMark size={38} />
             <div className="min-w-0">
