@@ -61,6 +61,7 @@ import {
   handoffNoteDue,
   matchKnowledge,
   policyFacts,
+  hasText,
 } from './bot-policies';
 import { proposalSummary, type ProposalParams } from './policies';
 import { takeAction } from './services';
@@ -589,7 +590,11 @@ export async function runParentBot(
   if (await isOwnerReply(tx, row)) return { outcome: 'skipped', reason: 'owner_reply' };
   // A person at the office took this conversation (W9): no bot answers until they give it back.
   if (await chatHeld(tx, row.fromPhoneE164)) return { outcome: 'skipped', reason: 'taken_over' };
-  // A burst of lines gets one answer: the newest message's, which sees this one in its earlier turns.
+  // A picture, voice note or sticker comes in with no text: the bot can't read it, so it stays in the inbox for a
+  // person instead of an answer like "I got an empty message" (Reut, 2026-12-20).
+  if (!hasText(row.body)) return { outcome: 'skipped', reason: 'no_text' };
+  // A burst of lines gets one answer: the newest message's, which sees this one in its earlier turns. A newer line
+  // with no text doesn't count, so "text + picture" still gets its text answered.
   if (await newerFromSender(tx, row)) return { outcome: 'skipped', reason: 'newer_message' };
   // A new customer (a lead, not a family) gets the front-desk bot (lead-bot.ts, WhatsApp track W2).
   if (row.householdId === null && row.leadId !== null) return runLeadBot(tx, ctx, model, row, opts);

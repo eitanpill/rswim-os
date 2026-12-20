@@ -272,3 +272,8 @@ export function fakeFreezeDates(text: string): { from: string; to: string } | nu
   const m = /מ-?(\d{4}-\d{2}-\d{2}) עד (\d{4}-\d{2}-\d{2})/.exec(text);
   return m ? { from: m[1] as string, to: m[2] as string } : null;
 }
+
+/** Whether an inbound message carries words the bot can read (a picture, voice note or sticker comes with none). */
+export function hasText(body: string | null | undefined): boolean {
+  return (body ?? '').trim().length > 0;
+}
