@@ -11,6 +11,7 @@ import { inNativeApp } from '@/lib/native-app-server';
 import { switchSchoolAction } from '../me/schools/actions';
 import { claimFamilyAction, openSchoolLinkAction } from './actions';
 import { icons } from '@/components/icons';
+import { loginChannel } from '@/lib/auth/login-channel';
 
 const linkButton = buttonVariants();
 
@@ -130,10 +131,12 @@ export default async function StartPage() {
         {matches.length === 0 ? (
           <Card>
             <PathTitle icon={icons.chat}>{t('phone.title')}</PathTitle>
-            <p className="mb-3 text-sm text-ink-muted">{t('phone.body')}</p>
+            <p className="mb-3 text-sm text-ink-muted">
+              {t(loginChannel() === 'email' ? 'phone.bodyEmail' : 'phone.body')}
+            </p>
             <form action="/auth/signout" method="post">
               <Button type="submit" variant="secondary">
-                {t('phone.signOut')}
+                {t(loginChannel() === 'email' ? 'phone.signOutEmail' : 'phone.signOut')}
               </Button>
             </form>
           </Card>
