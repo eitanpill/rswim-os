@@ -180,7 +180,9 @@ export class ClaudeWhatsappScanReader implements WhatsappScanReader {
       ],
     });
     reportUsage(this.model, response.usage);
-    if (response.stop_reason !== 'end_turn') return { children: [], answers: [] };
+    // Cut short (output limit, refusal): the caller counts it as a failed batch, not as chats with nothing in them.
+    if (response.stop_reason !== 'end_turn')
+      throw new Error(`scan_stopped:${response.stop_reason}`);
     const text = response.content.find((b) => b.type === 'text');
     if (!text || text.type !== 'text') return { children: [], answers: [] };
     return parseScan(text.text, new Set(input.chats.map((c) => c.ref)));

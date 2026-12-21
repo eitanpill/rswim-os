@@ -61,6 +61,13 @@ interface ChatRef extends ScanChatMeta {
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
+/** A failed Claude call in words short enough to keep with the scan (status and message, no request content). */
+export function scanError(e: unknown): string {
+  const status = (e as { status?: unknown })?.status;
+  const message = e instanceof Error ? e.message : String(e);
+  return `${typeof status === 'number' ? `${status} ` : ''}${message}`.slice(0, 300);
+}
+
 /**
  * The WhatsApp scan at setup: read the school's chats (its GHL sub-account, or the phone app's history when its own
  * number is connected), have Claude find the children who attend with their slots and the business's recurring
@@ -127,6 +134,9 @@ export const importsWhatsappScan = inngest.createFunction(
       const children: ScannedChild[] = [];
       const answers: ScannedAnswer[] = [];
       let read = 0;
+      let calls = 0;
+      let failed = 0;
+      let firstError: string | null = null;
       for (let i = 0; i < chats.length; i += perStep) {
         const part = await step.run(`read-${i / perStep}`, async () => {
           const slice = chats.slice(i, i + perStep);
@@ -177,9 +187,11 @@ export const importsWhatsappScan = inngest.createFunction(
             return out;
           });
           const usage: ClaudeUsage[] = [];
+          const errors: string[] = [];
+          const calls = Math.ceil(forAi.length / CHATS_PER_CALL);
           const results = await trackUsage(usage, () =>
             Promise.all(
-              Array.from({ length: Math.ceil(forAi.length / CHATS_PER_CALL) }, (_, k) =>
+              Array.from({ length: calls }, (_, k) =>
                 reader
                   .read({
                     business,
@@ -187,6 +199,7 @@ export const importsWhatsappScan = inngest.createFunction(
                   })
                   .catch((e: unknown) => {
                     log.warn({ err: e, scanId }, 'WhatsApp scan batch failed');
+                    errors.push(scanError(e));
                     return { children: [], answers: [] };
                   }),
               ),
@@ -195,14 +208,23 @@ export const importsWhatsappScan = inngest.createFunction(
           await withOrg(getDb(), orgId, (tx) => recordAiUsage(tx, orgId, 'whatsapp_scan', usage));
           return {
             read: forAi.length,
+            calls,
+            failed: errors.length,
+            error: errors[0] ?? null,
             children: results.flatMap((r) => r.children),
             answers: results.flatMap((r) => r.answers),
           };
         });
         read += part.read;
+        calls += part.calls;
+        failed += part.failed;
+        firstError ??= part.error;
         children.push(...part.children);
         answers.push(...part.answers);
       }
+
+      // Every call to Claude failed: say so (with the first reason) instead of a scan that found nothing.
+      if (calls > 0 && failed === calls) throw new Error(`ai_failed: ${firstError ?? ''}`.trim());
 
       const entries = await step.run('merge-answers', async () => {
         const usage: ClaudeUsage[] = [];
@@ -227,6 +249,8 @@ export const importsWhatsappScan = inngest.createFunction(
               enrolled: children.filter((c) => c.status === 'enrolled').length,
               answersFound: answers.length,
               answers: added,
+              calls,
+              failedCalls: failed,
             },
           });
           return { draftId, answers: added, children: children.length };
