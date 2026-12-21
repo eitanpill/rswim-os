@@ -163,13 +163,12 @@ describe('the WhatsApp scan’s reader', () => {
     expect(sent[1]?.content.indexOf('חדש')).toBeLessThan(sent[1]?.content.indexOf('ישן') ?? 0);
   });
 
-  it('gives nothing back when Claude stops early or answers no text', async () => {
+  it('fails a read that Claude stopped early, and gives nothing back for no text', async () => {
     const cut = new ClaudeWhatsappScanReader(stub(['{}', '{}'], 'max_tokens'));
     const chat = { ref: 0, name: 'x', messages: [{ from: 'us' as const, at: '', text: 'שלום' }] };
-    expect(await cut.read({ business: 'swim', chats: [chat] })).toEqual({
-      children: [],
-      answers: [],
-    });
+    await expect(cut.read({ business: 'swim', chats: [chat] })).rejects.toThrow(
+      'scan_stopped:max_tokens',
+    );
     expect(
       await cut.merge({
         business: 'swim',

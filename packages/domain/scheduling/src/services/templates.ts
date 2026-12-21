@@ -197,6 +197,25 @@ export async function updateGroup(tx: Tx, ctx: ServiceContext, id: string, input
   const { laneIds, leadStaffId: _ignored, ...values } = input;
   await tx.update(classTemplates).set(values).where(eq(classTemplates.id, id));
   await writeLanes(tx, ctx, id, input.poolId, laneIds);
+  // A new hour or length on the same day: lessons already generated from today on follow it.
+  const retimed =
+    before.startsAt.slice(0, 5) !== input.startsAt || before.durationMin !== input.durationMin;
+  if (retimed && before.weekday === input.weekday && before.venueId === input.venueId) {
+    const start = sql`((${sessions.date} + ${input.startsAt}::time) at time zone 'Asia/Jerusalem')`;
+    await tx
+      .update(sessions)
+      .set({
+        startsAt: sql`${start}`,
+        endsAt: sql`${start} + make_interval(mins => ${input.durationMin}::int)`,
+      })
+      .where(
+        and(
+          eq(sessions.classTemplateId, id),
+          gte(sessions.date, await todayIL(tx)),
+          eq(sessions.status, 'scheduled'),
+        ),
+      );
+  }
   await emit(tx, {
     organizationId: ctx.orgId,
     type: 'scheduling.group_saved',

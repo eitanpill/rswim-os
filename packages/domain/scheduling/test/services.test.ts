@@ -934,3 +934,34 @@ describe('private slots and the waitlist', () => {
     expect(placed).toEqual({ status: 'placed', linked: true });
   });
 });
+
+describe('changing the hour or length of a group', () => {
+  it('moves the lessons ahead with a group that has no instructor and gets a new hour or length', async () => {
+    const id = await owner((tx) =>
+      createGroup(tx, ctx, group({ name: 'בנות בלי מדריכה', laneIds: [lanes[1] as string] })),
+    );
+    await owner((tx) => generateSessions(tx, ctx, nowTermId, [id]));
+    await owner((tx) =>
+      updateGroup(
+        tx,
+        ctx,
+        id,
+        group({
+          name: 'בנות בלי מדריכה',
+          laneIds: [lanes[1] as string],
+          startsAt: '16:10',
+          durationMin: 40,
+        }),
+      ),
+    );
+    const [row] = await q(
+      `select count(*)::int as n,
+              count(*) filter (where (starts_at at time zone 'Asia/Jerusalem')::time <> '16:10'
+                                  or ends_at - starts_at <> interval '40 minutes')::int as stale
+       from sessions where class_template_id = $1 and date >= (now() at time zone 'Asia/Jerusalem')::date`,
+      [id],
+    );
+    expect(row.n).toBeGreaterThan(0);
+    expect(row.stale).toBe(0);
+  });
+});
