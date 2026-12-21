@@ -7385,9 +7385,8 @@
       "next": "Next month"
     },
     "joinRequest": {
-      "title": "A join request is waiting for you",
-      "body": "This lead came from the school's join link, with the children's details. Accept it on the new families screen, and a family is opened.",
-      "open": "Review the request"
+      "title": "Join request",
+      "body": "The parent sent these details from the school's join link. Accepting opens the family with the children, and the parent gets the app."
     }
   },
   "whatsapp": {

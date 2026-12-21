@@ -18,6 +18,8 @@ import { afterJoin, db, dbFor, withSession } from '@/lib/db';
 import type { FormState } from '@/lib/form-state';
 
 const PATH = '/admin/join';
+/** A request also shows on the lead it opened. */
+const LEADS = '/admin/leads';
 
 async function failed(e: unknown): Promise<FormState> {
   const de = toDomainError(e);
@@ -44,6 +46,7 @@ export async function acceptJoinRequestAction(_: FormState, fd: FormData): Promi
   } catch (e) {
     return failed(e);
   }
+  revalidatePath(LEADS, 'layout');
   // A school with its own database: the platform learns the new parent at once (their next sign-in carries it).
   if (who.userId) await afterJoin(await dbFor(who.orgId), who.orgId, who.userId);
   revalidatePath(PATH);
@@ -58,6 +61,7 @@ export async function declineJoinRequestAction(_: FormState, fd: FormData): Prom
   } catch (e) {
     return failed(e);
   }
+  revalidatePath(LEADS, 'layout');
   revalidatePath(PATH);
   return { ok: true, errors: {}, message: null };
 }
