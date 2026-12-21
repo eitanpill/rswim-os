@@ -7383,6 +7383,11 @@
       "empty": "No leads this month.",
       "prev": "Previous month",
       "next": "Next month"
+    },
+    "joinRequest": {
+      "title": "A join request is waiting for you",
+      "body": "This lead came from the school's join link, with the children's details. Accept it on the new families screen, and a family is opened.",
+      "open": "Review the request"
     }
   },
   "whatsapp": {

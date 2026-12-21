@@ -119,6 +119,15 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </Card>
 
         <div className="flex flex-col gap-4">
+          {lead.joinRequestId && lead.stage === 'new' ? (
+            <Card data-testid="lead-join-request" className="ring-2 ring-warn/60">
+              <CardTitle>{t('joinRequest.title')}</CardTitle>
+              <p className="mb-3 text-sm text-ink-muted">{t('joinRequest.body')}</p>
+              <Link href="/admin/join" className={buttonVariants({ size: 'sm' })}>
+                {t('joinRequest.open')}
+              </Link>
+            </Card>
+          ) : null}
           <Card data-testid="lead-stage">
             <CardTitle>{t('where')}</CardTitle>
             <div className="flex flex-wrap gap-2">
