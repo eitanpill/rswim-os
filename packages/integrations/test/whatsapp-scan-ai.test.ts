@@ -28,6 +28,33 @@ function stub(texts: string[], stop = 'end_turn') {
 }
 
 describe('the WhatsApp scan’s reader', () => {
+  it('sends schemas the API accepts: no enum under a list of types', async () => {
+    const schemas: unknown[] = [];
+    const client = {
+      messages: {
+        async create(req: { output_config?: { format?: { schema?: unknown } } }) {
+          schemas.push(req.output_config?.format?.schema);
+          return { stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: '{}' }] };
+        },
+      },
+    };
+    const ai = new ClaudeWhatsappScanReader({ client: client as never });
+    await ai.read({
+      business: 'swim',
+      chats: [{ ref: 1, name: 'x', messages: [{ from: 'them', at: '2026-12-01', text: 'שלום' }] }],
+    });
+    const bad: string[] = [];
+    const walk = (node: unknown, path: string) => {
+      if (!node || typeof node !== 'object') return;
+      const n = node as Record<string, unknown>;
+      if (Array.isArray(n.type) && 'enum' in n) bad.push(path);
+      for (const [k, v] of Object.entries(n)) walk(v, `${path}.${k}`);
+    };
+    expect(schemas.length).toBeGreaterThan(0);
+    schemas.forEach((x, i) => walk(x, `#${i}`));
+    expect(bad).toEqual([]);
+  });
+
   it('masks phones, ids, cards and emails, keeps hours, ages and prices', () => {
     expect(maskPrivate('תתקשרי 050-123-4567 או a.b@x.co.il, השיעור ב-16:20, 350 ₪, בת 6')).toBe(
       'תתקשרי # או [מייל], השיעור ב-16:20, 350 ₪, בת 6',
