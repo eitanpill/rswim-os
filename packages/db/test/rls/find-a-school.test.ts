@@ -196,6 +196,38 @@ describe('join requests', () => {
     });
   });
 
+  it("a typed phone that is not the person's own confirmed one joins no family the school has", async () => {
+    // An unclaimed family in A has this phone; someone signed in with another phone types it on the request.
+    const known = (
+      await t.pool.query<{ id: string }>(
+        `insert into guardians (organization_id, household_id, first_name, last_name, phone_e164)
+         values ($1, $2, 'מאיה', 'בדיקה', '+972500000077') returning id`,
+        [A.orgId, A.households.other],
+      )
+    ).rows[0]!.id;
+    const stranger = await person('+972541119900');
+    const reqId = await as(stranger, null, async (run, c) => {
+      const [r] = await run<{ id: string }>(
+        `select public.request_to_join('find-a', 'join', 'מאיה', 'בדיקה', '+972500000077', null, '[]'::jsonb, null) as id`,
+      );
+      await c.query('commit');
+      return r!.id;
+    });
+    const g = await as(A.users.owner, A.orgId, async (run, c) => {
+      const [r] = await run<{ g: string }>(`select public.accept_join_request($1) as g`, [reqId]);
+      await c.query('commit');
+      return r!.g;
+    });
+    expect(g).not.toBe(known);
+    const made = await t.pool.query(
+      `select household_id, phone_e164 from guardians where id = $1`,
+      [g],
+    );
+    expect(made.rows[0].household_id).not.toBe(A.households.other);
+    // The new family keeps the person's own phone, not the one another family has.
+    expect(made.rows[0].phone_e164).toBe('+972541119900');
+  });
+
   it('declined: the person sees it, nothing is created', async () => {
     const someone = await person('+972541117788');
     const reqId = await as(someone, null, async (run, c) => {

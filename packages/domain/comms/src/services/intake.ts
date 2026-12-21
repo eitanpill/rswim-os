@@ -42,10 +42,13 @@ export async function ingestInboundMessage(
     return 'ignored';
   const m = parsed.data;
   const orgId = await asPlatform(db, async (tx) => {
-    const [org] = await tx
+    const orgs = await tx
       .select({ id: orgSettings.organizationId })
       .from(orgSettings)
-      .where(sql`${orgSettings.integrations} -> 'ghl' ->> 'locationId' = ${m.locationId}`);
+      .where(sql`${orgSettings.integrations} -> 'ghl' ->> 'locationId' = ${m.locationId}`)
+      // A location named by two schools belongs to neither: never guess whose messages these are.
+      .limit(2);
+    const org = orgs.length === 1 ? orgs[0] : undefined;
     if (!org) return null;
     const [row] = await tx
       .insert(webhookEvents)

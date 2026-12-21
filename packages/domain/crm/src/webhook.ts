@@ -36,10 +36,13 @@ export async function ingestGhlWebhook(db: Db, rawBody: string): Promise<Webhook
   const body = parsed.data;
   const externalId = body.webhookId ?? createHash('sha256').update(rawBody).digest('hex');
   return asPlatform(db, async (tx) => {
-    const [org] = await tx
+    const orgs = await tx
       .select({ id: orgSettings.organizationId })
       .from(orgSettings)
-      .where(sql`${orgSettings.integrations} -> 'ghl' ->> 'locationId' = ${body.locationId}`);
+      .where(sql`${orgSettings.integrations} -> 'ghl' ->> 'locationId' = ${body.locationId}`)
+      // A location named by two schools belongs to neither: never guess whose messages these are.
+      .limit(2);
+    const org = orgs.length === 1 ? orgs[0] : undefined;
     if (!org) return 'unknown_location';
     const [row] = await tx
       .insert(webhookEvents)

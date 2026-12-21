@@ -49,11 +49,17 @@ export async function signupWhatsAppAction(_: FormState, fd: FormData) {
       if (!app) throw new DomainError('whatsapp.errors.signupOff');
       await assertWhatsAppOwner(tx);
       let accessToken: string;
+      const signup = metaSignup(app);
       try {
-        accessToken = await metaSignup(app).exchange(input.code);
+        accessToken = await signup.exchange(input.code);
       } catch {
         throw new DomainError('whatsapp.errors.signupFailed');
       }
+      // The page names the number; Meta must confirm it belongs to the account this code was given for.
+      const owned = await signup
+        .ownsNumber(accessToken, input.businessAccountId, input.phoneNumberId)
+        .catch(() => false);
+      if (!owned) throw new DomainError('whatsapp.errors.signupFailed');
       return connectWhatsAppBySignup(
         tx,
         ctx,

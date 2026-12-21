@@ -78,4 +78,19 @@ describe('ingestGhlWebhook', () => {
       'unknown_location',
     );
   });
+
+  it('routes a location two schools name to neither', async () => {
+    const third = (
+      await t.pool.query(
+        `insert into organizations (slug, name) values ('wh3', 'ארגון שלישי') returning id`,
+      )
+    ).rows[0].id;
+    await t.pool.query(
+      `insert into org_settings (organization_id, integrations) values ($1, '{"ghl":{"locationId":"loc-2","tagMap":{}}}')`,
+      [third],
+    );
+    expect(await ingestGhlWebhook(t.db, body({ locationId: 'loc-2', webhookId: 'wh-4' }))).toBe(
+      'unknown_location',
+    );
+  });
 });
