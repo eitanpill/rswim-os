@@ -9,6 +9,7 @@ import type { Session } from '@/lib/auth/types';
 import { dbForSlug, withSignedIn } from '@/lib/db';
 import { switchSchoolAction } from '../../me/schools/actions';
 import { requestToJoinAction } from '../actions';
+import { loginChannel } from '@/lib/auth/login-channel';
 
 /** Rows for children on the form (the database takes up to four; a bigger family talks to the office). */
 const CHILD_ROWS = [1, 2, 3] as const;
@@ -27,6 +28,8 @@ export async function SwimJoin({
   session: Session | null;
 }) {
   const t = await getTranslations('schools.join');
+  // While codes go by email, the steps and the button say so (the page they lead to asks for an email).
+  const byEmail = loginChannel() === 'email';
 
   if (session?.orgId === school.id)
     return (
@@ -42,21 +45,23 @@ export async function SwimJoin({
     return (
       <Frame school={school} title={t('title', { school: school.name })} sub={t('sub')}>
         <ol className="flex flex-col gap-2" data-testid="join-how">
-          {[t('how.signIn'), t('how.details'), t('how.office')].map((s, i) => (
-            <li key={s} className="flex items-center gap-3">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-ink">
-                {i + 1}
-              </span>
-              {s}
-            </li>
-          ))}
+          {[t(byEmail ? 'how.signInEmail' : 'how.signIn'), t('how.details'), t('how.office')].map(
+            (s, i) => (
+              <li key={s} className="flex items-center gap-3">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-ink">
+                  {i + 1}
+                </span>
+                {s}
+              </li>
+            ),
+          )}
         </ol>
         <a
           href={`/login/phone?join=${slug}`}
           className="inline-flex min-h-tap items-center justify-center rounded-xl bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700"
           data-testid="join-sign-in"
         >
-          {t('signIn')}
+          {t(byEmail ? 'signInEmail' : 'signIn')}
         </a>
         {isDevAuthEnabled() ? (
           <a

@@ -11,6 +11,7 @@ import { ClubMark, di } from '../../dive/_ui/icons';
 import { Bubbles } from '../../dive/_ui/kit';
 import { joinClubAction } from '../actions';
 import { SwimJoin } from './swim';
+import { loginChannel } from '@/lib/auth/login-channel';
 
 /**
  * A school's join link (from its Instagram, website, WhatsApp, its printed QR or the app's school search). A swim
@@ -53,7 +54,14 @@ export default async function JoinPage({ params }: { params: Promise<{ slug: str
       </Frame>
     );
 
-  const steps = [t('how.signIn'), t('how.details'), t('how.card'), t('how.forms')];
+  // While codes go by email, the steps and the button say so (the page they lead to asks for an email).
+  const byEmail = loginChannel() === 'email';
+  const steps = [
+    t(byEmail ? 'how.signInEmail' : 'how.signIn'),
+    t('how.details'),
+    t('how.card'),
+    t('how.forms'),
+  ];
   if (!session)
     return (
       <Frame club={club.name} title={t('title', { club: club.name })} sub={t('sub')}>
@@ -72,7 +80,7 @@ export default async function JoinPage({ params }: { params: Promise<{ slug: str
           className="inline-flex min-h-tap items-center justify-center rounded-xl bg-[var(--dive-sea-strong)] px-4 font-semibold text-white"
           data-testid="join-sign-in"
         >
-          {t('signIn')}
+          {t(byEmail ? 'signInEmail' : 'signIn')}
         </a>
         {isDevAuthEnabled() ? (
           <a

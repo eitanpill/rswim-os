@@ -5514,7 +5514,8 @@
         "signIn": "Sign in with your phone number (SMS code)",
         "details": "Fill in your details and an emergency contact",
         "card": "Upload a photo of your certification card",
-        "forms": "Sign the health declaration and the waiver"
+        "forms": "Sign the health declaration and the waiver",
+        "signInEmail": "Sign in with a code sent to your email"
       },
       "signIn": "Sign in with your phone",
       "demo": "Demo: join as Noam, a new diver",
@@ -5536,7 +5537,8 @@
       "closed": "The club isn't taking sign-ups through its link right now. Message them on WhatsApp or come to the desk.",
       "staffTitle": "You're already part of the club",
       "staff": "This account is already in the club, so there's no need to sign up again.",
-      "toApp": "Go to my screen"
+      "toApp": "Go to my screen",
+      "signInEmail": "Sign in with an email code"
     },
     "welcome": {
       "title": "Welcome, {name}!",
@@ -6587,7 +6589,8 @@
       "how": {
         "signIn": "Sign in with your phone number (SMS code)",
         "details": "A few details about the children",
-        "office": "The office accepts, and everything waits for you in the app"
+        "office": "The office accepts, and everything waits for you in the app",
+        "signInEmail": "Sign in with a code sent to your email"
       },
       "signIn": "Sign in with a phone number",
       "demo": "Demo sign-in: Dana, a parent looking for a school",
@@ -6620,7 +6623,8 @@
       "member": "You already have a place at this school.",
       "toApp": "To the app",
       "otherSchools": "Other schools",
-      "privacy": "Your details go only to this school's office."
+      "privacy": "Your details go only to this school's office.",
+      "signInEmail": "Sign in with an email code"
     },
     "admin": {
       "title": "New families",
@@ -6701,7 +6705,9 @@
     "phone": {
       "title": "My school already registered me",
       "body": "If the office entered your phone number, sign in with that number and everything connects by itself. Signed in with another number? Sign out and in again.",
-      "signOut": "Sign in with another number"
+      "signOut": "Sign in with another number",
+      "bodyEmail": "If the office registered your email or phone, sign in with that email and everything connects by itself. Signed in with another email? Sign out and in again.",
+      "signOutEmail": "Sign in with another email"
     },
     "owner": {
       "title": "I run a school and want to manage it here",
