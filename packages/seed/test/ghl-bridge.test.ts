@@ -52,7 +52,15 @@ const TOKEN = `pit-${randomBytes(16).toString('hex')}`;
 const LEAD = '+972508558001';
 const SECOND = '+972508558002';
 const fake = new FakeGhlBridgeClient(LOCATION);
+
 const q = async (text: string, params: unknown[] = []) => (await t.pool.query(text, params)).rows;
+const schoolLocation = async () => {
+  const [s] = await q(
+    `select integrations -> 'ghl' ->> 'locationId' loc from org_settings where organization_id = $1`,
+    [DEMO_ORG.id],
+  );
+  return s?.loc as string | null | undefined;
+};
 const owner = <T>(fn: (tx: Tx) => Promise<T>) =>
   asUser(t.db, { sub: PERSONAS.owner.userId, org_id: DEMO_ORG.id }, fn);
 const system = <T>(fn: (tx: Tx) => Promise<T>) => withOrg(t.db, DEMO_ORG.id, fn);
@@ -104,12 +112,8 @@ describe('connecting the sub-account', () => {
         `select count(*)::int n from outbox where event_type = 'comms.ghl_bridge_check_requested'`,
       ),
     ).toEqual([{ n: 1 }]);
-    // The location also becomes the school's GHL location for contacts and pipelines.
-    const [s] = await q(
-      `select integrations -> 'ghl' ->> 'locationId' loc from org_settings where organization_id = $1`,
-      [DEMO_ORG.id],
-    );
-    expect(s.loc).toBe(LOCATION);
+    // Typing a location id does not make it the school's: only a passed check does (next test).
+    expect(await schoolLocation()).not.toBe(LOCATION);
   });
 
   it('cannot run WhatsApp before the check passed; the check keeps what GHL said', async () => {
@@ -122,7 +126,10 @@ describe('connecting the sub-account', () => {
       ),
     ).toBe('failed');
     expect((await owner((tx) => ghlBridge(tx)))?.checkError).toContain('401');
+    expect(await schoolLocation()).not.toBe(LOCATION);
     expect(await system(async (tx) => runGhlBridgeCheck(tx, await bridge(), fake))).toBe('ok');
+    // GHL accepted the token for the location: it is now the school's GHL location for contacts and pipelines.
+    expect(await schoolLocation()).toBe(LOCATION);
     expect(await owner((tx) => ghlBridge(tx))).toMatchObject({
       checkError: null,
       locationName: 'Fake sub-account',

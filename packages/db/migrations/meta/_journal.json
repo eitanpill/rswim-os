@@ -820,6 +820,13 @@
       "when": 1797375811967,
       "tag": "0116_whatsapp_scan",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797462211967,
+      "tag": "0117_join_request_confirmed",
+      "breakpoints": true
     }
   ]
 }

@@ -28,7 +28,7 @@ import {
   orgDataKey,
   type ServiceContext,
 } from '@rswim/domain-core';
-import { ghlSettings, isPersonalContact, saveGhlLocation } from '@rswim/domain-crm';
+import { isPersonalContact } from '@rswim/domain-crm';
 import { senderOf } from '@rswim/domain-people';
 import type { GhlBridgeClient, GhlSurvey } from '@rswim/integrations';
 import {
@@ -95,9 +95,9 @@ export const ghlBridgeHookPath = (b: { id: string; hookToken: string }) =>
 /**
  * The owner connects (or replaces) the sub-account: any business, on its own (the GHL connection). The token is
  * sealed; the hook token and the WhatsApp choice are kept when the connection already had them (GHL's workflow keeps
- * working), and a new connection serves contacts and pipelines only until the owner turns WhatsApp on. The location id
- * also becomes the school's GHL location for contacts and pipelines. The worker then checks the token and surveys the
- * sub-account.
+ * working), and a new connection serves contacts and pipelines only until the owner turns WhatsApp on. The worker then
+ * checks the token and surveys the sub-account; only a passed check makes the location id the school's GHL location
+ * for contacts and pipelines (`runGhlBridgeCheck`).
  */
 export async function connectGhlBridge(tx: Tx, ctx: ServiceContext, raw: GhlBridgeConnectInput) {
   const input = GhlBridgeConnectInput.parse(raw);
@@ -136,8 +136,6 @@ export async function connectGhlBridge(tx: Tx, ctx: ServiceContext, raw: GhlBrid
       ...values,
     });
   }
-  const current = await ghlSettings(tx, ctx.orgId);
-  await saveGhlLocation(tx, ctx, input.locationId, current?.tagMap ?? {});
   await emitCheck(tx, ctx.orgId, rowId);
   return { id: rowId };
 }
@@ -288,6 +286,14 @@ export async function runGhlBridgeCheck(
       .update(ghlConnections)
       .set({ locationName: loc.name || null, summary, checkedAt: new Date(), checkError: null })
       .where(eq(ghlConnections.id, bridge.connectionId));
+    // GHL accepted the token for this location: from now on it is the school's GHL location.
+    await tx.execute(
+      sql`update org_settings s set integrations = jsonb_set(coalesce(s.integrations, '{}'::jsonb), '{ghl}',
+            jsonb_build_object('locationId', ${bridge.locationId}::text,
+                               'tagMap', coalesce(s.integrations -> 'ghl' -> 'tagMap', '{}'::jsonb)))
+          from ghl_connections c
+          where c.id = ${bridge.connectionId} and s.organization_id = c.organization_id`,
+    );
     return 'ok';
   } catch (e) {
     await tx

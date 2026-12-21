@@ -49,6 +49,25 @@ describe('MetaGraphSignup', () => {
     ).rejects.toBeInstanceOf(MetaApiError);
   });
 
+  it("confirms the number only when Meta lists it under the business's account, with the business's token", async () => {
+    const r = recorder(200, { data: [{ id: '1000001' }, { id: '2000002' }] });
+    const signup = new MetaGraphSignup({ appId: '1', appSecret: 'x', fetch: r.fetch });
+    expect(await signup.ownsNumber('tok-0123456789abcdefghij', '5550001', '2000002')).toBe(true);
+    const url = new URL(r.calls[0]!.url);
+    expect(url.pathname).toBe('/v23.0/5550001/phone_numbers');
+    expect(r.calls[0]!.auth).toBe('Bearer tok-0123456789abcdefghij');
+    expect(await signup.ownsNumber('tok-0123456789abcdefghij', '5550001', '3000003')).toBe(false);
+    const refused = recorder(403, { error: { message: 'no permission' } });
+    expect(
+      await new MetaGraphSignup({ appId: '1', appSecret: 'x', fetch: refused.fetch }).ownsNumber(
+        't',
+        '5550001',
+        '2000002',
+      ),
+    ).toBe(false);
+    expect(await signup.ownsNumber('t', '../me', '2000002')).toBe(false);
+  });
+
   it('has a fake that refuses a code containing "fail"', async () => {
     const fake = new FakeMetaSignup();
     expect((await fake.exchange('abc')).length).toBeGreaterThanOrEqual(20);
