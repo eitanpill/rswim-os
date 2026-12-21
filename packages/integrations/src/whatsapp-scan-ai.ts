@@ -109,7 +109,8 @@ const childSchema = {
     lastName: { type: ['string', 'null'] },
     parentName: { type: ['string', 'null'] },
     status: { type: 'string', enum: [...SCAN_STATUSES] },
-    day: { type: ['string', 'null'], enum: [...SCAN_DAYS, null] },
+    // The API refuses an enum under a type list: a day or nothing is an anyOf.
+    day: { anyOf: [{ type: 'string', enum: [...SCAN_DAYS] }, { type: 'null' }] },
     time: { type: ['string', 'null'] },
     place: { type: ['string', 'null'] },
     private: { type: 'boolean' },
