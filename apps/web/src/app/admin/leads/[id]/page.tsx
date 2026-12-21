@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { displayPhoneIL, LEAD_LOST_REASONS, LEAD_STAGES } from '@rswim/contracts';
 import { isDomainError } from '@rswim/domain-core';
 import { getLead } from '@rswim/domain-crm';
+import { listJoinRequests } from '@rswim/domain-platform';
 import { Badge, buttonVariants, Card, CardTitle, PageHeader } from '@rswim/ui';
 import {
   ActionButton,
@@ -18,6 +19,7 @@ import {
 import { withSession } from '@/lib/db';
 import { moveLeadAction, replyToLeadAction, updateLeadAction } from '../actions';
 import { icons } from '@/components/icons';
+import { JoinRequestItem } from '../../join/request-card';
 
 /** The details the bot collects, in the order the office reads them. */
 const DETAIL_KEYS = [
@@ -44,11 +46,20 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const t = await getTranslations('leads');
-  const data = await withSession((tx) => getLead(tx, id)).catch((e: unknown) => {
+  const data = await withSession(async (tx) => {
+    const found = await getLead(tx, id);
+    // A lead from the join link shows its open request here, with accept and decline (the office acts where it reads).
+    const request = found.lead.joinRequestId
+      ? ((await listJoinRequests(tx)).find(
+          (r) => r.id === found.lead.joinRequestId && r.status === 'new',
+        ) ?? null)
+      : null;
+    return { ...found, request };
+  }).catch((e: unknown) => {
     if (isDomainError(e)) notFound();
     throw e;
   });
-  const { lead, conversation } = data;
+  const { lead, conversation, request } = data;
   const phone = lead.phone ? displayPhoneIL(lead.phone) : null;
   const title = lead.name ?? phone ?? '';
 
@@ -119,6 +130,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </Card>
 
         <div className="flex flex-col gap-4">
+          {request ? (
+            <Card data-testid="lead-join-request" className="ring-2 ring-warn/60">
+              <CardTitle>{t('joinRequest.title')}</CardTitle>
+              <p className="mb-3 text-sm text-ink-muted">{t('joinRequest.body')}</p>
+              <JoinRequestItem request={request} />
+            </Card>
+          ) : null}
           <Card data-testid="lead-stage">
             <CardTitle>{t('where')}</CardTitle>
             <div className="flex flex-wrap gap-2">

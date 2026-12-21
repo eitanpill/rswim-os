@@ -109,6 +109,8 @@ export interface LeadRow {
   lastMessage: string | null;
   lastMessageAt: Date | null;
   householdId: string | null;
+  /** The join request (from the school's join link) that opened the lead; the office accepts it on /admin/join. */
+  joinRequestId: string | null;
   /** What the bot collected (W2): child_age, area, days, experience, dates, note. */
   details: Record<string, unknown>;
   stageChangedAt: Date;
@@ -130,6 +132,7 @@ const cols = {
   lastMessage: leads.lastMessage,
   lastMessageAt: leads.lastMessageAt,
   householdId: leads.householdId,
+  joinRequestId: leads.joinRequestId,
   details: leads.details,
   stageChangedAt: leads.stageChangedAt,
   createdAt: leads.createdAt,

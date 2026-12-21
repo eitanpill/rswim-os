@@ -7383,6 +7383,10 @@
       "empty": "No leads this month.",
       "prev": "Previous month",
       "next": "Next month"
+    },
+    "joinRequest": {
+      "title": "Join request",
+      "body": "The parent sent these details from the school's join link. Accepting opens the family with the children, and the parent gets the app."
     }
   },
   "whatsapp": {
