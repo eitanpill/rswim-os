@@ -111,6 +111,13 @@ describe('families', () => {
     expect([...first, ...second].map((h) => h.displayName)).toEqual(['משפחת כהן', 'משפחת לוי']);
     expect(await owner((tx) => searchHouseholds(tx, '', 1, 2))).toEqual([]);
     expect(await owner((tx) => countHouseholds(tx, 'לוי'))).toBe(1);
+    // A filter keeps the list to some families, and an empty filter shows none.
+    const levi = second[0]?.id as string;
+    expect(await owner((tx) => countHouseholds(tx, '', [levi]))).toBe(1);
+    expect(
+      (await owner((tx) => searchHouseholds(tx, 'כהן', 50, 0, [levi]))).map((h) => h.id),
+    ).toEqual([]);
+    expect(await owner((tx) => countHouseholds(tx, '', []))).toBe(0);
   });
 
   it('records siblings once per pair, in either order, and refuses a self relation', async () => {

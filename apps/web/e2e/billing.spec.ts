@@ -51,6 +51,22 @@ test('a debt row sends its payment link on WhatsApp in one tap', async ({ page }
   await expect(row).toContainText('הקישור נשלח למשפחה בוואטסאפ');
 });
 
+test('the families list searches as you type and filters to those who owe', async ({ page }) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/families');
+  await expect(page.getByRole('link', { name: /משפחת רוזן/ })).toBeVisible();
+  await page.getByRole('searchbox').fill('אדלר');
+  await expect(page).toHaveURL(/q=/);
+  await expect(page.getByRole('link', { name: /משפחת רוזן/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /משפחת אדלר/ }).first()).toBeVisible();
+
+  await page.getByRole('searchbox').fill('');
+  await expect(page).not.toHaveURL(/q=/);
+  await page.getByTestId('filter-owes').click();
+  await expect(page).toHaveURL(/f=owes/);
+  await expect(page.getByRole('link', { name: /משפחת אדלר/ }).first()).toBeVisible();
+});
+
 test('the family card opens with WhatsApp, call and collect on top', async ({ page }) => {
   await page.goto('/dev/login?as=owner');
   await page.goto('/admin/money');
@@ -60,6 +76,7 @@ test('the family card opens with WhatsApp, call and collect on top', async ({ pa
     .first()
     .getByRole('link')
     .click();
+  await expect(page).toHaveURL(/\/admin\/families\//, { timeout: 15_000 });
   const quick = page.getByTestId('family-quick');
   await expect(quick.getByTestId('family-whatsapp')).toHaveAttribute(
     'href',

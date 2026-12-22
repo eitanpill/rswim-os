@@ -2490,6 +2490,11 @@
       "owes": "Owes {amount}",
       "settled": "Nothing owed",
       "collect": "Send a payment link"
+    },
+    "filters": {
+      "label": "Filter",
+      "all": "Everyone",
+      "owes": "Owe money ({n})"
     }
   },
   "people": {
