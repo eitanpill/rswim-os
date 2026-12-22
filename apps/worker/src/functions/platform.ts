@@ -242,10 +242,9 @@ export const platformSupportExpiry = inngest.createFunction(
     triggers: [{ cron: '*/10 * * * *' }],
     concurrency: { limit: 1 },
   },
-  async ({ step }) => {
-    const ended = await step.run('end-old-visits', () =>
-      expireSupportVisits(getDb(), (orgId) => router().forOrg(orgId)),
-    );
+  async () => {
+    // No step: ending a visit is idempotent, and a run with no visit to end costs one Inngest execution, not two.
+    const ended = await expireSupportVisits(getDb(), (orgId) => router().forOrg(orgId));
     return { ended };
   },
 );

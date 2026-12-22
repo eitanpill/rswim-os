@@ -140,12 +140,12 @@ export const commsGhlTemplateLinks = inngest.createFunction(
 );
 
 /**
- * Every ten minutes, for each business connected to its own GHL sub-account: the ongoing sync (feature A4: new
+ * Every fifteen minutes, for each business connected to its own GHL sub-account: the ongoing sync (feature A4: new
  * contacts become leads, contacts on file are updated, linked leads follow their pipeline stage) when the owner turned
  * it on, and the WhatsApp catch-up when its WhatsApp runs through GHL (conversations GHL's workflow did not report).
  */
 export const crmGhlSync = inngest.createFunction(
-  { id: 'crm-ghl-sync', triggers: [{ cron: '*/10 * * * *' }], concurrency: { limit: 1 } },
+  { id: 'crm-ghl-sync', triggers: [{ cron: '*/15 * * * *' }], concurrency: { limit: 1 } },
   async ({ step }) => {
     const orgIds = await asPlatform(getDb(), async (tx) =>
       (

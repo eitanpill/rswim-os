@@ -285,7 +285,7 @@ conversations and sorts each contact (rules, then Claude with `ANTHROPIC_API_KEY
 `import_contacts`), the owner corrects the draft on `/admin/integrations/ghl/import/<id>` (`/dive/ghl/import/<id>`) and
 brings it in (families or divers, leads with source `ghl`, links without writing to GHL), undoable for 24 hours. A
 business's own connection writes back to GHL only with `ghl_connections.write_back` on.
-The ongoing sync (feature A4, `sync.ts` + `sync-policies.ts` in `@rswim/domain-crm`, worker `crm-ghl-sync` every ten
+The ongoing sync (feature A4, `sync.ts` + `sync-policies.ts` in `@rswim/domain-crm`, worker `crm-ghl-sync` every fifteen
 minutes): once the owner turns it on on the GHL page after a passed check (`ghl_connections.sync`; the first run only
 notes the moment in `synced_at`), each run reads the contacts GHL changed since (`changedContacts`, newest first, at most
 1,000): a contact linked to a parent updates it (`applyContactWebhook`), a parent with its phone or email is linked, a

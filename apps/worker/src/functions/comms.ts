@@ -18,7 +18,6 @@ import { syncPipelineStage, type PipelineStage } from '@rswim/domain-crm';
 import { consumeOnce } from '@rswim/domain-core/worker';
 import { aiAllowed, recordAiUsage } from '@rswim/domain-platform';
 import { trackUsage } from '@rswim/integrations';
-import { TICK_CRON } from '../ticks';
 import { todayIL } from '@rswim/domain-scheduling';
 import { and, eq, lte, schema } from '@rswim/db';
 import { getDb, inngest, log } from '../client';
@@ -78,34 +77,39 @@ export const commsAutomations = Array.from(
 );
 
 /**
- * Every few minutes (`TICK_CRON`): expand scheduled broadcasts whose time came, then send due messages through the provider. The send
+ * The schools with something to send now: messages whose time came, or a scheduled broadcast to expand. A read, not a
+ * step, so the outbox relay's tick asks it for free and wakes the dispatch only when the answer is not empty.
+ */
+export async function orgsToDispatch(now: Date = new Date()): Promise<string[]> {
+  return asPlatform(getDb(), async (tx) => {
+    const broadcasting = (
+      await tx
+        .selectDistinct({ id: schema.broadcasts.organizationId })
+        .from(schema.broadcasts)
+        .where(
+          and(eq(schema.broadcasts.status, 'scheduled'), lte(schema.broadcasts.scheduledFor, now)),
+        )
+    ).map((r) => r.id);
+    return [...new Set([...(await orgsWithDueMessages(tx, now)), ...broadcasting])];
+  });
+}
+
+/**
+ * When woken (the outbox relay's tick found something due, or a bot queued an answer): expand scheduled broadcasts whose time came, then send due messages through the provider. The send
  * window (quiet hours, Shabbat and Yom Tov) is decided again at send time. Finding the tenants is cross-tenant
  * plumbing; the work runs per tenant under RLS.
  */
 export const commsDispatch = inngest.createFunction(
   {
     id: 'comms-dispatch',
-    // The tick, and right away when a bot queued an answer (`dispatchNow`).
-    triggers: [{ cron: TICK_CRON }, { event: DISPATCH_NUDGE }],
+    // Woken by the relay's tick when something is due (`orgsToDispatch`), and right away when a bot queued an answer
+    // (`dispatchNow`). No tick of its own: an idle tick would cost an Inngest execution every few minutes.
+    triggers: [{ event: DISPATCH_NUDGE }],
     concurrency: { limit: 1 },
   },
   async ({ step }) => {
     const now = new Date();
-    // A read, outside a step: an idle run (nothing due) costs one Inngest execution, not two.
-    const orgIds = await asPlatform(getDb(), async (tx) => {
-      const broadcasting = (
-        await tx
-          .selectDistinct({ id: schema.broadcasts.organizationId })
-          .from(schema.broadcasts)
-          .where(
-            and(
-              eq(schema.broadcasts.status, 'scheduled'),
-              lte(schema.broadcasts.scheduledFor, now),
-            ),
-          )
-      ).map((r) => r.id);
-      return [...new Set([...(await orgsWithDueMessages(tx, now)), ...broadcasting])];
-    });
+    const orgIds = await orgsToDispatch(now);
     if (orgIds.length === 0) return { idle: true };
     const totals = {
       sent: 0,

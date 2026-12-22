@@ -28,4 +28,13 @@ describe('worker functions', () => {
     const events = automation.flatMap((f) => triggersOf(f).map((t) => t.event));
     expect(events.sort()).toEqual(Object.keys(RESOLVERS).sort());
   });
+
+  it('keep a quiet month inside the plan: only the outbox relay ticks every few minutes', () => {
+    const frequent = functions
+      .filter((f) => triggersOf(f).some((t) => t.cron && /^\*\/[1-5] |^\* /.test(t.cron)))
+      .map(idOf);
+    expect(frequent).toEqual(['outbox-relay']);
+    const dispatch = functions.find((f) => idOf(f) === 'comms-dispatch');
+    expect(dispatch && triggersOf(dispatch).every((t) => !t.cron)).toBe(true);
+  });
 });

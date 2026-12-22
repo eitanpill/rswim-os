@@ -53,20 +53,19 @@ export const schedulingEscalateShiftChanges = inngest.createFunction(
     concurrency: { limit: 1 },
   },
   async ({ step }) => {
-    const orgIds = await step.run('find-orgs', () =>
-      asPlatform(getDb(), async (tx) =>
-        (
-          await tx
-            .selectDistinct({ id: schema.shiftChanges.organizationId })
-            .from(schema.shiftChanges)
-            .where(
-              and(
-                eq(schema.shiftChanges.status, 'pending'),
-                lte(schema.shiftChanges.escalateAt, sql`now()`),
-              ),
-            )
-        ).map((r) => r.id),
-      ),
+    // A read, outside a step: an idle run costs one Inngest execution.
+    const orgIds = await asPlatform(getDb(), async (tx) =>
+      (
+        await tx
+          .selectDistinct({ id: schema.shiftChanges.organizationId })
+          .from(schema.shiftChanges)
+          .where(
+            and(
+              eq(schema.shiftChanges.status, 'pending'),
+              lte(schema.shiftChanges.escalateAt, sql`now()`),
+            ),
+          )
+      ).map((r) => r.id),
     );
     let escalated = 0;
     for (const orgId of orgIds) {
