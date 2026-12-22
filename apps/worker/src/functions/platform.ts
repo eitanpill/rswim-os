@@ -233,19 +233,18 @@ export const platformDaily = inngest.createFunction(
 );
 
 /**
- * Every ten minutes: a support visit left open for an hour ends by itself, exactly as if the admin had pressed exit
+ * Every half hour: a support visit left open for an hour ends by itself (within the next half hour), exactly as if the admin had pressed exit
  * (the owner membership it added goes away and the exit is audited).
  */
 export const platformSupportExpiry = inngest.createFunction(
   {
     id: 'platform-support-expiry',
-    triggers: [{ cron: '*/10 * * * *' }],
+    triggers: [{ cron: '*/30 * * * *' }],
     concurrency: { limit: 1 },
   },
-  async ({ step }) => {
-    const ended = await step.run('end-old-visits', () =>
-      expireSupportVisits(getDb(), (orgId) => router().forOrg(orgId)),
-    );
+  async () => {
+    // No step: ending a visit is idempotent, and a run with no visit to end costs one Inngest execution, not two.
+    const ended = await expireSupportVisits(getDb(), (orgId) => router().forOrg(orgId));
     return { ended };
   },
 );
