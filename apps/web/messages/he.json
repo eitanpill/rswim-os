@@ -2490,6 +2490,11 @@
       "owes": "חייבים {amount}",
       "settled": "אין חוב",
       "collect": "לשלוח קישור תשלום"
+    },
+    "filters": {
+      "label": "סינון",
+      "all": "כולם",
+      "owes": "חייבים ({n})"
     }
   },
   "people": {
@@ -3964,7 +3969,13 @@
       "nextWave": "הגל הבא: {time}",
       "cancel": "ביטול הבקשה",
       "reason_knowsGroup": "מכיר/ה את הקבוצה",
-      "reason_atVenueThatDay": "בבריכה באותו יום"
+      "reason_atVenueThatDay": "בבריכה באותו יום",
+      "uncovered": {
+        "title": "השבוע בלי מדריך/ה",
+        "none": "לכל השיעורים השבוע יש מדריך/ה",
+        "find": "למצוא מחליף/ה"
+      },
+      "otherLesson": "מחליף/ה לשיעור אחר (מישהו לא יכול/ה ללמד)"
     },
     "gaps": {
       "title": "חוסרים בחודש הבא",

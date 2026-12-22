@@ -1,29 +1,48 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { debtsDashboard } from '@rswim/domain-billing';
 import { countHouseholds, countWithoutWhatsAppOptIn, searchHouseholds } from '@rswim/domain-people';
-import { Avatar, buttonVariants, Card, EmptyState, PageHeader } from '@rswim/ui';
+import { Avatar, buttonVariants, Card, cn, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { icons } from '@/components/icons';
 import { Pager, pageFrom } from '@/components/pager';
 import { ActionButton } from '@/components/form';
 import { optInAllFamiliesAction } from './actions';
+import { LiveSearch } from './live-search';
 
 const PAGE_SIZE = 50;
 
 export default async function FamiliesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; f?: string }>;
 }) {
-  const { q = '', page: asked } = await searchParams;
+  const { q = '', page: asked, f } = await searchParams;
+  const owes = f === 'owes';
   const page = pageFrom(asked);
   const t = await getTranslations('families');
-  const [rows, total, notOptedIn] = await withSession(async (tx, _ctx, session) => [
-    await searchHouseholds(tx, q, PAGE_SIZE, (page - 1) * PAGE_SIZE),
-    await countHouseholds(tx, q),
-    // Only the owner decides that the families she has agree to WhatsApp service messages.
-    session.role === 'owner' ? await countWithoutWhatsAppOptIn(tx) : 0,
-  ]);
+  const [rows, total, notOptedIn, debtors] = await withSession(async (tx, _ctx, session) => {
+    // The families who owe, for the "owes" filter and its count.
+    const ids = (await debtsDashboard(tx)).rows.map((r) => r.householdId);
+    const only = owes ? ids : undefined;
+    return [
+      await searchHouseholds(tx, q, PAGE_SIZE, (page - 1) * PAGE_SIZE, only),
+      await countHouseholds(tx, q, only),
+      // Only the owner decides that the families she has agree to WhatsApp service messages.
+      session.role === 'owner' ? await countWithoutWhatsAppOptIn(tx) : 0,
+      ids.length,
+    ] as const;
+  });
+  const chip = (active: boolean) =>
+    cn(
+      'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium',
+      active ? 'border-brand-600 bg-brand-50 text-brand-ink' : 'border-line text-ink-muted',
+    );
+  const withQ = (extra: Record<string, string>) => {
+    const p = new URLSearchParams({ ...(q ? { q } : {}), ...extra });
+    const s = p.toString();
+    return s ? `/admin/families?${s}` : '/admin/families';
+  };
   return (
     <>
       <PageHeader
@@ -39,32 +58,31 @@ export default async function FamiliesPage({
         <label htmlFor="family-q" className="sr-only">
           {t('search')}
         </label>
-        <div className="relative flex-1">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-muted [&_svg]:size-5"
-          >
-            {icons.search}
-          </span>
-          <input
-            id="family-q"
-            name="q"
-            type="search"
-            defaultValue={q}
-            placeholder={t('searchPlaceholder')}
-            className="min-h-tap w-full rounded-xl border border-line bg-surface ps-10 pe-3 text-base focus-visible:outline-2 focus-visible:outline-brand-500"
-          />
-        </div>
-        <button type="submit" className={buttonVariants({ variant: 'secondary' })}>
+        <LiveSearch defaultValue={q} placeholder={t('searchPlaceholder')} icon={icons.search} />
+        {owes ? <input type="hidden" name="f" value="owes" /> : null}
+        <button type="submit" className="sr-only">
           {t('search')}
         </button>
       </form>
+      <nav className="mb-4 flex flex-wrap gap-2" aria-label={t('filters.label')}>
+        <Link href={withQ({})} className={chip(!owes)} aria-current={!owes ? 'page' : undefined}>
+          {t('filters.all')}
+        </Link>
+        <Link
+          href={withQ({ f: 'owes' })}
+          className={chip(owes)}
+          aria-current={owes ? 'page' : undefined}
+          data-testid="filter-owes"
+        >
+          {t('filters.owes', { n: debtors })}
+        </Link>
+      </nav>
       {rows.length === 0 ? (
         <Card>
           <EmptyState
             icon={q ? icons.search : undefined}
             art={q ? undefined : '/illustrations/rubber-duck.webp'}
-            title={q ? t('noMatch') : t('empty')}
+            title={q || owes ? t('noMatch') : t('empty')}
           />
         </Card>
       ) : (
@@ -106,7 +124,13 @@ export default async function FamiliesPage({
           </ul>
         </Card>
       )}
-      <Pager path="/admin/families" page={page} pageSize={PAGE_SIZE} total={total} params={{ q }} />
+      <Pager
+        path="/admin/families"
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        params={{ q, ...(owes ? { f: 'owes' } : {}) }}
+      />
       {notOptedIn > 0 ? (
         <Card className="mt-4" data-testid="optin-all">
           <h2 className="mb-1 font-semibold">{t('optInAll.title')}</h2>

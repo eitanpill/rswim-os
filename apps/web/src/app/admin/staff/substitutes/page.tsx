@@ -32,6 +32,9 @@ export default async function SubstitutesPage() {
     return { lessons, requests, staff };
   });
   const name = staffNames(staff);
+  // What needs someone this week: lessons with nobody to teach them and no search running yet.
+  const weekEnd = addDays(today, 6);
+  const uncovered = lessons.filter((l) => !l.leadStaffId && !l.openRequest && l.date <= weekEnd);
   const options = lessons
     .filter((l) => !l.openRequest)
     .map((l) => ({
@@ -46,19 +49,57 @@ export default async function SubstitutesPage() {
       <PageHeader icon={icons.user} title={t('title')} subtitle={t('hint')} />
       <StaffOpsTabs active="substitutes" />
       <div className="flex flex-col gap-4">
-        <Card>
-          <CardTitle>{t('request')}</CardTitle>
-          {options.length === 0 ? (
-            <EmptyState title={t('noLessons')} />
+        <Card data-testid="uncovered-week">
+          <CardTitle>{t('uncovered.title')}</CardTitle>
+          {uncovered.length === 0 ? (
+            <p className="text-sm text-ok-ink">{t('uncovered.none')}</p>
           ) : (
-            <ActionForm action={requestSubstituteAction} testId="request-substitute">
-              <SelectField name="sessionId" label={t('lesson')} options={options} />
-              <Field name="reason" label={t('reason')} />
-              <div>
-                <SubmitButton>{t('request')}</SubmitButton>
-              </div>
-            </ActionForm>
+            <ul className="flex flex-col gap-2">
+              {uncovered.map((l) => (
+                <li
+                  key={l.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line/70 bg-surface/50 p-3"
+                  data-testid="uncovered-lesson"
+                >
+                  <span>
+                    <span className="font-medium">
+                      {dmy(l.date)} {l.starts}
+                    </span>
+                    <span className="text-ink-muted">
+                      {' '}
+                      · {[l.groupName, l.venueName].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <ActionButton
+                    action={requestSubstituteAction}
+                    fields={{ sessionId: l.id }}
+                    size="sm"
+                    showSuccess
+                  >
+                    {t('uncovered.find')}
+                  </ActionButton>
+                </li>
+              ))}
+            </ul>
           )}
+        </Card>
+        <Card>
+          <details>
+            <summary className="min-h-tap cursor-pointer py-2 font-semibold text-brand-ink">
+              {t('otherLesson')}
+            </summary>
+            {options.length === 0 ? (
+              <EmptyState title={t('noLessons')} />
+            ) : (
+              <ActionForm action={requestSubstituteAction} testId="request-substitute">
+                <SelectField name="sessionId" label={t('lesson')} options={options} />
+                <Field name="reason" label={t('reason')} />
+                <div>
+                  <SubmitButton>{t('request')}</SubmitButton>
+                </div>
+              </ActionForm>
+            )}
+          </details>
         </Card>
         <Card data-testid="substitute-requests">
           <CardTitle>{t('list')}</CardTitle>

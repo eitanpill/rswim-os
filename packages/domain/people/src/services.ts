@@ -60,7 +60,14 @@ export type StudentInput = z.infer<typeof StudentInput>;
 // ─── Reads ──────────────────────────────────────────────────────────────────
 
 /** Families whose name, a guardian's name or phone, or a child's name matches the search (all of them when empty). */
-function householdMatch(query: string) {
+/** A search, optionally kept to some families (a list's filter, e.g. those who owe). */
+function householdMatch(query: string, only?: readonly string[]) {
+  if (only)
+    return only.length ? and(textMatch(query), inArray(households.id, [...only])) : sql`false`;
+  return textMatch(query);
+}
+
+function textMatch(query: string) {
   const q = query.trim();
   if (!q) return sql`true`;
   const digits = q.replace(/\D/g, '');
@@ -75,11 +82,15 @@ function householdMatch(query: string) {
 }
 
 /** How many families match the search: the list's total while it is shown a page at a time. */
-export async function countHouseholds(tx: Tx, query: string): Promise<number> {
+export async function countHouseholds(
+  tx: Tx,
+  query: string,
+  only?: readonly string[],
+): Promise<number> {
   const [r] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(households)
-    .where(householdMatch(query));
+    .where(householdMatch(query, only));
   return r?.n ?? 0;
 }
 
@@ -87,11 +98,17 @@ export async function countHouseholds(tx: Tx, query: string): Promise<number> {
  * Households matching a name, a guardian's name or phone, or a student's name, a page at a time (`limit` from
  * `offset`, by name). An empty query lists every family.
  */
-export async function searchHouseholds(tx: Tx, query: string, limit = 50, offset = 0) {
+export async function searchHouseholds(
+  tx: Tx,
+  query: string,
+  limit = 50,
+  offset = 0,
+  only?: readonly string[],
+) {
   const rows = await tx
     .select()
     .from(households)
-    .where(householdMatch(query))
+    .where(householdMatch(query, only))
     .orderBy(asc(households.displayName), asc(households.id))
     .limit(limit)
     .offset(offset);

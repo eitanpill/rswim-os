@@ -2490,6 +2490,11 @@
       "owes": "Owes {amount}",
       "settled": "Nothing owed",
       "collect": "Send a payment link"
+    },
+    "filters": {
+      "label": "Filter",
+      "all": "Everyone",
+      "owes": "Owe money ({n})"
     }
   },
   "people": {
@@ -3964,7 +3969,13 @@
       "nextWave": "Next wave: {time}",
       "cancel": "Cancel the request",
       "reason_knowsGroup": "Knows the group",
-      "reason_atVenueThatDay": "At the pool that day"
+      "reason_atVenueThatDay": "At the pool that day",
+      "uncovered": {
+        "title": "This week, nobody teaching",
+        "none": "Every lesson this week has an instructor",
+        "find": "Find a substitute"
+      },
+      "otherLesson": "A substitute for another lesson (someone can't teach)"
     },
     "gaps": {
       "title": "Next month's gaps",
