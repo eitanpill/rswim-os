@@ -322,3 +322,8 @@ since that only changed our records while the processor kept charging. The proce
 `recordProcessorCharge` once the processor says how it reports them (a monthly export or a notice per charge); a charge
 is matched by the standing order's reference, else by the one family with its phone, and its sum must be the standing
 order's, or it goes to the office.
+
+Old customers missing from the list (not on it, or their row matched no family) may still be charged by the processor.
+Saving the list therefore marks the school's other families to check (`households.processor_check`, migration 0122):
+they are charged nothing, sent no link and asked for no card until the office marks them checked. Schools that never
+brought in a list, and families who join afterwards, are unaffected.

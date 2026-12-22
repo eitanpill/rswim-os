@@ -237,7 +237,10 @@ itself. Who charges a family is one answer (`householdPaymentStatus`, policy `pa
 `office` or `link`) that the run, dunning, the debts list, the parent's payments screen and the bots all read: a
 `processor` family is never charged, sent a link or offered a new card (`assertFamilyMayBeAsked`), and leaves the
 debts list; a family with that and one of ours at once is `office`: nothing is charged until the office marks the old
-one cancelled at the processor (a new card never cancels it), listed on `/admin/money`. The processor's own charges
+one cancelled at the processor (a new card never cancels it), listed on `/admin/money`. Saving such a list (and any later import of
+old customers) flags the school's other families `households.processor_check = 'pending'` (`flagFamiliesToCheck`):
+they may pay by one the list missed, so they are `office` too until the office marks them checked (family card or
+`/admin/money`, `markProcessorChecked`); a school with no such list and families who join later are never flagged. The processor's own charges
 enter through `recordProcessorCharge` (matched by `matchProcessorCharge`: the standing order's reference, else the one
 family with the phone, and its sum; the rest goes to the office), waiting for the processor's report or notices.
 Importing from other systems by their key (`docs/imports/ARBOX.md`, Arbox first): the owner pastes the system's key on

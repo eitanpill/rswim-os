@@ -1107,6 +1107,16 @@ describe('who charges a family', () => {
     expect(route([m({ provider: 'imported', status: 'failing' })]).route).toBe('link');
   });
 
+  it('an old customer missing from the list waits for the office, unless it already has a standing order', () => {
+    const s = paymentStatusOf([], 'imported', true);
+    expect(s).toMatchObject({ route: 'office' });
+    expect(s.explanation.code).toBe(code('routeUnknown'));
+    expect(paymentStatusOf([m()], 'imported', true).route).toBe('ours');
+    expect(paymentStatusOf([m({ provider: 'imported' })], 'imported', true).route).toBe(
+      'processor',
+    );
+  });
+
   it('two standing orders at once go to the office, whichever of ours it is', () => {
     const old = m({ id: 'old', provider: 'imported' });
     for (const ours of [m(), m({ status: 'failing' })]) {

@@ -869,8 +869,9 @@ export interface MandateFact {
 /**
  * How a family's monthly charge is collected, the one answer the run, the reminders, the parent's screens and the
  * bot all read: `ours` (we charge the card we hold), `processor` (its old standing order at the processor charges it by
- * itself: we neither charge it nor ask it for money), `office` (two standing orders at once: nobody is charged until
- * the office cancels one) or `link` (no standing order: a payment link).
+ * itself: we neither charge it nor ask it for money), `office` (two standing orders at once, or an old customer who may
+ * still pay by one the school's list did not name: nobody is charged or asked until the office settles it) or `link`
+ * (no standing order: a payment link).
  */
 export type PaymentRoute = 'ours' | 'processor' | 'office' | 'link';
 
@@ -888,6 +889,8 @@ const live = (m: MandateFact) => m.status === 'active' || m.status === 'failing'
 export function paymentStatusOf<M extends MandateFact>(
   mandates: readonly M[],
   importedProvider: string,
+  /** The family may have an old standing order at the processor that nobody listed (`households.processor_check`). */
+  checkPending = false,
 ): PaymentStatus<M> {
   const mine = mandates.filter((m) => live(m) && m.provider !== importedProvider);
   const ours = mine.find((m) => m.status === 'active') ?? mine[0] ?? null;
@@ -904,6 +907,8 @@ export function paymentStatusOf<M extends MandateFact>(
       processor,
       explanation: explain(ours.status === 'failing' ? 'routeOursFailing' : 'routeOurs'),
     };
+  if (checkPending)
+    return { route: 'office', ours, processor, explanation: explain('routeUnknown') };
   return { route: 'link', ours, processor, explanation: explain('routeLink') };
 }
 

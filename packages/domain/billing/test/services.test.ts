@@ -26,6 +26,7 @@ import {
   addDays,
   addStandingOrder,
   assertFamilyMayBeAsked,
+  awaitsProcessorCheck,
   applyClosureCredits,
   applyGrowWebhook,
   applyTrialOffset,
@@ -36,12 +37,15 @@ import {
   debtsDashboard,
   decideFreeze,
   draftRun,
+  familiesToCheck,
   familiesWithTwoMandates,
+  flagFamiliesToCheck,
   getRun,
   growWebhookBody,
   householdMoney,
   householdPaymentStatus,
   householdStatement,
+  markProcessorChecked,
   issueReceipts,
   postAdjustment,
   postRun,
@@ -927,5 +931,46 @@ describe('a standing order brought in from the processor’s own list', () => {
       ),
     ).toMatchObject({ verdict: 'office', match: { verdict: 'unmatched' } });
     expect(await q(`select id from payments where household_id = $1`, [hh.id])).toHaveLength(1);
+  });
+
+  it('old customers missing from the list wait for the office; new families and checked ones pay as usual', async () => {
+    const [old] = await q(
+      `insert into households (organization_id, display_name) values ($1, 'משפחה ותיקה (דמו)') returning id`,
+      [ctx.orgId],
+    );
+    // The school brought in its processor's list (earlier tests): saving such a list flags the rest.
+    const flagged = await owner((tx) => flagFamiliesToCheck(tx, 'all'));
+    expect(flagged).toBeGreaterThan(0);
+    const status = await owner((tx) => householdPaymentStatus(tx, old.id));
+    expect(status.route).toBe('office');
+    expect(awaitsProcessorCheck(status)).toBe(true);
+    expect(await codeOf(owner((tx) => assertFamilyMayBeAsked(tx, old.id)))).toBe(
+      'billing.errors.processorCheckPending',
+    );
+    // Families with a standing order of ours or from the list are not flagged.
+    expect(await owner((tx) => householdPaymentStatus(tx, h.A))).toMatchObject({ route: 'ours' });
+    const listed = (await owner((tx) => familiesToCheck(tx))).map((f) => f.id);
+    expect(listed).toContain(old.id);
+    expect(listed).not.toContain(h.A);
+    // A family that joins afterwards is not flagged by itself.
+    const [fresh] = await q(
+      `insert into households (organization_id, display_name) values ($1, 'משפחה חדשה (דמו)') returning id`,
+      [ctx.orgId],
+    );
+    expect(await owner((tx) => householdPaymentStatus(tx, fresh.id))).toMatchObject({
+      route: 'link',
+    });
+    // The office checks: it pays as anyone else, and the check is in the audit log.
+    expect(await owner((tx) => markProcessorChecked(tx, ctx, { householdIds: [old.id] }))).toBe(1);
+    expect(await owner((tx) => householdPaymentStatus(tx, old.id))).toMatchObject({
+      route: 'link',
+    });
+    expect(await owner((tx) => flagFamiliesToCheck(tx, [old.id]))).toBe(0);
+    expect(await q(`select action from audit_log where subject_id = $1`, [old.id])).toContainEqual({
+      action: 'household.processor_checked',
+    });
+    // A school with no such list flags nobody.
+    await q(`update standing_orders set provider = 'grow' where provider = 'imported'`);
+    expect(await owner((tx) => flagFamiliesToCheck(tx, [fresh.id]))).toBe(0);
   });
 });

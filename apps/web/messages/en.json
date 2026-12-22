@@ -3459,7 +3459,8 @@
       "chargeByPhone": "Matched by the family's phone",
       "chargeUnmatched": "No family has such a standing order or this phone",
       "chargeAmbiguous": "{families} families share this phone: the office decides",
-      "chargeAmountMismatch": "The sum (₪{got}) differs from the standing order's (₪{expected}): the office checks"
+      "chargeAmountMismatch": "The sum (₪{got}) differs from the standing order's (₪{expected}): the office checks",
+      "routeUnknown": "An old customer missing from the processor's list of standing orders: no charge and no link until the office checks"
     },
     "errors": {
       "runLocked": "The run is approved and can't change",
@@ -3476,7 +3477,8 @@
       "reverseViaRefund": "Reverse a payment with a refund",
       "runNotPosted": "The run isn't approved yet",
       "paysAtProcessor": "This family pays by an existing standing order at the processor, so it is not asked for a payment or a new card. To move it here, first cancel the standing order at the processor and mark it on the family card.",
-      "twoStandingOrders": "This family has two standing orders (the old one at the processor and a new one here). The office must cancel one before anything is charged."
+      "twoStandingOrders": "This family has two standing orders (the old one at the processor and a new one here). The office must cancel one before anything is charged.",
+      "processorCheckPending": "This family was a customer before the processor's list of standing orders was brought in, and may still have one there. The office checks first; until then it is not asked for a payment or a card."
     }
   },
   "money": {
@@ -3516,7 +3518,12 @@
       "sendAllConfirm": "Send a WhatsApp payment link to {n} families?",
       "twoMandates": "{n, plural, one {One family has} other {# families have}} two standing orders",
       "twoMandatesHint": "The old one at the processor is still active and there is a new one here. Neither is charged until you cancel the old one at the processor and mark it on the family card.",
-      "atProcessor": "{n, plural, one {One family pays} other {# families pay}} by an existing standing order at the processor and are not on the debts list."
+      "atProcessor": "{n, plural, one {One family pays} other {# families pay}} by an existing standing order at the processor and are not on the debts list.",
+      "toCheck": "{n, plural, one {One family to check} other {# families to check}}: maybe an old standing order at the processor",
+      "toCheckHint": "Old customers missing from the list of standing orders you uploaded. Check at the processor: upload the standing order of those who have one, and mark the rest here. Until then they are not charged or sent links.",
+      "checkedAll": "Checked: none of them has a standing order at the processor",
+      "checkedAllConfirm": "Mark {n} families as checked? From now on they are charged as usual.",
+      "checkedDone": "{n, plural, one {One family marked} other {# families marked}} as checked"
     },
     "runs": {
       "title": "Monthly runs",
@@ -3640,7 +3647,9 @@
       "churnReason": "Why they leave",
       "twoMandates": "This family has two standing orders: the old one at the processor and a new one here. Neither is charged from here until you cancel the old one at the processor and mark it \"cancelled at the processor\".",
       "paysAtProcessor": "This family pays by its existing standing order at the processor: the system does not charge it or send it links or reminders.",
-      "cancelledAtProcessor": "Cancelled at the processor"
+      "cancelledAtProcessor": "Cancelled at the processor",
+      "processorCheck": "An old customer missing from the processor's list of standing orders. A standing order may still charge it there, so the system does not charge it or send it links until you check.",
+      "processorChecked": "Checked: no standing order at the processor"
     },
     "profiles": {
       "title": "Reimbursement profiles",
@@ -6415,7 +6424,7 @@
       "replaceCard": "Replace the standing order's card",
       "mandateHint": "The monthly charge comes off automatically, no links or reminders.",
       "paysAtProcessor": "Your monthly payment comes off your existing standing order 👍",
-      "officeChecking": "The office is checking your standing order and will get back to you if anything is needed."
+      "officeChecking": "The office is checking how you pay and will get back to you if anything is needed."
     },
     "testMode": "Test mode",
     "testModeField": "Trial mode: only you pay ₪1 to test, customers see nothing",

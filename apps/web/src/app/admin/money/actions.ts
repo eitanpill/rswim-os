@@ -11,6 +11,7 @@ import {
   draftRun,
   householdPaymentStatus,
   markHandedOver,
+  markProcessorChecked,
   postRun,
   requestPaymentLink,
   writeOffCase,
@@ -115,5 +116,15 @@ export async function sendAllDebtLinksAction(_: FormState, fd: FormData) {
       return sent;
     },
     { revalidate: PATH, success: (n, tr) => tr('money.overview.linksSent', { n }) },
+  );
+}
+
+/** The office checked every listed family: none has an old standing order at the processor. */
+export async function processorCheckedAllAction(_: FormState, fd: FormData) {
+  return runForm(
+    fd,
+    z.object({ ids: z.string().min(1) }),
+    (tx, ctx, { ids }) => markProcessorChecked(tx, ctx, { householdIds: ids.split(',') }),
+    { revalidate: PATH, success: (n, tr) => tr('money.overview.checkedDone', { n }) },
   );
 }

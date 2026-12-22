@@ -38,7 +38,8 @@ export async function runMorningCheck(tx: Tx, ctx: ServiceContext): Promise<Morn
   if (!rules.enabled) return null;
   const settings = await getAgentSettings(tx);
   const facts = await insightFacts(tx, today, rules);
-  // Families already asked, or holding an open link, or paying by a standing order the processor charges by itself.
+  // Families already asked, or holding an open link, or paying by a standing order the processor charges by itself, or
+  // waiting for the office to check for one.
   const asked = await rows<{ id: string }>(
     tx,
     sql`select params->>'householdId' id from copilot_actions
@@ -46,7 +47,8 @@ export async function runMorningCheck(tx: Tx, ctx: ServiceContext): Promise<Morn
           and created_at > now() - make_interval(days => ${rules.debtAttentionDays})
         union select household_id::text from payment_links where status = 'open'
         union select household_id::text from standing_orders
-          where provider = ${IMPORTED_MANDATE_PROVIDER} and status = 'active'`,
+          where provider = ${IMPORTED_MANDATE_PROVIDER} and status = 'active'
+        union select id::text from households where processor_check = 'pending'`,
   );
   const covered = await rows<{ id: string }>(
     tx,

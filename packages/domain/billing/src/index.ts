@@ -6,6 +6,7 @@ export * from './services/ledger';
 export * from './services/overview';
 export * from './services/payments';
 export * from './services/processor-charges';
+export * from './services/processor-check';
 export * from './services/profiles';
 export * from './services/receipts';
 export * from './services/runs';

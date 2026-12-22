@@ -17,6 +17,7 @@ import {
   recordManualPayment,
   RefundInput,
   refundPayment,
+  markProcessorChecked,
   requestCancellation,
   requestFreeze,
   requestPaymentLink,
@@ -143,6 +144,16 @@ export async function withdrawCancellationAction(householdId: string, _: FormSta
     fd,
     byId,
     (tx, ctx, { id }) => withdrawCancellation(tx, ctx, id),
+    page(householdId),
+  );
+}
+
+/** The office checked: this family has no old standing order at the processor. */
+export async function processorCheckedAction(householdId: string, _: FormState, fd: FormData) {
+  return runForm(
+    fd,
+    z.object({}),
+    (tx, ctx) => markProcessorChecked(tx, ctx, { householdIds: [householdId] }),
     page(householdId),
   );
 }

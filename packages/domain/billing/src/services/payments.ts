@@ -20,7 +20,7 @@ import { balanceOfHousehold, postEntry } from './ledger';
 import { paymentStatusOf } from '../policies';
 import { guarded, positiveAgorot, todayIL } from './shared';
 
-const { paymentLinks, payments, standingOrders } = schema;
+const { households, paymentLinks, payments, standingOrders } = schema;
 
 const blank = (v: unknown) => (v === '' || v === null ? undefined : v);
 
@@ -103,8 +103,16 @@ export async function householdPaymentStatus(tx: Tx, householdId: string) {
       ),
     )
     .orderBy(asc(standingOrders.createdAt));
-  return paymentStatusOf(rows, IMPORTED_MANDATE_PROVIDER);
+  const [h] = await tx
+    .select({ check: households.processorCheck })
+    .from(households)
+    .where(eq(households.id, householdId));
+  return paymentStatusOf(rows, IMPORTED_MANDATE_PROVIDER, h?.check === 'pending');
 }
+
+/** Whether the route is the office's because nobody knows yet if an old standing order still charges the family. */
+export const awaitsProcessorCheck = (s: { explanation: { code: string } }) =>
+  s.explanation.code === 'billing.decision.routeUnknown';
 
 /**
  * The mandate a household is charged through: ours, active first, else failing (retries). None when the processor
@@ -127,7 +135,12 @@ export async function chargedByProcessor(tx: Tx, householdId: string): Promise<b
 export async function assertFamilyMayBeAsked(tx: Tx, householdId: string) {
   const s = await householdPaymentStatus(tx, householdId);
   if (s.route === 'processor') throw new DomainError('billing.errors.paysAtProcessor');
-  if (s.route === 'office') throw new DomainError('billing.errors.twoStandingOrders');
+  if (s.route === 'office')
+    throw new DomainError(
+      awaitsProcessorCheck(s)
+        ? 'billing.errors.processorCheckPending'
+        : 'billing.errors.twoStandingOrders',
+    );
   return s;
 }
 
