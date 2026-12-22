@@ -44,6 +44,7 @@ export default defineConfig({
       RSWIM_GROW_FAKE: '1',
       RSWIM_FILES_FAKE: '1',
       RSWIM_IMPORT_AI_FAKE: '1',
+      RSWIM_ARBOX_FAKE: '1',
       RSWIM_META_SIGNUP_FAKE: '1',
       META_WEBHOOK_VERIFY_TOKEN: 'e2e-platform-verify-token',
       NEXT_TELEMETRY_DISABLED: '1',

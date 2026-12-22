@@ -10,8 +10,12 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { IMPORT_KINDS } from '@rswim/contracts';
-import { createdAt, id, inList, orgId } from './_helpers';
+import {
+  IMPORT_CONNECTION_PROVIDERS,
+  IMPORT_CONNECTION_STATUSES,
+  IMPORT_KINDS,
+} from '@rswim/contracts';
+import { bytea, createdAt, id, inList, orgId, updatedAt } from './_helpers';
 import { organizations } from './tenancy';
 
 /** One row per import (GHL contacts, or a file of families, divers or staff): counts in `stats`, a line per source record in `report`. */
@@ -70,6 +74,43 @@ export const importHeaderLessons = pgTable(
     check(
       'import_header_lessons_size_check',
       sql`char_length(${t.header}) between 1 and 60 and char_length(${t.field}) between 1 and 40`,
+    ),
+  ],
+);
+
+/**
+ * Another system a business connects so the smart import reads it directly (Arbox first): one row per system. The key
+ * is sealed with the org's data key (`enc_key`); signed-in users never select it (column grants, migration 0119), and
+ * only the owner opens it, through `app.import_connection_key()`, to read the system for an import. Nothing is ever
+ * written to the other system. `summary` is what the last check found (`ImportConnectionSummary`).
+ */
+export const importConnections = pgTable(
+  'import_connections',
+  {
+    id: id(),
+    organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    status: text('status').notNull().default('connected'),
+    encKey: bytea('enc_key').notNull(),
+    /** The key's last four characters, so the owner knows which key is in. */
+    keyHint: text('key_hint').notNull(),
+    summary: jsonb('summary'),
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+    checkError: text('check_error'),
+    connectedBy: uuid('connected_by'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique('import_connections_org_id').on(t.organizationId, t.id),
+    unique('import_connections_org_provider').on(t.organizationId, t.provider),
+    check(
+      'import_connections_provider_check',
+      sql.raw(`provider in (${inList(IMPORT_CONNECTION_PROVIDERS)})`),
+    ),
+    check(
+      'import_connections_status_check',
+      sql.raw(`status in (${inList(IMPORT_CONNECTION_STATUSES)})`),
     ),
   ],
 );
