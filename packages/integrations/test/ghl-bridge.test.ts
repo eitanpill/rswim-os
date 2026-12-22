@@ -378,6 +378,31 @@ describe('reading a sub-account for the smart import (A2)', () => {
     expect(await bare.opportunities()).toEqual([]);
   });
 
+  it('reads when a conversation last moved and who wrote last', async () => {
+    const at = Date.UTC(2026, 11, 22, 8, 0);
+    const fetchImpl = (async () =>
+      json({
+        conversations: [
+          { id: 'a', contactId: 'ca', lastMessageDate: at, lastMessageDirection: 'inbound' },
+          {
+            id: 'b',
+            contactId: 'cb',
+            lastMessageDate: String(at),
+            lastMessageDirection: 'outbound',
+          },
+          { id: 'c', contactId: 'cc', lastMessageDate: '2026-12-22T08:00:00Z' },
+          { id: 'd', contactId: 'cd', lastMessageDate: 'not a date' },
+        ],
+      })) as unknown as typeof fetch;
+    const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
+    expect(await client.whatsappConversations()).toEqual([
+      { id: 'a', contactId: 'ca', lastMessageAt: new Date(at), lastInbound: true },
+      { id: 'b', contactId: 'cb', lastMessageAt: new Date(at), lastInbound: false },
+      { id: 'c', contactId: 'cc', lastMessageAt: new Date(at), lastInbound: null },
+      { id: 'd', contactId: 'cd', lastMessageAt: null, lastInbound: null },
+    ]);
+  });
+
   it('lists WhatsApp conversations newest first, following the cursor', async () => {
     const urls: string[] = [];
     const page = (n: number, from: number) =>
@@ -397,7 +422,7 @@ describe('reading a sub-account for the smart import (A2)', () => {
     const client = new HttpGhlBridgeClient({ token: 'x', locationId: 'loc', fetch: fetchImpl });
     const all = await client.whatsappConversations();
     expect(all).toHaveLength(101);
-    expect(all[0]).toEqual({ id: 'v0', contactId: 'c0' });
+    expect(all[0]).toEqual({ id: 'v0', contactId: 'c0', lastMessageAt: null, lastInbound: null });
     expect(urls[0]).toContain('lastMessageType=TYPE_WHATSAPP');
     expect(urls[1]).toContain('startAfterDate=8901');
     expect(await client.whatsappConversations(50)).toHaveLength(50);
@@ -468,9 +493,10 @@ describe('reading a sub-account for the smart import (A2)', () => {
     });
     fake.add('c1', '+972500000002', msg('old', 1000));
     fake.add('c2', '+972500000003', msg('new', 5000));
+    fake.add('c2', '+972500000003', msg('before', 3000));
     fake.add('c3', '+972500000004', msg('sms', 9000, false));
-    expect(await fake.whatsappConversations()).toEqual([
-      { id: 'conv-c2', contactId: 'c2' },
+    expect(await fake.whatsappConversations()).toMatchObject([
+      { id: 'conv-c2', contactId: 'c2', lastMessageAt: new Date(5000), lastInbound: true },
       { id: 'conv-c1', contactId: 'c1' },
     ]);
     expect(await fake.whatsappConversations(1)).toHaveLength(1);

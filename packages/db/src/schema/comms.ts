@@ -510,6 +510,20 @@ export const ghlConnections = pgTable(
      * until the owner turns it on, so connecting and importing never touch the sub-account (feature A2).
      */
     writeBack: boolean('write_back').notNull().default(false),
+    /**
+     * Ongoing sync from the sub-account (feature A4): every few minutes the worker reads the contacts GHL changed since
+     * `synced_at` (a new one becomes a lead, a linked one updates its person) and each linked lead's pipeline stage.
+     * Off until the owner turns it on; turning it on starts the cursor at that moment (the smart import covers the past).
+     */
+    sync: boolean('sync').notNull().default(false),
+    syncedAt: timestamp('synced_at', { withTimezone: true }),
+    /** The last sync run as the owner sees it (`GhlSyncState`: when, what it did, GHL's refusal if any). */
+    syncState: jsonb('sync_state'),
+    /**
+     * The newest WhatsApp conversation the catch-up looked at: conversations GHL's workflow did not report (a workflow
+     * without re-entry, a paused one) are read when their last message is newer than this.
+     */
+    chatsCheckedAt: timestamp('chats_checked_at', { withTimezone: true }),
     connectedBy: uuid('connected_by'),
     connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),

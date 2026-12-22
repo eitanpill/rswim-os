@@ -397,7 +397,7 @@ async function createLead(tx: Tx, ctx: ServiceContext, item: SmartItem, pastNote
     .join('\n');
   const [l] = await rows<{ id: string }>(
     tx,
-    sql`insert into leads (organization_id, name, phone_e164, source, stage, interest, note, details)
+    sql`insert into leads (organization_id, name, phone_e164, source, stage, interest, note, details, ghl_contact_id)
         values (${ctx.orgId}, ${fullName(item) || item.email}, ${item.phone}, 'ghl', ${item.leadStage},
                 ${item.interest}, ${note || null},
                 ${JSON.stringify({
@@ -405,7 +405,10 @@ async function createLead(tx: Tx, ctx: ServiceContext, item: SmartItem, pastNote
                   children: item.children,
                   pipeline: item.pipeline,
                   stage: item.stage,
-                })}::jsonb)
+                })}::jsonb,
+                -- The GHL contact, for the ongoing sync (feature A4), unless another lead carries it already.
+                case when exists (select 1 from leads where ghl_contact_id = ${item.ghlId}) then null
+                     else ${item.ghlId} end)
         on conflict (organization_id, phone_e164) where phone_e164 is not null do nothing
         returning id`,
   );

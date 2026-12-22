@@ -28,7 +28,7 @@ import {
   orgDataKey,
   type ServiceContext,
 } from '@rswim/domain-core';
-import { isPersonalContact } from '@rswim/domain-crm';
+import { chatCatchUp, isPersonalContact, type GhlSyncState } from '@rswim/domain-crm';
 import { senderOf } from '@rswim/domain-people';
 import type { GhlBridgeClient, GhlSurvey } from '@rswim/integrations';
 import {
@@ -73,6 +73,9 @@ export async function ghlBridge(tx: Tx) {
       summary: ghlConnections.summary,
       templateLinks: ghlConnections.templateLinks,
       writeBack: ghlConnections.writeBack,
+      sync: ghlConnections.sync,
+      syncedAt: ghlConnections.syncedAt,
+      syncState: ghlConnections.syncState,
       connectedAt: ghlConnections.connectedAt,
       updatedAt: ghlConnections.updatedAt,
     })
@@ -83,6 +86,7 @@ export async function ghlBridge(tx: Tx) {
         mode: row.mode as GhlBridgeMode,
         summary: row.summary as GhlSurvey | null,
         templateLinks: row.templateLinks as GhlTemplateLinks | null,
+        syncState: row.syncState as GhlSyncState | null,
       }
     : null;
 }
@@ -211,6 +215,64 @@ export async function setGhlWriteBack(tx: Tx, raw: GhlWhatsAppInput) {
   const view = await ghlBridge(tx);
   if (!view || view.status !== 'connected') throw new DomainError('ghlBridge.errors.notConnected');
   await ownBridge(tx, { writeBack: on === '1' });
+}
+
+/**
+ * The ongoing sync (feature A4): every few minutes new GHL contacts become leads, contacts on file are updated, and
+ * linked leads follow their GHL pipeline stage. Only after a passed check; turning it on starts from that moment (the
+ * worker's first run notes it), and turning it off and on again starts afresh.
+ */
+export async function setGhlSync(tx: Tx, raw: GhlWhatsAppInput) {
+  const { on } = GhlWhatsAppInput.parse(raw);
+  const view = await ghlBridge(tx);
+  if (!view || view.status !== 'connected') throw new DomainError('ghlBridge.errors.notConnected');
+  if (on === '1' && (!view.checkedAt || view.checkError))
+    throw new DomainError('ghlBridge.errors.checkFirst');
+  await ownBridge(tx, { sync: on === '1', syncedAt: null, syncState: null });
+}
+
+/**
+ * The WhatsApp catch-up: conversations where the person wrote since the last look are read like a message GHL's
+ * workflow reported, so a workflow that skipped one (re-entry off, paused, edited) loses nothing; reading twice brings
+ * nothing twice. Answers how many conversations it asked to read, or null when WhatsApp does not run through GHL.
+ */
+export async function runGhlChatCatchUp(
+  tx: Tx,
+  ctx: ServiceContext,
+  bridge: LoadedGhlBridge,
+  client: GhlBridgeClient,
+  now: Date = new Date(),
+): Promise<number | null> {
+  if (!bridge.whatsapp) return null;
+  const [row] = await tx
+    .select({ checkedAt: ghlConnections.chatsCheckedAt })
+    .from(ghlConnections)
+    .where(eq(ghlConnections.id, bridge.connectionId));
+  let convs: Awaited<ReturnType<GhlBridgeClient['whatsappConversations']>> = [];
+  if (row?.checkedAt) {
+    try {
+      convs = await client.whatsappConversations(100);
+    } catch (e) {
+      await tx
+        .update(ghlConnections)
+        .set({ lastError: errorText(e) })
+        .where(eq(ghlConnections.id, bridge.connectionId));
+      return 0;
+    }
+  }
+  const { pull, checkedAt } = chatCatchUp(convs, row?.checkedAt ?? null, now);
+  for (const c of pull)
+    await emit(tx, {
+      organizationId: ctx.orgId,
+      type: GHL_BRIDGE_PULL_REQUESTED,
+      payload: { connectionId: bridge.connectionId, contactId: c.contactId },
+      idempotencyKey: `ghl-catch-up:${bridge.connectionId}:${c.contactId}:${c.lastMessageAt?.getTime()}`,
+    });
+  await tx
+    .update(ghlConnections)
+    .set({ chatsCheckedAt: checkedAt })
+    .where(eq(ghlConnections.id, bridge.connectionId));
+  return pull.length;
 }
 
 /** Switches the connection off: nothing more is read from GHL; sending falls back to the school's other route. */

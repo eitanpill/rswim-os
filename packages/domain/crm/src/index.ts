@@ -5,3 +5,5 @@ export * from './leads';
 export * from './smart-policies';
 export * from './smart-import';
 export * from './personal';
+export * from './sync-policies';
+export * from './sync';

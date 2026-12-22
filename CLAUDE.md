@@ -285,6 +285,17 @@ conversations and sorts each contact (rules, then Claude with `ANTHROPIC_API_KEY
 `import_contacts`), the owner corrects the draft on `/admin/integrations/ghl/import/<id>` (`/dive/ghl/import/<id>`) and
 brings it in (families or divers, leads with source `ghl`, links without writing to GHL), undoable for 24 hours. A
 business's own connection writes back to GHL only with `ghl_connections.write_back` on.
+The ongoing sync (feature A4, `sync.ts` + `sync-policies.ts` in `@rswim/domain-crm`, worker `crm-ghl-sync` every ten
+minutes): once the owner turns it on on the GHL page after a passed check (`ghl_connections.sync`; the first run only
+notes the moment in `synced_at`), each run reads the contacts GHL changed since (`changedContacts`, newest first, at most
+1,000): a contact linked to a parent updates it (`applyContactWebhook`), a parent with its phone or email is linked, a
+lead on file is filled in and linked (`leads.ghl_contact_id`), personal contacts, staff and divers stay out, and anyone
+else becomes a lead with source `ghl` and the stage of its opportunity. Every linked lead then follows its GHL pipeline
+stage only when that place moved in GHL since the last look (`leads.ghl_stage`), never undoing the office's own move and
+never to "joined". The run's result is `ghl_connections.sync_state` on the page. The same function runs the WhatsApp
+catch-up for every business whose WhatsApp goes through GHL (`runGhlChatCatchUp` in `@rswim/domain-comms`): a
+conversation whose last message came from the person after `chats_checked_at` is read like one GHL's workflow reported,
+so a workflow that skipped it (re-entry off, paused) loses nothing. Nothing goes to GHL from either.
 WhatsApp through GHL (`docs/whatsapp/GHL-BRIDGE.md`, the GHL bridge): any business connects its own GHL sub-account on
 `/admin/integrations/ghl` or `/dive/ghl` (feature A1; the check also surveys contacts, pipelines, tags and WhatsApp
 conversations into `ghl_connections.summary`), and runs WhatsApp through it only after the owner turns it on on the

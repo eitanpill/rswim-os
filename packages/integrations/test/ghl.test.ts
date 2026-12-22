@@ -1,6 +1,13 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { allContacts, FakeGhlClient, GhlApiError, HttpGhlClient, verifyGhlSignature } from '../src';
+import {
+  allContacts,
+  contactChangedAt,
+  FakeGhlClient,
+  GhlApiError,
+  HttpGhlClient,
+  verifyGhlSignature,
+} from '../src';
 
 const ctx = { organizationId: 'org', idempotencyKey: 'k' };
 
@@ -56,6 +63,113 @@ describe('HttpGhlClient', () => {
       Authorization: 'Bearer t0k',
       Version: '2021-07-28',
     });
+  });
+
+  it('reads the contacts changed since a moment, newest first, until an older one', async () => {
+    const since = new Date('2026-12-22T08:00:00Z');
+    const full = Array.from({ length: 100 }, (_, i) => ({
+      id: `n${i}`,
+      dateUpdated: new Date(since.getTime() + (200 - i) * 1000).toISOString(),
+      searchAfter: [i],
+    }));
+    const { requests, fetchImpl } = recorder([
+      { body: { contacts: full } },
+      {
+        body: {
+          contacts: [
+            { id: 'x', dateAdded: '2026-12-22T08:00:30Z', searchAfter: [100] },
+            { id: 'old', dateUpdated: '2026-12-22T07:59:00Z' },
+            { id: 'older', dateUpdated: '2026-12-22T07:00:00Z' },
+          ],
+        },
+      },
+    ]);
+    const client = new HttpGhlClient({ token: 't', locationId: 'l', fetch: fetchImpl });
+    const got = await client.changedContacts(ctx, since, 500);
+    expect(got.map((c) => c.id)).toEqual([...full.map((c) => c.id), 'x']);
+    expect(JSON.parse(String(requests[0]?.init.body))).toEqual({
+      locationId: 'l',
+      pageLimit: 100,
+      sort: [{ field: 'dateUpdated', direction: 'desc' }],
+    });
+    expect(JSON.parse(String(requests[1]?.init.body)).searchAfter).toEqual([99]);
+  });
+
+  it('stops reading changed contacts at the cap, a short page or a page without a cursor', async () => {
+    const since = new Date('2026-12-22T08:00:00Z');
+    const fresh = (id: string, searchAfter?: unknown[]) => ({
+      id,
+      dateUpdated: '2026-12-22T09:00:00Z',
+      ...(searchAfter ? { searchAfter } : {}),
+    });
+    const capped = recorder([{ body: { contacts: [fresh('a'), fresh('b'), fresh('c')] } }]);
+    expect(
+      await new HttpGhlClient({
+        token: 't',
+        locationId: 'l',
+        fetch: capped.fetchImpl,
+      }).changedContacts(ctx, since, 2),
+    ).toHaveLength(2);
+    const short = recorder([{ body: { contacts: [fresh('a'), { id: 'no-date' }] } }]);
+    expect(
+      await new HttpGhlClient({
+        token: 't',
+        locationId: 'l',
+        fetch: short.fetchImpl,
+      }).changedContacts(ctx, since, 10),
+    ).toHaveLength(2);
+    const noCursor = recorder([
+      { body: { contacts: Array.from({ length: 100 }, (_, i) => fresh(`p${i}`)) } },
+    ]);
+    expect(
+      await new HttpGhlClient({
+        token: 't',
+        locationId: 'l',
+        fetch: noCursor.fetchImpl,
+      }).changedContacts(ctx, since, 1000),
+    ).toHaveLength(100);
+    expect(noCursor.requests).toHaveLength(1);
+  });
+
+  it('a contact changed when GHL last updated it, else when it was added', () => {
+    expect(contactChangedAt({ id: 'a', dateUpdated: '2026-12-22T08:00:00Z' })).toEqual(
+      new Date('2026-12-22T08:00:00Z'),
+    );
+    expect(contactChangedAt({ id: 'a', dateAdded: '2026-12-21T08:00:00Z' })).toEqual(
+      new Date('2026-12-21T08:00:00Z'),
+    );
+    expect(contactChangedAt({ id: 'a' })).toBeNull();
+    expect(contactChangedAt({ id: 'a', dateUpdated: 'soon' })).toBeNull();
+  });
+
+  it('the in-memory GHL lists what changed since, newest first, and dates what it writes', async () => {
+    const fake = new FakeGhlClient([
+      { id: 'a', dateUpdated: '2026-12-01T08:00:00Z' },
+      { id: 'b', dateAdded: '2026-12-01T09:00:00Z' },
+      { id: 'c' },
+    ]);
+    const since = new Date('2026-12-01T07:00:00Z');
+    expect((await fake.changedContacts(ctx, since, 10)).map((c) => c.id)).toEqual(['b', 'a']);
+    expect(await fake.changedContacts(ctx, since, 1)).toHaveLength(1);
+    await fake.upsertContact(ctx, {
+      externalId: 'b',
+      firstName: 'א',
+      lastName: 'ב',
+      tags: [],
+      customFields: {},
+    });
+    await fake.upsertContact(ctx, {
+      firstName: 'ג',
+      lastName: 'ד',
+      phoneE164: '+972500000999',
+      tags: [],
+      customFields: {},
+    });
+    const recent = await fake.changedContacts(ctx, new Date(Date.now() - 60_000), 10);
+    expect(recent.map((c) => c.firstName).sort()).toEqual(['א', 'ג']);
+    // A contact keeps when it was added; a new one is added now.
+    expect(fake.contacts.get('b')?.dateAdded).toBe('2026-12-01T09:00:00Z');
+    expect(recent.find((c) => c.firstName === 'ג')?.dateAdded).toBeTruthy();
   });
 
   it('stops when a full page has no cursor', async () => {

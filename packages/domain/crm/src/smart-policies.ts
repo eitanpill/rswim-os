@@ -54,6 +54,21 @@ const PAST_TAG = /עבר|לשעבר|former|past|churn|עזב|הפסיק/i;
 const CUSTOMER_TAG =
   /^(לקוח|לקוחה|לקוחות|לקוח פעיל|לקוחה פעילה|פעיל|פעילה|רשום|רשומה|נרשם|נרשמה|customer|active|member|student)$/i;
 
+/** Whether an opportunity says the person already became a customer (won, or a stage named like "joined"). */
+export function oppIsCustomer(opp: GhlOpportunity): boolean {
+  return opp.status === 'won' || (CUSTOMER_STAGE.test(opp.stage) && !LOST_STAGE.test(opp.stage));
+}
+
+/** Each contact's opportunity: a won one first, else the latest listed. */
+export function opportunityByContact(opps: readonly GhlOpportunity[]): Map<string, GhlOpportunity> {
+  const oppOf = new Map<string, GhlOpportunity>();
+  for (const o of opps) {
+    const had = oppOf.get(o.contactId);
+    if (!had || had.status !== 'won') oppOf.set(o.contactId, o);
+  }
+  return oppOf;
+}
+
 /** Where a lead stands, from its opportunity: lost, a trial booked, being talked to, or new. */
 export function leadStageOf(opp: GhlOpportunity | null): LeadStage {
   if (!opp) return 'new';
@@ -74,8 +89,7 @@ export function ruleClass(q: {
   if (!q.reachable) return { class: 'skip', reason: 'no_contact' };
   if (q.existing) return { class: 'customer', reason: 'existing' };
   if (q.opp?.status === 'won') return { class: 'customer', reason: 'won' };
-  if (q.opp && CUSTOMER_STAGE.test(q.opp.stage) && !LOST_STAGE.test(q.opp.stage))
-    return { class: 'customer', reason: 'stage' };
+  if (q.opp && oppIsCustomer(q.opp)) return { class: 'customer', reason: 'stage' };
   const tags = q.tags.map((t) => t.trim());
   if (tags.some((t) => PAST_TAG.test(t))) return { class: 'past', reason: 'tag' };
   if (tags.some((t) => CUSTOMER_TAG.test(t))) return { class: 'customer', reason: 'tag' };
@@ -120,11 +134,7 @@ export function planSmartImport(
   const byEmail = new Map(
     existing.filter((p) => p.email).map((p) => [(p.email as string).toLowerCase(), p]),
   );
-  const oppOf = new Map<string, GhlOpportunity>();
-  for (const o of opps) {
-    const had = oppOf.get(o.contactId);
-    if (!had || had.status !== 'won') oppOf.set(o.contactId, o);
-  }
+  const oppOf = opportunityByContact(opps);
   const seen = new Set<string>();
   const items: SmartItem[] = [];
   let duplicates = 0;

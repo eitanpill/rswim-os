@@ -51,7 +51,12 @@ import {
 } from './platform';
 import { diveDailyReminders } from './dive';
 import { formsSeal } from './seal-forms';
-import { commsGhlBridgeCheck, commsGhlBridgePull, commsGhlTemplateLinks } from './ghl-bridge';
+import {
+  commsGhlBridgeCheck,
+  commsGhlBridgePull,
+  commsGhlTemplateLinks,
+  crmGhlSync,
+} from './ghl-bridge';
 import { lodgingGuestReminders, lodgingMorningBrief } from './lodging';
 import { brainLeadFollowUps, enrollmentTrialReminders } from './leads';
 import { platformProvisionDatabase, platformSyncSchool } from './tenancy';
@@ -69,6 +74,7 @@ export const functions = [
   commsGhlBridgeCheck,
   commsGhlBridgePull,
   commsGhlTemplateLinks,
+  crmGhlSync,
   commsWhatsAppCheck,
   commsWhatsAppOnboard,
   commsWhatsAppRegister,

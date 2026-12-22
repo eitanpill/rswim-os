@@ -10,6 +10,7 @@ import {
   sendSuggestion,
   setGhlBridgeMode,
   setGhlWhatsApp,
+  setGhlSync,
   setGhlWriteBack,
 } from '@rswim/domain-comms';
 import type { FormState } from '@/lib/form-state';
@@ -88,6 +89,13 @@ export async function dismissSuggestionAction(_: FormState, fd: FormData) {
 /** Whether changes made here go back to the business's GHL contacts (off by default). */
 export async function ghlWriteBackAction(_: FormState, fd: FormData) {
   return runForm(fd, GhlWhatsAppInput, (tx, _ctx, input) => setGhlWriteBack(tx, input), {
+    revalidate: ALL,
+  });
+}
+
+/** The ongoing sync from GHL (feature A4): new contacts become leads, linked leads follow their pipeline stage. */
+export async function ghlSyncAction(_: FormState, fd: FormData) {
+  return runForm(fd, GhlWhatsAppInput, (tx, _ctx, input) => setGhlSync(tx, input), {
     revalidate: ALL,
   });
 }
