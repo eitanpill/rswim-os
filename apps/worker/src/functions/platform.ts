@@ -233,13 +233,13 @@ export const platformDaily = inngest.createFunction(
 );
 
 /**
- * Every ten minutes: a support visit left open for an hour ends by itself, exactly as if the admin had pressed exit
+ * Every half hour: a support visit left open for an hour ends by itself (within the next half hour), exactly as if the admin had pressed exit
  * (the owner membership it added goes away and the exit is audited).
  */
 export const platformSupportExpiry = inngest.createFunction(
   {
     id: 'platform-support-expiry',
-    triggers: [{ cron: '*/10 * * * *' }],
+    triggers: [{ cron: '*/30 * * * *' }],
     concurrency: { limit: 1 },
   },
   async () => {

@@ -32,7 +32,7 @@ no bot answer. An import brought in before that list existed adds them with one 
 
 ## The ongoing sync and the WhatsApp catch-up (feature A4, 2026-12-22)
 
-- The owner turns on "סנכרון שוטף מ-GHL" on the GHL page (only after a passed check). Every fifteen minutes the worker
+- The owner turns on "סנכרון שוטף מ-GHL" on the GHL page (only after a passed check). Every half hour the worker
   (`crm-ghl-sync`) reads the contacts GHL changed since its last run (`POST /contacts/search` sorted by `dateUpdated`,
   newest first; the sort field is written from GHL's docs and not yet exercised live) and the opportunities: new
   contacts become leads (source `ghl`), contacts on file are linked or updated, and a linked lead follows its pipeline

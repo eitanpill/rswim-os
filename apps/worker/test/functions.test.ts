@@ -29,11 +29,11 @@ describe('worker functions', () => {
     expect(events.sort()).toEqual(Object.keys(RESOLVERS).sort());
   });
 
-  it('keep a quiet month inside the plan: only the outbox relay ticks every few minutes', () => {
+  it('keep a quiet month inside the free plan: nothing ticks more often than every ten minutes', () => {
     const frequent = functions
-      .filter((f) => triggersOf(f).some((t) => t.cron && /^\*\/[1-5] |^\* /.test(t.cron)))
+      .filter((f) => triggersOf(f).some((t) => t.cron && /^\*\/[1-9] |^\* /.test(t.cron)))
       .map(idOf);
-    expect(frequent).toEqual(['outbox-relay']);
+    expect(frequent).toEqual([]);
     const dispatch = functions.find((f) => idOf(f) === 'comms-dispatch');
     expect(dispatch && triggersOf(dispatch).every((t) => !t.cron)).toBe(true);
   });
