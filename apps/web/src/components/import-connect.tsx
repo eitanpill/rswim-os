@@ -34,7 +34,7 @@ export async function ImportConnect({ base }: { base: '/admin/import' | '/dive/i
   }));
   if (!arbox && !isOwner) return null;
   return (
-    <Card data-testid="import-connect-arbox">
+    <Card data-testid="import-connect-arbox" id="import-connect-arbox" className="scroll-mt-4">
       <CardTitle
         aside={
           arbox ? <Badge tone={TONE[arbox.status]}>{t(`status.${arbox.status}`)}</Badge> : null

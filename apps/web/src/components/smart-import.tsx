@@ -59,7 +59,7 @@ import { MandatesCard, type Base } from './import-mandates';
 export async function SmartUpload({ base }: { base: Base }) {
   const t = await getTranslations('imports.smart');
   return (
-    <Card data-testid="smart-upload">
+    <Card data-testid="smart-upload" id="smart-upload" className="scroll-mt-4">
       <CardTitle>{t('upload.title')}</CardTitle>
       <p className="mb-3 text-sm text-ink-muted">{t('upload.hint')}</p>
       <ActionForm action={uploadSmartImportAction} testId="smart-upload-form">

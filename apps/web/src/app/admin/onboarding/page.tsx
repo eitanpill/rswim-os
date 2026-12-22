@@ -5,6 +5,7 @@ import { onboardingStatus, type OnboardingStep } from '@rswim/domain-platform';
 import { Badge, Card, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
 import { WhatsappScanCard } from '@/components/whatsapp-scan/card';
+import { sourcesFor } from '@/components/import-source';
 
 const HREF: Record<OnboardingStep, string> = {
   regulations: '/admin/templates',
@@ -22,6 +23,7 @@ const SETUP_REQUEST_ITEMS = ['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8'] as 
 /** A new school's first steps, ticked off from what it already has (nothing to mark by hand). */
 export default async function OnboardingPage() {
   const t = await getTranslations('platform.onboarding');
+  const from = await getTranslations('imports.from');
   const { list, scan } = await withSession(async (tx) => ({
     list: await onboardingStatus(tx),
     scan: await latestWhatsappScan(tx),
@@ -44,6 +46,22 @@ export default async function OnboardingPage() {
             <li key={i}>{t(`ourSetup.items.${i}`)}</li>
           ))}
         </ul>
+        <p className="mb-2 text-sm font-medium">{from('title')}</p>
+        <nav
+          className="mb-3 flex flex-wrap gap-2"
+          aria-label={from('title')}
+          data-testid="onboarding-from"
+        >
+          {sourcesFor('/admin/import').map((s) => (
+            <Link
+              key={s}
+              href={`/admin/import?from=${s}#import-source`}
+              className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-medium hover:border-brand-500"
+            >
+              {from(`names.${s}`)}
+            </Link>
+          ))}
+        </nav>
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/import"

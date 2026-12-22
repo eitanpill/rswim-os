@@ -59,6 +59,15 @@ business):
 - Stage 2 (people, groups and plans into the smart import): built. Stage 3 (leads, reading again), stage 4 (the
   "which system did you use?" guide for systems without an API, such as Boostapp): after stage 0.
 
+## "Which system are you coming from?" (stage 4)
+
+The import screens (`/admin/import`, `/dive/import`) open with one question (`components/import-source.tsx`):
+Arbox, Boostapp, Hoogos (swim schools only), GHL, Excel, Google Sheets or something else. The answer is the address
+(`?from=<system>`), so the setup screen (`/admin/onboarding`) links straight to it. Each answer shows three steps for
+taking the data out of that system and a link to where it goes here: Arbox's key card where Arbox is offered
+(`arboxOffered()`), otherwise its reports exported to Excel; the GHL page for GHL; the smart upload for everything that
+leaves as a file. The export steps for Arbox and Boostapp are written from their public pages, not from inside their
+accounts: when a menu is named differently, the step still says what to look for and to ask that system's support.
 ## Leads and reading again (stage 3)
 
 - **Leads.** When the check found open leads, the Arbox card offers "bring the leads from Arbox": the web app reads
