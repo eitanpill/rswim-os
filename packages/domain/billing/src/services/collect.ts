@@ -13,9 +13,9 @@ import { appendCaseLog, closeCaseIfPaid } from './dunning';
 import { balanceOfHousehold } from './ledger';
 import {
   chargeableMandate,
-  chargedByProcessor,
   createPendingPayment,
   failPayment,
+  householdPaymentStatus,
   requestPaymentLink,
   settlePayment,
 } from './payments';
@@ -126,7 +126,7 @@ export async function createLinkAtProvider(
 /**
  * Collects a posted run: each household's share (no more than what it owes after credits) is charged through its
  * standing order, or a payment link goes out when there is none. A household whose standing order the processor
- * charges by itself (brought in from its list) gets neither.
+ * charges by itself (brought in from its list) gets neither, and one with both waits for the office (`held`).
  */
 export async function collectRun(
   tx: Tx,
@@ -136,7 +136,15 @@ export async function collectRun(
 ) {
   const [run] = await tx.select().from(billingRuns).where(eq(billingRuns.id, runId));
   if (!run || run.status !== 'posted') throw new DomainError('billing.errors.runNotPosted');
-  const out = { charged: 0, failed: 0, pending: 0, links: 0, skipped: 0, byProcessor: 0 };
+  const out = {
+    charged: 0,
+    failed: 0,
+    pending: 0,
+    links: 0,
+    skipped: 0,
+    byProcessor: 0,
+    held: 0,
+  };
   for (const { householdId, total } of await runTotalsByHousehold(tx, runId)) {
     const amount = Math.min(total, await balanceOfHousehold(tx, householdId));
     if (amount <= 0) {
@@ -144,7 +152,8 @@ export async function collectRun(
       continue;
     }
     const description = run.period;
-    if (await chargeableMandate(tx, householdId)) {
+    const { route } = await householdPaymentStatus(tx, householdId);
+    if (route === 'ours') {
       const r = await chargeMandate(tx, ctx, provider, {
         householdId,
         amountAgorot: amount,
@@ -155,9 +164,12 @@ export async function collectRun(
       if (r.status === 'succeeded') out.charged++;
       else if (r.status === 'failed') out.failed++;
       else out.pending++;
-    } else if (await chargedByProcessor(tx, householdId)) {
+    } else if (route === 'processor') {
       // Its standing order is charged at the processor by itself: no charge here and no link.
       out.byProcessor++;
+    } else if (route === 'office') {
+      // Two standing orders: charging either could charge twice, so nobody is charged until the office cancels one.
+      out.held++;
     } else {
       const linkId = await requestPaymentLink(
         tx,
@@ -198,10 +210,17 @@ export async function runDunning(
         or(isNull(dunningCases.nextActionOn), lte(dunningCases.nextActionOn, today)),
       ),
     );
-  const out = { retried: 0, reminded: 0, escalated: 0, resolved: 0 };
+  const out = { retried: 0, reminded: 0, escalated: 0, resolved: 0, held: 0 };
   for (const c of cases) {
     if (await closeCaseIfPaid(tx, ctx, c.householdId)) {
       out.resolved++;
+      continue;
+    }
+    // The processor charges this family by itself, or it has two standing orders: no retry and no reminder, the
+    // office looks first.
+    const { route } = await householdPaymentStatus(tx, c.householdId);
+    if (route === 'processor' || route === 'office') {
+      out.held++;
       continue;
     }
     const mandate = await chargeableMandate(tx, c.householdId);

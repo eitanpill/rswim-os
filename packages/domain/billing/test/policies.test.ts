@@ -19,6 +19,8 @@ import {
   dunningNextStep,
   israelDate,
   lessonValue,
+  matchProcessorCharge,
+  paymentStatusOf,
   periodEnd,
   periodOf,
   prorate,
@@ -27,6 +29,8 @@ import {
   statementTotal,
   type HouseholdReview,
   type LedgerFact,
+  type MandateFact,
+  type ProcessorMandateFact,
   type ReceiptInput,
   type SeatChargeInput,
 } from '../src/policies';
@@ -1066,5 +1070,128 @@ describe('receipts', () => {
         },
       ),
     );
+  });
+});
+
+describe('who charges a family', () => {
+  const m = (over: Partial<MandateFact> = {}): MandateFact => ({
+    id: 'm1',
+    provider: 'grow',
+    status: 'active',
+    mandateId: 'tok-1',
+    cardLast4: '4242',
+    amountAgorot: null,
+    ...over,
+  });
+  const route = (ms: MandateFact[]) => paymentStatusOf(ms, 'imported');
+
+  it('no standing order: a link', () => {
+    expect(route([])).toMatchObject({ route: 'link', ours: null, processor: null });
+    expect(route([m({ status: 'cancelled' })]).explanation.code).toBe(code('routeLink'));
+  });
+
+  it('ours: active before failing, and a failing one still charges', () => {
+    const failing = m({ id: 'f', status: 'failing' });
+    const active = m({ id: 'a' });
+    expect(route([failing, active])).toMatchObject({ route: 'ours', ours: { id: 'a' } });
+    expect(route([failing]).explanation.code).toBe(code('routeOursFailing'));
+    expect(route([active]).explanation.code).toBe(code('routeOurs'));
+  });
+
+  it('the old standing order at the processor charges by itself; a cancelled one counts for nothing', () => {
+    const old = m({ id: 'old', provider: 'imported' });
+    expect(route([old])).toMatchObject({ route: 'processor', processor: { id: 'old' } });
+    expect(route([old]).explanation.code).toBe(code('routeProcessor'));
+    expect(route([m({ provider: 'imported', status: 'cancelled' })]).route).toBe('link');
+    // A failing imported row is not the processor's: only an active one is.
+    expect(route([m({ provider: 'imported', status: 'failing' })]).route).toBe('link');
+  });
+
+  it('an old customer missing from the list waits for the office, unless it already has a standing order', () => {
+    const s = paymentStatusOf([], 'imported', true);
+    expect(s).toMatchObject({ route: 'office' });
+    expect(s.explanation.code).toBe(code('routeUnknown'));
+    expect(paymentStatusOf([m()], 'imported', true).route).toBe('ours');
+    expect(paymentStatusOf([m({ provider: 'imported' })], 'imported', true).route).toBe(
+      'processor',
+    );
+  });
+
+  it('two standing orders at once go to the office, whichever of ours it is', () => {
+    const old = m({ id: 'old', provider: 'imported' });
+    for (const ours of [m(), m({ status: 'failing' })]) {
+      const s = route([old, ours]);
+      expect(s.route).toBe('office');
+      expect(s.explanation.code).toBe(code('routeTwoMandates'));
+    }
+  });
+
+  const pm = (over: Partial<ProcessorMandateFact> = {}): ProcessorMandateFact => ({
+    id: 'so1',
+    householdId: 'h1',
+    mandateId: 'GR-1',
+    amountAgorot: 30_000,
+    phones: ['+972501111111'],
+    ...over,
+  });
+
+  it('matches a charge by the standing order’s reference first', () => {
+    const r = matchProcessorCharge(
+      { reference: 'GR-1', phoneE164: '+972509999999', amountAgorot: 30_000 },
+      [pm()],
+    );
+    expect(r).toMatchObject({
+      verdict: 'matched',
+      by: 'reference',
+      householdId: 'h1',
+      standingOrderId: 'so1',
+    });
+    expect(r.explanation.code).toBe(code('chargeByReference'));
+  });
+
+  it('else by the one family with that phone', () => {
+    const r = matchProcessorCharge(
+      { reference: 'nope', phoneE164: '+972501111111', amountAgorot: 30_000 },
+      [pm(), pm({ id: 'so2', householdId: 'h2', mandateId: 'GR-2', phones: ['+972502222222'] })],
+    );
+    expect(r).toMatchObject({ verdict: 'matched', by: 'phone', householdId: 'h1' });
+    expect(r.explanation.code).toBe(code('chargeByPhone'));
+    // A family's two standing orders with the same phone are still one family.
+    expect(
+      matchProcessorCharge({ phoneE164: '+972501111111', amountAgorot: 30_000 }, [
+        pm(),
+        pm({ id: 'so3', mandateId: 'GR-3' }),
+      ]).verdict,
+    ).toBe('matched');
+  });
+
+  it('two families with the phone, none, or nothing to match by go to the office', () => {
+    const two = matchProcessorCharge({ phoneE164: '+972501111111', amountAgorot: 30_000 }, [
+      pm(),
+      pm({ id: 'so2', householdId: 'h2' }),
+    ]);
+    expect(two).toMatchObject({ verdict: 'ambiguous', householdId: null });
+    expect(two.explanation).toEqual({ code: code('chargeAmbiguous'), params: { families: 2 } });
+    expect(
+      matchProcessorCharge({ phoneE164: '+972500000000', amountAgorot: 1 }, [pm()]).verdict,
+    ).toBe('unmatched');
+    expect(matchProcessorCharge({ amountAgorot: 1 }, [pm()]).explanation.code).toBe(
+      code('chargeUnmatched'),
+    );
+  });
+
+  it('a sum other than the standing order’s goes to the office; no sum on file takes any', () => {
+    const r = matchProcessorCharge({ reference: 'GR-1', amountAgorot: 25_000 }, [pm()]);
+    expect(r).toMatchObject({
+      verdict: 'amount_mismatch',
+      householdId: 'h1',
+      standingOrderId: 'so1',
+    });
+    expect(r.explanation.params).toEqual({ expected: 300, got: 250 });
+    expect(
+      matchProcessorCharge({ reference: 'GR-1', amountAgorot: 25_000 }, [
+        pm({ amountAgorot: null }),
+      ]).verdict,
+    ).toBe('matched');
   });
 });

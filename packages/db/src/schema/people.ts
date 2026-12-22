@@ -25,10 +25,22 @@ export const households = pgTable(
     preferredLocale: text('preferred_locale').notNull().default('he'),
     billingStatus: text('billing_status').notNull().default('active'),
     notes: text('notes'),
+    /**
+     * Whether the family may still have an old standing order at the processor that the school never listed: `pending`
+     * (an old customer of a school that brought in such a list: asked for no money until the office checks), `checked`
+     * (the office checked), or null (nothing to check).
+     */
+    processorCheck: text('processor_check'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [unique('households_org_id').on(t.organizationId, t.id)],
+  (t) => [
+    unique('households_org_id').on(t.organizationId, t.id),
+    check(
+      'households_processor_check_check',
+      sql`${t.processorCheck} is null or ${t.processorCheck} in ('pending', 'checked')`,
+    ),
+  ],
 );
 
 export const guardians = pgTable(

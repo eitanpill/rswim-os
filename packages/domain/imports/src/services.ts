@@ -15,7 +15,12 @@ import {
   type ImportMapping,
 } from '@rswim/contracts';
 import { sql, type Tx } from '@rswim/db';
-import { openCheckout, postEntry } from '@rswim/domain-billing';
+import {
+  flagFamiliesToCheck,
+  householdPaymentStatus,
+  openCheckout,
+  postEntry,
+} from '@rswim/domain-billing';
 import { DomainError, emit, toDomainError, type ServiceContext } from '@rswim/domain-core';
 import { addDiver } from '@rswim/domain-dive';
 import { addStudent, createHousehold, addGuardian } from '@rswim/domain-people';
@@ -581,9 +586,16 @@ export async function commitPlan(
 ): Promise<{ created: ImportCreated; extra: Issue[]; stats: Record<string, number> }> {
   if (plan.kind === 'families') {
     const r = await commitFamilies(tx, ctx, plan, opts);
+    // Old customers of a school that brought in its processor's list may pay by a standing order it did not name.
+    await flagFamiliesToCheck(tx, r.created.households);
     return { created: r.created, extra: r.extra, stats: { ...r.stats, notPlaced: r.extra.length } };
   }
-  if (plan.kind === 'mandates') return commitMandates(tx, ctx, plan, opts.runId);
+  if (plan.kind === 'mandates') {
+    const r = await commitMandates(tx, ctx, plan, opts.runId);
+    // Every other family of the school may still pay by one the list did not name: the office checks them first.
+    await flagFamiliesToCheck(tx, 'all');
+    return r;
+  }
   return { created: await commitPeople(tx, ctx, plan), extra: [], stats: {} };
 }
 
@@ -831,6 +843,8 @@ export async function requestMandates(
   let sent = 0;
   for (const m of list) {
     if (m.state !== 'none') continue;
+    // A family the processor still charges, or one the office has yet to check, is not asked to sign.
+    if ((await householdPaymentStatus(tx, m.householdId)).route !== 'link') continue;
     const c = await openCheckout(tx, ctx, {
       purpose: 'mandate',
       householdId: m.householdId,

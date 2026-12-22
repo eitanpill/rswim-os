@@ -410,6 +410,12 @@ describe('the family pays in one click', () => {
         }),
       ),
     ];
+    // Meanwhile the office brought in the family's old standing order at the processor.
+    await q(
+      `insert into standing_orders (organization_id, household_id, provider, mandate_id)
+       values ($1, $2, 'imported', 'GR-OLD')`,
+      [ctx.orgId, household],
+    );
     await callback({
       reference: c2.id,
       method: 'standing_order',
@@ -420,10 +426,49 @@ describe('the family pays in one click', () => {
       `select mandate_id, status from standing_orders where household_id = $1 order by created_at`,
       [household],
     );
+    // The new card replaces our old one only: the processor's own stays until the office cancels it there.
     expect(all).toEqual([
       { mandate_id: 'sbx_tok_family_1', status: 'cancelled' },
+      { mandate_id: 'GR-OLD', status: 'active' },
       { mandate_id: 'sbx_tok_family_2', status: 'active' },
     ]);
+    const again = () =>
+      system((tx) =>
+        openCheckout(tx, sys(), {
+          purpose: 'mandate',
+          householdId: household,
+          amountAgorot: 0,
+          description: 'עוד כרטיס',
+        }),
+      );
+    expect(await codeOf(again())).toBe('billing.errors.twoStandingOrders');
+    await q(
+      `update standing_orders set status = 'cancelled' where provider = 'grow' and household_id = $1`,
+      [household],
+    );
+    expect(await codeOf(again())).toBe('billing.errors.paysAtProcessor');
+    // The family is asked for nothing while the processor charges it; once the office marks it cancelled there,
+    // the card comes back.
+    expect(
+      await codeOf(
+        system((tx) =>
+          openCheckout(tx, sys(), {
+            purpose: 'household',
+            householdId: household,
+            amountAgorot: 1000,
+            description: 'יתרה',
+          }),
+        ),
+      ),
+    ).toBe('billing.errors.paysAtProcessor');
+    await q(
+      `update standing_orders set status = 'cancelled' where provider = 'imported' and household_id = $1`,
+      [household],
+    );
+    await q(
+      `update standing_orders set status = 'active' where mandate_id = 'sbx_tok_family_2' and household_id = $1`,
+      [household],
+    );
   });
 
   it("turns an office payment link into a checkout on the business's processor", async () => {

@@ -852,3 +852,147 @@ function lineDescription(item: CoveredItem, profile: ReimbursementProfileFacts |
       : [item.description, item.studentName, month];
   return parts.filter((p): p is string => !!p).join(' – ');
 }
+
+// ─── Who charges a family ───────────────────────────────────────────────────
+
+/** A standing order on file, as much of it as deciding who charges needs. */
+export interface MandateFact {
+  id: string;
+  /** `imported`: the processor charges it by itself (brought in from its own list); anything else, we charge. */
+  provider: string;
+  status: string;
+  mandateId: string;
+  cardLast4: string | null;
+  amountAgorot: number | null;
+}
+
+/**
+ * How a family's monthly charge is collected, the one answer the run, the reminders, the parent's screens and the
+ * bot all read: `ours` (we charge the card we hold), `processor` (its old standing order at the processor charges it by
+ * itself: we neither charge it nor ask it for money), `office` (two standing orders at once, or an old customer who may
+ * still pay by one the school's list did not name: nobody is charged or asked until the office settles it) or `link`
+ * (no standing order: a payment link).
+ */
+export type PaymentRoute = 'ours' | 'processor' | 'office' | 'link';
+
+export interface PaymentStatus<M extends MandateFact = MandateFact> {
+  route: PaymentRoute;
+  /** Our standing order (active first, else failing). */
+  ours: M | null;
+  /** The one the processor charges by itself. */
+  processor: M | null;
+  explanation: Explanation;
+}
+
+const live = (m: MandateFact) => m.status === 'active' || m.status === 'failing';
+
+export function paymentStatusOf<M extends MandateFact>(
+  mandates: readonly M[],
+  importedProvider: string,
+  /** The family may have an old standing order at the processor that nobody listed (`households.processor_check`). */
+  checkPending = false,
+): PaymentStatus<M> {
+  const mine = mandates.filter((m) => live(m) && m.provider !== importedProvider);
+  const ours = mine.find((m) => m.status === 'active') ?? mine[0] ?? null;
+  const processor =
+    mandates.find((m) => m.status === 'active' && m.provider === importedProvider) ?? null;
+  if (ours && processor)
+    return { route: 'office', ours, processor, explanation: explain('routeTwoMandates') };
+  if (processor)
+    return { route: 'processor', ours, processor, explanation: explain('routeProcessor') };
+  if (ours)
+    return {
+      route: 'ours',
+      ours,
+      processor,
+      explanation: explain(ours.status === 'failing' ? 'routeOursFailing' : 'routeOurs'),
+    };
+  if (checkPending)
+    return { route: 'office', ours, processor, explanation: explain('routeUnknown') };
+  return { route: 'link', ours, processor, explanation: explain('routeLink') };
+}
+
+/** A charge the processor reported (its monthly report or its notice), before it is matched to a family. */
+export interface ProcessorCharge {
+  /** The processor's id for the standing order, when it gives one. */
+  reference?: string | null;
+  phoneE164?: string | null;
+  amountAgorot: number;
+}
+
+/** A standing order the processor charges by itself, with the phones of its family. */
+export interface ProcessorMandateFact {
+  id: string;
+  householdId: string;
+  mandateId: string;
+  amountAgorot: number | null;
+  phones: readonly string[];
+}
+
+export type ChargeMatch =
+  | {
+      verdict: 'matched';
+      standingOrderId: string;
+      householdId: string;
+      by: 'reference' | 'phone';
+      explanation: Explanation;
+    }
+  | {
+      verdict: 'unmatched' | 'ambiguous' | 'amount_mismatch';
+      standingOrderId: string | null;
+      householdId: string | null;
+      explanation: Explanation;
+    };
+
+/**
+ * Which family a processor's charge belongs to: the standing order with its reference, else the one family whose phone
+ * it carries. Two families with that phone, none, or a sum other than the standing order's own go to the office: a
+ * charge is never placed on a guess.
+ */
+export function matchProcessorCharge(
+  charge: ProcessorCharge,
+  mandates: readonly ProcessorMandateFact[],
+): ChargeMatch {
+  const byRef = charge.reference
+    ? mandates.find((m) => m.mandateId === charge.reference)
+    : undefined;
+  let hit: ProcessorMandateFact | undefined = byRef;
+  if (!hit && charge.phoneE164) {
+    const phone = charge.phoneE164;
+    const families = new Set(
+      mandates.filter((m) => m.phones.includes(phone)).map((m) => m.householdId),
+    );
+    if (families.size > 1)
+      return {
+        verdict: 'ambiguous',
+        standingOrderId: null,
+        householdId: null,
+        explanation: explain('chargeAmbiguous', { families: families.size }),
+      };
+    hit = mandates.find((m) => m.phones.includes(phone));
+  }
+  if (!hit)
+    return {
+      verdict: 'unmatched',
+      standingOrderId: null,
+      householdId: null,
+      explanation: explain('chargeUnmatched'),
+    };
+  if (hit.amountAgorot != null && hit.amountAgorot !== charge.amountAgorot)
+    return {
+      verdict: 'amount_mismatch',
+      standingOrderId: hit.id,
+      householdId: hit.householdId,
+      explanation: explain('chargeAmountMismatch', {
+        expected: hit.amountAgorot / 100,
+        got: charge.amountAgorot / 100,
+      }),
+    };
+  return {
+    verdict: 'matched',
+    standingOrderId: hit.id,
+    householdId: hit.householdId,
+    by: byRef ? 'reference' : 'phone',
+    explanation: explain(byRef ? 'chargeByReference' : 'chargeByPhone'),
+  };
+}

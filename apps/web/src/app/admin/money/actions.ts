@@ -4,11 +4,14 @@ import { z } from 'zod';
 import { BillingPeriod, optionalText } from '@rswim/contracts';
 import {
   balanceOfHousehold,
+  assertFamilyMayBeAsked,
   debtsDashboard,
   decideFreeze,
   discardRun,
   draftRun,
+  householdPaymentStatus,
   markHandedOver,
+  markProcessorChecked,
   postRun,
   requestPaymentLink,
   writeOffCase,
@@ -73,6 +76,8 @@ const todayIL = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/J
 
 /** Sends one family a payment link for its whole open balance (the worker creates it and WhatsApps it). */
 async function linkForBalance(tx: Tx, ctx: ServiceContext, householdId: string, text: string) {
+  // A family the processor charges by itself, or one with two standing orders, is asked for nothing.
+  await assertFamilyMayBeAsked(tx, householdId);
   const balance = await balanceOfHousehold(tx, householdId);
   if (balance <= 0) return false;
   await requestPaymentLink(
@@ -104,10 +109,22 @@ export async function sendAllDebtLinksAction(_: FormState, fd: FormData) {
     async (tx, ctx) => {
       const { rows } = await debtsDashboard(tx);
       let sent = 0;
-      for (const r of rows.filter((x) => x.mandate !== 'active'))
+      for (const r of rows.filter((x) => x.mandate !== 'active')) {
+        if ((await householdPaymentStatus(tx, r.householdId)).route === 'office') continue;
         if (await linkForBalance(tx, ctx, r.householdId, t('linkText'))) sent += 1;
+      }
       return sent;
     },
     { revalidate: PATH, success: (n, tr) => tr('money.overview.linksSent', { n }) },
+  );
+}
+
+/** The office checked every listed family: none has an old standing order at the processor. */
+export async function processorCheckedAllAction(_: FormState, fd: FormData) {
+  return runForm(
+    fd,
+    z.object({ ids: z.string().min(1) }),
+    (tx, ctx, { ids }) => markProcessorChecked(tx, ctx, { householdIds: ids.split(',') }),
+    { revalidate: PATH, success: (n, tr) => tr('money.overview.checkedDone', { n }) },
   );
 }

@@ -1,12 +1,17 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { debtsDashboard } from '@rswim/domain-billing';
+import { debtsDashboard, familiesToCheck, familiesWithTwoMandates } from '@rswim/domain-billing';
 import { Badge, Card, cn, EmptyState, PageHeader } from '@rswim/ui';
 import { ActionButton, ActionForm, Field, SubmitButton } from '@/components/form';
 import { money } from '@/lib/billing';
 import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
-import { sendAllDebtLinksAction, sendDebtLinkAction, writeOffAction } from './actions';
+import {
+  processorCheckedAllAction,
+  sendAllDebtLinksAction,
+  sendDebtLinkAction,
+  writeOffAction,
+} from './actions';
 import { MoneyTabs } from './tabs';
 import { icons } from '@/components/icons';
 
@@ -24,7 +29,9 @@ export default async function MoneyPage() {
   const t = await getTranslations('money.overview');
   const label = await enumLabel();
   const fmt = await money();
-  const { rows, totals } = await withSession((tx) => debtsDashboard(tx));
+  const [{ rows, totals, atProcessor }, twoMandates, toCheck] = await withSession((tx) =>
+    Promise.all([debtsDashboard(tx), familiesWithTwoMandates(tx), familiesToCheck(tx)]),
+  );
   const unpaid = rows.filter((r) => r.mandate !== 'active').length;
 
   return (
@@ -66,6 +73,52 @@ export default async function MoneyPage() {
             ))}
           </dl>
         </Card>
+        {toCheck.length > 0 ? (
+          <Card data-testid="processor-check" className="flex flex-col gap-2 border-warn/50">
+            <p className="font-semibold text-warn-ink">{t('toCheck', { n: toCheck.length })}</p>
+            <p className="text-sm text-ink-muted">{t('toCheckHint')}</p>
+            <ul className="flex flex-wrap gap-2 text-sm">
+              {toCheck.map((f) => (
+                <li key={f.id}>
+                  <Link href={`/admin/families/${f.id}`} className="text-brand-ink underline">
+                    {f.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <ActionButton
+              action={processorCheckedAllAction}
+              fields={{ ids: toCheck.map((f) => f.id).join(',') }}
+              confirm={t('checkedAllConfirm', { n: toCheck.length })}
+              showSuccess
+              variant="secondary"
+            >
+              {t('checkedAll')}
+            </ActionButton>
+          </Card>
+        ) : null}
+        {twoMandates.length > 0 ? (
+          <Card data-testid="two-mandates" className="flex flex-col gap-2 border-warn/50">
+            <p className="font-semibold text-warn-ink">
+              {t('twoMandates', { n: twoMandates.length })}
+            </p>
+            <p className="text-sm text-ink-muted">{t('twoMandatesHint')}</p>
+            <ul className="flex flex-wrap gap-2 text-sm">
+              {twoMandates.map((f) => (
+                <li key={f.id}>
+                  <Link href={`/admin/families/${f.id}`} className="text-brand-ink underline">
+                    {f.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+        {atProcessor > 0 ? (
+          <p className="text-sm text-ink-muted" data-testid="at-processor">
+            {t('atProcessor', { n: atProcessor })}
+          </p>
+        ) : null}
         {unpaid > 0 ? (
           <Card data-testid="send-all-links" className="flex flex-col gap-2">
             <ActionButton

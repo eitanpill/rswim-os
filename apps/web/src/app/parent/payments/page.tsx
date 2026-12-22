@@ -40,8 +40,13 @@ export default async function ParentPaymentsPage() {
   // The school's own processor, when its owner connected one: pay the balance or set up a standing order here.
   const offer = await paymentsOffer(data.orgId);
   const tp = await getTranslations('payments.family');
-  const payMethods = (offer ?? []).filter((x) => x !== 'standing_order');
-  const canMandate = (offer ?? []).includes('standing_order');
+  // A family whose old standing order at the processor charges it (or that has two, for the office to sort out) is
+  // not shown a sum to pay, a pay button or a new standing order: that could charge it twice.
+  const route = m.status.route;
+  const held = route === 'processor' || route === 'office';
+  const payMethods = held ? [] : (offer ?? []).filter((x) => x !== 'standing_order');
+  const canMandate = !held && (offer ?? []).includes('standing_order');
+  const owes = !held && m.balance > 0;
 
   return (
     <>
@@ -49,24 +54,30 @@ export default async function ParentPaymentsPage() {
       <div className="flex flex-col gap-4">
         <Card
           data-testid="parent-balance"
-          className={m.balance > 0 ? 'border-warn/50' : 'bg-water-soft border-ok/30'}
+          className={owes ? 'border-warn/50' : 'bg-water-soft border-ok/30'}
         >
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm text-ink-muted">{t('balance')}</p>
             <span
               aria-hidden
-              className={`pop-in grid size-10 place-items-center rounded-2xl [&_svg]:size-5 ${m.balance > 0 ? 'bg-brand-50 text-brand-ink' : 'bg-ok/15 text-ok-ink'}`}
+              className={`pop-in grid size-10 place-items-center rounded-2xl [&_svg]:size-5 ${owes ? 'bg-brand-50 text-brand-ink' : 'bg-ok/15 text-ok-ink'}`}
             >
-              {m.balance > 0 ? icons.receipt : icons.party}
+              {held ? icons.repeat : owes ? icons.receipt : icons.party}
             </span>
           </div>
-          <p className={m.balance > 0 ? 'text-2xl font-bold' : 'text-2xl font-bold text-ok-ink'}>
-            {m.balance > 0
-              ? t('owes', { amount: fmt(m.balance) })
-              : m.balance < 0
-                ? t('credit', { amount: fmt(-m.balance) })
-                : t('settled')}
-          </p>
+          {held ? (
+            <p className="text-lg font-bold text-ok-ink" data-testid="parent-pays-at-processor">
+              {route === 'processor' ? tp('paysAtProcessor') : tp('officeChecking')}
+            </p>
+          ) : (
+            <p className={owes ? 'text-2xl font-bold' : 'text-2xl font-bold text-ok-ink'}>
+              {m.balance > 0
+                ? t('owes', { amount: fmt(m.balance) })
+                : m.balance < 0
+                  ? t('credit', { amount: fmt(-m.balance) })
+                  : t('settled')}
+            </p>
+          )}
           {openLinks.map((l) => (
             <a
               key={l.id}
@@ -79,7 +90,7 @@ export default async function ParentPaymentsPage() {
               </span>
             </a>
           ))}
-          {m.balance > 0 && payMethods.length > 0 && openLinks.length === 0 ? (
+          {owes && payMethods.length > 0 && openLinks.length === 0 ? (
             <div className="mt-3 flex flex-col gap-2" data-testid="family-pay">
               {payMethods.map((pm) => (
                 <ActionForm key={pm} action={familyPayAction}>

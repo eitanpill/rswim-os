@@ -8,7 +8,7 @@ import {
   PREFERRED_METHODS,
 } from '@rswim/contracts';
 import type { Tx } from '@rswim/db';
-import { householdMoney, seatsOfStudents } from '@rswim/domain-billing';
+import { awaitsProcessorCheck, householdMoney, seatsOfStudents } from '@rswim/domain-billing';
 import { listStaff } from '@rswim/domain-staff';
 import { Badge, Card, CardTitle, EmptyState } from '@rswim/ui';
 import { ActionButton, ActionForm, Field, SelectField, SubmitButton } from '@/components/form';
@@ -20,6 +20,7 @@ import {
   cancelFreezeAction,
   cancelLinkAction,
   cancelMandateAction,
+  processorCheckedAction,
   recordPaymentAction,
   refundAction,
   requestCancellationAction,
@@ -278,6 +279,28 @@ export async function FamilyMoney({
         )}
 
         <h3 className="mt-4 font-semibold">{t('mandates')}</h3>
+        {awaitsProcessorCheck(data.status) ? (
+          <div
+            className="mt-1 flex flex-col gap-2 rounded-xl bg-warn/10 p-2 text-sm text-warn-ink"
+            data-testid="family-processor-check"
+          >
+            <p>{t('processorCheck')}</p>
+            <ActionButton action={bind(processorCheckedAction)} variant="secondary">
+              {t('processorChecked')}
+            </ActionButton>
+          </div>
+        ) : data.status.route === 'office' ? (
+          <p
+            className="mt-1 rounded-xl bg-warn/10 p-2 text-sm text-warn-ink"
+            data-testid="family-two-mandates"
+          >
+            {t('twoMandates')}
+          </p>
+        ) : data.status.route === 'processor' ? (
+          <p className="mt-1 text-sm text-ink-muted" data-testid="family-pays-at-processor">
+            {t('paysAtProcessor')}
+          </p>
+        ) : null}
         {data.mandates.length === 0 ? (
           <p className="text-sm text-ink-muted">{t('noMandates')}</p>
         ) : (
@@ -314,7 +337,9 @@ export async function FamilyMoney({
                       fields={{ id: m.id }}
                       variant="ghost"
                     >
-                      {t('cancelMandate')}
+                      {m.provider === IMPORTED_MANDATE_PROVIDER
+                        ? t('cancelledAtProcessor')
+                        : t('cancelMandate')}
                     </ActionButton>
                   ) : null}
                 </span>
