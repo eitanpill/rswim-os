@@ -37,6 +37,7 @@ import {
   SubmitButton,
 } from './form';
 import { ImportConnect } from './import-connect';
+import { ImportSourcePicker, importSourceOf } from './import-source';
 import { SmartDone, SmartDraft, SmartHistory, SmartResync, SmartUpload } from './smart-import';
 
 import { MandatesCard, type Base } from './import-mandates';
@@ -49,7 +50,16 @@ const STATUS_TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = {
 };
 
 /** Choosing what to import and from where, and the imports done so far. */
-export async function ImportHome({ base, kinds }: { base: Base; kinds: readonly ImportKind[] }) {
+export async function ImportHome({
+  base,
+  kinds,
+  from,
+}: {
+  base: Base;
+  kinds: readonly ImportKind[];
+  /** `?from=`: the system the owner said she comes from. */
+  from?: string | string[];
+}) {
   const t = await getTranslations('imports');
   const format = await getFormatter();
   const runs = await withSession((tx) => listImports(tx));
@@ -57,6 +67,7 @@ export async function ImportHome({ base, kinds }: { base: Base; kinds: readonly 
     <>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4" data-testid="import-home">
+        <ImportSourcePicker base={base} from={importSourceOf(from, base)} />
         <ImportConnect base={base} />
         <SmartResync base={base} />
         <SmartUpload base={base} />

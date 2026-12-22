@@ -340,3 +340,39 @@ test('AC: the owner connects Arbox with its key, sees what it holds, reads it in
   await status.getByRole('button', { name: 'לנתק' }).click();
   await expect(page.getByTestId('import-connect-arbox-status')).toHaveCount(0);
 });
+
+test('AC: the owner says which system she comes from and gets its export steps, here and from the setup screen', async ({
+  page,
+}) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/onboarding');
+  await page.getByTestId('onboarding-from').getByRole('link', { name: 'Boostapp' }).click();
+  await expect(page).toHaveURL(/\/admin\/import\?from=boostapp/);
+  const picker = page.getByTestId('import-source');
+  await expect(picker.getByTestId('import-source-boostapp')).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  const steps = page.getByTestId('import-source-steps');
+  await expect(steps).toContainText('Boostapp');
+  await expect(steps.getByTestId('import-source-go')).toHaveAttribute('href', '#smart-upload');
+
+  // Arbox goes to its key where the deployment offers it (the E2E run does).
+  await picker.getByTestId('import-source-arbox').click();
+  await expect(steps.getByTestId('import-source-go')).toHaveAttribute(
+    'href',
+    '#import-connect-arbox',
+  );
+  // GHL goes to the GHL page.
+  await picker.getByTestId('import-source-ghl').click();
+  await expect(steps.getByTestId('import-source-go')).toHaveAttribute(
+    'href',
+    '/admin/integrations/ghl',
+  );
+  // A club is not offered Hoogos, and an unknown answer shows no steps.
+  await page.goto('/dev/login?as=diveOwner');
+  await page.goto('/dive/import?from=hoogos');
+  await expect(page.getByTestId('import-source')).toBeVisible();
+  await expect(page.getByTestId('import-source-hoogos')).toHaveCount(0);
+  await expect(page.getByTestId('import-source-steps')).toHaveCount(0);
+});

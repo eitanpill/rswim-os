@@ -241,7 +241,7 @@ the import screen (`components/import-connect.tsx`); it is checked by surveying 
 read inside her own request, never by the worker. The Arbox adapter (`arbox.ts` in `@rswim/integrations`) sends only
 GETs on a closed list of paths. "Import from Arbox" reads the business (`readArboxBusiness`) into sheets
 (`arbox-policies.ts`: families by phone, children by age, a group per regular class) and opens a smart-import draft.
-Offered with `RSWIM_ARBOX_LIVE=1`, or a made-up Arbox with `RSWIM_ARBOX_FAKE=1` (a key
+The import screens open with "which system are you coming from?" (`components/import-source.tsx`, `?from=`, also linked from `/admin/onboarding`): export steps per system, then the Arbox key, the GHL page or the smart upload. Arbox is offered with `RSWIM_ARBOX_LIVE=1`, or a made-up Arbox with `RSWIM_ARBOX_FAKE=1` (a key
 containing "bad" is refused).
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`

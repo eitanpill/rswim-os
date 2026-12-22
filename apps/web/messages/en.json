@@ -7256,6 +7256,63 @@
       },
       "import": "Import from Arbox",
       "importHint": "We read the clients, team, regular classes and plans, and show you everything to approve. Nothing is saved before you approve, and it can be undone within 24 hours."
+    },
+    "from": {
+      "title": "Which system are you coming from?",
+      "hint": "Pick the system you worked with until now, and we show exactly how to take the data out of it and bring it here.",
+      "names": {
+        "arbox": "Arbox",
+        "boostapp": "Boostapp",
+        "hoogos": "Hoogos",
+        "ghl": "GHL / LeadYourWay",
+        "excel": "Excel",
+        "sheets": "Google Sheets",
+        "other": "Something else"
+      },
+      "arboxKey": {
+        "step1": "In Arbox: Settings → Business settings → Integrations.",
+        "step2": "Copy the API key shown there.",
+        "step3": "Paste it in the Arbox card below, then press \"Import from Arbox\"."
+      },
+      "arbox": {
+        "step1": "In Arbox open the clients report and, if you have it, the regulars report (who is booked into which class).",
+        "step2": "Export each report to Excel. No need to tidy or delete columns.",
+        "step3": "Upload all the files below, together, at once."
+      },
+      "boostapp": {
+        "step1": "In Boostapp open the client list and, if you have it, the list of regular class bookings.",
+        "step2": "Export each list to Excel. If you can't find an export button, ask Boostapp's support for an Excel file of all clients.",
+        "step3": "Upload all the files below, together, at once."
+      },
+      "hoogos": {
+        "step1": "In Hoogos the data lives in the school's sheets (Excel or Google Sheets).",
+        "step2": "Download the sheet as an Excel file, or share the Google sheet and copy its link.",
+        "step3": "Upload the file below, or paste the link. Every tab is read."
+      },
+      "excel": {
+        "step1": "Take the file as it is, untidied. Titles, groups inside the sheet and empty rows are fine.",
+        "step2": "If there are several files (children, groups, staff), take them all.",
+        "step3": "Upload all the files below, together, at once."
+      },
+      "sheets": {
+        "step1": "In Google Sheets press \"Share\" and choose \"Anyone with the link can view\".",
+        "step2": "Copy the sheet's link.",
+        "step3": "Paste it below. Every tab is read, and you can read it again after changes."
+      },
+      "other": {
+        "step1": "Any list with names and phones is enough: an Excel file, an export from another system or a Google sheet.",
+        "step2": "If the system has no export, ask its support for an Excel file of all clients.",
+        "step3": "Upload everything you have below, at once."
+      },
+      "ghl": {
+        "text": "Connect your GHL account once, then the smart import from GHL brings in contacts, leads and conversations. Nothing is saved before you approve.",
+        "go": "Connect GHL"
+      },
+      "whatMatters": "What matters in the files: the parent's name, phone and the child's name. If there is also a birth date, a group (day and hour) and an instructor, all of it falls into place. You see everything and correct it before saving.",
+      "toUpload": "To the upload",
+      "toKey": "To the Arbox card",
+      "setup": "No tidy list?",
+      "setupGo": "We do the setup for you"
     }
   },
   "connections": {
