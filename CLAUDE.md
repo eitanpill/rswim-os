@@ -295,7 +295,13 @@ stage only when that place moved in GHL since the last look (`leads.ghl_stage`),
 never to "joined". The run's result is `ghl_connections.sync_state` on the page. The same function runs the WhatsApp
 catch-up for every business whose WhatsApp goes through GHL (`runGhlChatCatchUp` in `@rswim/domain-comms`): a
 conversation whose last message came from the person after `chats_checked_at` is read like one GHL's workflow reported,
-so a workflow that skipped it (re-entry off, paused) loses nothing. Nothing goes to GHL from either.
+so a workflow that skipped it (re-entry off, paused) loses nothing. Nothing goes to GHL from either, except
+the stage push (feature A4b, `push-policies.ts`, `ghl_connections.stage_map` + `stage_push`, migration 0119): the
+owner maps lead stages to one pipeline the check found (stage ids in `summary.pipelines[].stageIds`) and turns it on
+only with `write_back` and the sync on; each run then moves the GHL opportunity of every linked lead whose stage changed
+here since the last run (`stage_changed_at` after `sync_state.at`, at most 200, won on joining when asked), records
+the place in `ghl_stage` so the next run does not read it back, and never pushes a lead that only followed GHL.
+`syncPipelineStage` uses the same map when it is on.
 WhatsApp through GHL (`docs/whatsapp/GHL-BRIDGE.md`, the GHL bridge): any business connects its own GHL sub-account on
 `/admin/integrations/ghl` or `/dive/ghl` (feature A1; the check also surveys contacts, pipelines, tags and WhatsApp
 conversations into `ghl_connections.summary`), and runs WhatsApp through it only after the owner turns it on on the

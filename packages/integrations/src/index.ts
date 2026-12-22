@@ -119,10 +119,15 @@ export interface CrmContact {
 }
 export interface CrmProvider {
   upsertContact(ctx: ProviderContext, contact: CrmContact): Promise<{ externalId: string }>;
-  moveOpportunity(
-    ctx: ProviderContext,
-    req: { contactExternalId: string; pipelineId: string; stageId: string },
-  ): Promise<void>;
+  moveOpportunity(ctx: ProviderContext, req: OpportunityMove): Promise<void>;
+}
+
+/** Where a contact's opportunity goes: a pipeline, its stage, and open (the default), won or lost. */
+export interface OpportunityMove {
+  contactExternalId: string;
+  pipelineId: string;
+  stageId: string;
+  status?: 'open' | 'won' | 'lost';
 }
 export * from './ghl';
 export * from './grow';

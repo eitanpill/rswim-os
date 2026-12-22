@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { and, desc, eq, isNotNull, ne, or, schema, sql, type Tx } from '@rswim/db';
 import { emit, type ServiceContext } from '@rswim/domain-core';
+import { parseStageMap, placeFor } from './push-policies';
 import {
   allContacts,
   type CrmProvider,
@@ -56,9 +57,26 @@ export async function syncPipelineStage(
     .from(orgSettings)
     .where(eq(orgSettings.organizationId, ctx.orgId));
   const settings = GhlSettings.safeParse((row?.integrations as { ghl?: unknown } | undefined)?.ghl);
-  const pipeline = settings.success ? settings.data.pipeline : undefined;
-  const stageId = pipeline?.stages[q.stage];
-  if (!pipeline || !stageId) return 'not_configured';
+  // The owner's stage map on the GHL page (A4b), once she turned it on, wins over the older per-school setting.
+  const [conn] = (
+    await tx.execute<{ map: unknown; on: boolean }>(
+      sql`select stage_map map, (stage_push and write_back) "on" from ghl_connections where status = 'connected'`,
+    )
+  ).rows;
+  const map = conn?.on ? parseStageMap(conn.map) : null;
+  const mapped = map
+    ? placeFor(map, q.stage === 'trial_converted' ? 'joined' : 'trial_booked')
+    : null;
+  const pipeline = map
+    ? mapped && { pipelineId: map.pipelineId, stageId: mapped.stageId, status: mapped.status }
+    : settings.success && settings.data.pipeline?.stages[q.stage]
+      ? {
+          pipelineId: settings.data.pipeline.pipelineId,
+          stageId: settings.data.pipeline.stages[q.stage] as string,
+          status: 'open' as const,
+        }
+      : null;
+  if (!pipeline) return 'not_configured';
   const contacts = await tx
     .select({ id: guardians.id, ghl: guardians.ghlContactId })
     .from(guardians)
@@ -68,7 +86,12 @@ export async function syncPipelineStage(
   for (const c of linked) {
     await client.moveOpportunity(
       { organizationId: ctx.orgId, idempotencyKey: `${q.eventId}:${c.id}` },
-      { contactExternalId: c.ghl as string, pipelineId: pipeline.pipelineId, stageId },
+      {
+        contactExternalId: c.ghl as string,
+        pipelineId: pipeline.pipelineId,
+        stageId: pipeline.stageId,
+        status: pipeline.status,
+      },
     );
   }
   return linked.length > 0 ? 'moved' : 'no_contact';

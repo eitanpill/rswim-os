@@ -1,7 +1,12 @@
 'use server';
 
 import { z } from 'zod';
-import { GhlBridgeConnectInput, GhlBridgeModeInput, GhlWhatsAppInput } from '@rswim/contracts';
+import {
+  GhlBridgeConnectInput,
+  GhlBridgeModeInput,
+  GhlStageMapInput,
+  GhlWhatsAppInput,
+} from '@rswim/contracts';
 import {
   connectGhlBridge,
   disconnectGhlBridge,
@@ -10,6 +15,8 @@ import {
   sendSuggestion,
   setGhlBridgeMode,
   setGhlWhatsApp,
+  setGhlStageMap,
+  setGhlStagePush,
   setGhlSync,
   setGhlWriteBack,
 } from '@rswim/domain-comms';
@@ -96,6 +103,21 @@ export async function ghlWriteBackAction(_: FormState, fd: FormData) {
 /** The ongoing sync from GHL (feature A4): new contacts become leads, linked leads follow their pipeline stage. */
 export async function ghlSyncAction(_: FormState, fd: FormData) {
   return runForm(fd, GhlWhatsAppInput, (tx, _ctx, input) => setGhlSync(tx, input), {
+    revalidate: ALL,
+  });
+}
+
+/** The owner's map of lead stages to her GHL pipeline (A4b). */
+export async function ghlStageMapAction(_: FormState, fd: FormData) {
+  return runForm(fd, GhlStageMapInput, (tx, _ctx, input) => setGhlStageMap(tx, input), {
+    revalidate: ALL,
+    success: 'ghlConnection.stageMapSaved',
+  });
+}
+
+/** Leads that move here move their GHL opportunity too (A4b). */
+export async function ghlStagePushAction(_: FormState, fd: FormData) {
+  return runForm(fd, GhlWhatsAppInput, (tx, _ctx, input) => setGhlStagePush(tx, input), {
     revalidate: ALL,
   });
 }

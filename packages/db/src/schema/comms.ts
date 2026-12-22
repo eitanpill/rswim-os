@@ -524,6 +524,13 @@ export const ghlConnections = pgTable(
      * without re-entry, a paused one) are read when their last message is newer than this.
      */
     chatsCheckedAt: timestamp('chats_checked_at', { withTimezone: true }),
+    /**
+     * Our lead stages to the business's GHL pipeline (feature A4b, `GhlStageMap`): the pipeline, a GHL stage per lead
+     * stage (none = do not move), and whether a joined lead's opportunity is marked won. Null until the owner maps it.
+     */
+    stageMap: jsonb('stage_map'),
+    /** Leads that moved here move their GHL opportunity too (needs write-back, the sync and a map). Off by default. */
+    stagePush: boolean('stage_push').notNull().default(false),
     connectedBy: uuid('connected_by'),
     connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),

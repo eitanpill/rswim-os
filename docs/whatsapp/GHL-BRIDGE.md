@@ -45,6 +45,17 @@ no bot answer. An import brought in before that list existed adds them with one 
   for a school automatically (needs the Agency Pro plan and still the owner's own Meta sign-up inside GHL; Pit chose
   the direct Meta button instead, 2026-12-22).
 
+## Lead stages back to GHL (feature A4b, 2026-12-22)
+
+The owner maps each lead stage (new, talking, trial booked, joined, lost) to a stage of one GHL pipeline, picked from
+the pipelines the last check read (a check older than this feature has no stage ids: check again), on the GHL page
+(card `ghl-stage-push`). The push turns on only with "update GHL from the system" (`write_back`) and the ongoing sync
+on. Each sync run then moves the opportunity of every linked lead whose stage changed here since the previous run, to
+the mapped stage (status `won` for joined when asked, `lost` for lost), at most 200 a run, idempotency key
+`ghl-push:<lead>:<place>`. The place is written to `leads.ghl_stage`, so the next run sees no move in GHL and nothing
+loops; a lead that moved because GHL moved is never pushed back, and a stage left unmapped never touches GHL. The run's
+`pushed`, `pushFailed` and the first error sit in `sync_state`. Off by default for every business.
+
 ## How it works
 
 ```

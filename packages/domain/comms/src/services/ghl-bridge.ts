@@ -15,7 +15,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import {
   GhlBridgeConnectInput,
   GhlBridgeModeInput,
+  GhlStageMapInput,
   GhlWhatsAppInput,
+  LEAD_STAGES,
   toE164IL,
   type GhlBridgeMode,
 } from '@rswim/contracts';
@@ -28,7 +30,13 @@ import {
   orgDataKey,
   type ServiceContext,
 } from '@rswim/domain-core';
-import { chatCatchUp, isPersonalContact, type GhlSyncState } from '@rswim/domain-crm';
+import {
+  chatCatchUp,
+  isPersonalContact,
+  parseStageMap,
+  stageMapFrom,
+  type GhlSyncState,
+} from '@rswim/domain-crm';
 import { senderOf } from '@rswim/domain-people';
 import type { GhlBridgeClient, GhlSurvey } from '@rswim/integrations';
 import {
@@ -76,6 +84,8 @@ export async function ghlBridge(tx: Tx) {
       sync: ghlConnections.sync,
       syncedAt: ghlConnections.syncedAt,
       syncState: ghlConnections.syncState,
+      stageMap: ghlConnections.stageMap,
+      stagePush: ghlConnections.stagePush,
       connectedAt: ghlConnections.connectedAt,
       updatedAt: ghlConnections.updatedAt,
     })
@@ -87,6 +97,7 @@ export async function ghlBridge(tx: Tx) {
         summary: row.summary as GhlSurvey | null,
         templateLinks: row.templateLinks as GhlTemplateLinks | null,
         syncState: row.syncState as GhlSyncState | null,
+        stageMap: parseStageMap(row.stageMap),
       }
     : null;
 }
@@ -229,6 +240,53 @@ export async function setGhlSync(tx: Tx, raw: GhlWhatsAppInput) {
   if (on === '1' && (!view.checkedAt || view.checkError))
     throw new DomainError('ghlBridge.errors.checkFirst');
   await ownBridge(tx, { sync: on === '1', syncedAt: null, syncState: null });
+}
+
+/**
+ * The owner maps our lead stages to one pipeline of her sub-account (A4b), from the pipelines the last check found
+ * (every stage picked from the same pipeline).
+ * Saving a new map does not move anything by itself; changing the pipeline turns the writing off until she turns it on.
+ */
+export async function setGhlStageMap(tx: Tx, raw: GhlStageMapInput) {
+  const input = GhlStageMapInput.parse(raw);
+  const view = await ghlBridge(tx);
+  if (!view || view.status !== 'connected') throw new DomainError('ghlBridge.errors.notConnected');
+  const picked = LEAD_STAGES.flatMap((stage) => {
+    const v = input[stage];
+    return v
+      ? [{ stage, pipelineId: v.split('|')[0] as string, stageId: v.split('|')[1] as string }]
+      : [];
+  });
+  const pipelineIds = new Set(picked.map((p) => p.pipelineId));
+  if (pipelineIds.size === 0) throw new DomainError('ghlConnection.stageMapErrors.nothingMapped');
+  if (pipelineIds.size > 1) throw new DomainError('ghlConnection.stageMapErrors.mixedPipelines');
+  const made = stageMapFrom(view.summary?.pipelines ?? null, {
+    pipelineId: picked[0]?.pipelineId as string,
+    wonOnJoin: input.wonOnJoin,
+    ...Object.fromEntries(picked.map((p) => [p.stage, p.stageId])),
+  });
+  if (!made.ok) throw new DomainError(`ghlConnection.stageMapErrors.${made.error}`);
+  const samePipeline = view.stageMap?.pipelineId === made.map.pipelineId;
+  await ownBridge(tx, {
+    stageMap: made.map,
+    ...(samePipeline ? {} : { stagePush: false }),
+  });
+}
+
+/**
+ * Leads that move here move their GHL opportunity too (A4b). Only with writing to GHL allowed, the sync on and a map;
+ * the first run after turning it on moves the leads moved here since the run before.
+ */
+export async function setGhlStagePush(tx: Tx, raw: GhlWhatsAppInput) {
+  const { on } = GhlWhatsAppInput.parse(raw);
+  const view = await ghlBridge(tx);
+  if (!view || view.status !== 'connected') throw new DomainError('ghlBridge.errors.notConnected');
+  if (on === '1') {
+    if (!view.writeBack) throw new DomainError('ghlConnection.stagePushErrors.writeBack');
+    if (!view.sync) throw new DomainError('ghlConnection.stagePushErrors.sync');
+    if (!view.stageMap) throw new DomainError('ghlConnection.stagePushErrors.map');
+  }
+  await ownBridge(tx, { stagePush: on === '1' });
 }
 
 /**

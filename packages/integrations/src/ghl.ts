@@ -6,7 +6,7 @@
  * Not yet exercised against a live sub-account: tests use FakeGhlClient and recorded fake fixtures.
  */
 import { createPublicKey, verify } from 'node:crypto';
-import type { CrmContact, CrmProvider, ProviderContext } from './index';
+import type { CrmContact, CrmProvider, OpportunityMove, ProviderContext } from './index';
 
 /** The fields of a GHL contact this system reads. */
 export interface GhlContact {
@@ -176,16 +176,13 @@ export class HttpGhlClient implements GhlClient {
   }
 
   /** Puts the contact's opportunity in a pipeline stage (creates it when missing): POST /opportunities/upsert. */
-  async moveOpportunity(
-    _ctx: ProviderContext,
-    req: { contactExternalId: string; pipelineId: string; stageId: string },
-  ): Promise<void> {
+  async moveOpportunity(_ctx: ProviderContext, req: OpportunityMove): Promise<void> {
     await this.call('POST', '/opportunities/upsert', {
       locationId: this.opts.locationId,
       contactId: req.contactExternalId,
       pipelineId: req.pipelineId,
       pipelineStageId: req.stageId,
-      status: 'open',
+      status: req.status ?? 'open',
     });
   }
 }
@@ -242,17 +239,9 @@ export class FakeGhlClient implements GhlClient {
     return { externalId: id };
   }
 
-  readonly moves: {
-    idempotencyKey: string;
-    contactExternalId: string;
-    pipelineId: string;
-    stageId: string;
-  }[] = [];
+  readonly moves: ({ idempotencyKey: string } & OpportunityMove)[] = [];
 
-  async moveOpportunity(
-    ctx: ProviderContext,
-    req: { contactExternalId: string; pipelineId: string; stageId: string },
-  ): Promise<void> {
+  async moveOpportunity(ctx: ProviderContext, req: OpportunityMove): Promise<void> {
     if (this.moves.some((m) => m.idempotencyKey === ctx.idempotencyKey)) return;
     this.moves.push({ idempotencyKey: ctx.idempotencyKey, ...req });
   }
@@ -344,7 +333,8 @@ export type GhlSurveyPart = (typeof GHL_SURVEY_PARTS)[number];
 /** A sub-account at a glance: counts, pipelines by name, and the parts the token was not allowed to read. */
 export interface GhlSurvey {
   contacts: number | null;
-  pipelines: { id: string; name: string; stages: string[] }[] | null;
+  /** Each pipeline's stages by name, and their GHL ids in the same order (surveys before 2026-12-22 have none). */
+  pipelines: { id: string; name: string; stages: string[]; stageIds?: string[] }[] | null;
   tags: number | null;
   /** Conversations whose last message came on WhatsApp: the number is already connected in GHL. */
   whatsappConversations: number | null;
@@ -594,7 +584,7 @@ export class HttpGhlBridgeClient implements GhlBridgeClient {
       ),
       part('pipelines', () =>
         this.get<{
-          pipelines?: { id?: string; name?: string; stages?: { name?: string }[] }[];
+          pipelines?: { id?: string; name?: string; stages?: { id?: string; name?: string }[] }[];
         }>(`/opportunities/pipelines?locationId=${loc}`, '2021-07-28'),
       ),
       part('tags', () => this.get<{ tags?: unknown[] }>(`/locations/${loc}/tags`, '2021-07-28')),
@@ -609,11 +599,15 @@ export class HttpGhlBridgeClient implements GhlBridgeClient {
     if (pipelines)
       out.pipelines = (pipelines.pipelines ?? [])
         .filter((p) => p.id)
-        .map((p) => ({
-          id: p.id as string,
-          name: p.name ?? '',
-          stages: (p.stages ?? []).map((st) => st.name ?? '').filter(Boolean),
-        }));
+        .map((p) => {
+          const stages = (p.stages ?? []).filter((st) => st.id && st.name);
+          return {
+            id: p.id as string,
+            name: p.name ?? '',
+            stages: stages.map((st) => st.name as string),
+            stageIds: stages.map((st) => st.id as string),
+          };
+        });
     if (tags) out.tags = tags.tags?.length ?? 0;
     if (whatsapp) out.whatsappConversations = whatsapp.total ?? whatsapp.conversations?.length ?? 0;
     return out;
@@ -745,8 +739,13 @@ export class FakeGhlBridgeClient implements GhlBridgeClient {
   }
 
   /** Pipelines and tags a test sets; a location id containing "nopipes" lacks that permission. */
-  pipelines: { id: string; name: string; stages: string[] }[] = [
-    { id: 'pipe-1', name: 'Fake pipeline', stages: ['New', 'Trial booked', 'Joined'] },
+  pipelines: { id: string; name: string; stages: string[]; stageIds?: string[] }[] = [
+    {
+      id: 'pipe-1',
+      name: 'Fake pipeline',
+      stages: ['New', 'Trial booked', 'Joined'],
+      stageIds: ['st-new', 'st-trial', 'st-joined'],
+    },
   ];
   tags: string[] = ['fake tag'];
 
