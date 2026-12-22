@@ -78,17 +78,19 @@ afterAll(async () => {
 describe('setting it up', () => {
   it('maps stages from the checked pipelines and turns on only with writing and the sync on', async () => {
     await expect(
-      owner((tx) => setGhlStageMap(tx, { trial_booked: 'pipe-1|st-trial' })),
+      owner((tx) => setGhlStageMap(tx, { trial_booked: 'pipe-1|st-trial', wonOnJoin: '' })),
     ).rejects.toMatchObject({ code: 'ghlConnection.stageMapErrors.noPipeline' });
     expect(await system(async (tx) => runGhlBridgeCheck(tx, await bridge(), fake))).toBe('ok');
-    await expect(owner((tx) => setGhlStageMap(tx, {}))).rejects.toMatchObject({
+    await expect(owner((tx) => setGhlStageMap(tx, { wonOnJoin: '' }))).rejects.toMatchObject({
       code: 'ghlConnection.stageMapErrors.nothingMapped',
     });
     await expect(
-      owner((tx) => setGhlStageMap(tx, { new: 'pipe-1|st-nope' })),
+      owner((tx) => setGhlStageMap(tx, { new: 'pipe-1|st-nope', wonOnJoin: '' })),
     ).rejects.toMatchObject({ code: 'ghlConnection.stageMapErrors.unknownStage' });
     await expect(
-      owner((tx) => setGhlStageMap(tx, { new: 'pipe-1|st-new', joined: 'pipe-2|st-joined' })),
+      owner((tx) =>
+        setGhlStageMap(tx, { new: 'pipe-1|st-new', joined: 'pipe-2|st-joined', wonOnJoin: '' }),
+      ),
     ).rejects.toMatchObject({ code: 'ghlConnection.stageMapErrors.mixedPipelines' });
     await owner((tx) =>
       setGhlStageMap(tx, {
