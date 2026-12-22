@@ -8197,7 +8197,7 @@
     "advanced": "Advanced settings",
     "advancedHint": "Most businesses do not need to change anything here.",
     "syncTitle": "Ongoing sync from GHL",
-    "syncIntro": "Every 30 minutes the system checks what changed in GHL: a new contact joins the leads list, a parent already here is updated, and a lead that moved in a pipeline moves here too. Nothing is deleted and nothing is written to GHL.",
+    "syncIntro": "Every 30 minutes the system checks what changed in GHL: a new contact joins the leads list, a parent already here is updated, and a lead that moved in a pipeline moves here too. Nothing is deleted, and nothing is written to GHL without the setting below.",
     "syncOff": "Off.",
     "syncOn": "On.",
     "syncStart": "Turn sync on",
@@ -8206,7 +8206,30 @@
     "syncFirst": "The sync starts with the next check, within 30 minutes.",
     "syncLast": "Last check {at}: {contacts} contacts changed, {newLeads} new leads, {leadsUpdated} leads updated, {people} parents updated, {linked} linked, {stages} leads moved stage.",
     "syncCapped": "Too many contacts changed at once, so some were not read. Bring the rest with the smart import.",
-    "syncError": "GHL did not answer the last check:"
+    "syncError": "GHL did not answer the last check:",
+    "stagePushTitle": "A lead that moves here moves in GHL too",
+    "stagePushIntro": "For each lead stage here, pick the matching stage of your GHL pipeline. Once turned on, a lead the office or the bot moved here moves in GHL at the next check, within 30 minutes. A stage left on \"don't move\" never touches GHL.",
+    "stagePushCheckAgain": "To pick stages, check the connection again (above) so the system reads your pipelines' stages.",
+    "stagePushNone": "Don't move",
+    "stagePushWon": "A lead who joined is marked Won in GHL",
+    "stageMapSave": "Save the map",
+    "stageMapSaved": "Map saved.",
+    "stagePushNeeds": "To turn it on, \"Update GHL from the system\" and the ongoing sync must be on too.",
+    "stagePushStart": "Turn on",
+    "stagePushConfirm": "From now on a lead that moves here also moves its GHL opportunity, by the map you saved. Turn on?",
+    "stagePushLast": "At the last check {pushed} leads moved in GHL, {failed} failed.",
+    "stageMapErrors": {
+      "noPipeline": "This pipeline was not found at the last check. Check the connection again.",
+      "checkAgain": "Check the connection again to read the stages.",
+      "unknownStage": "One of the stages is not in the pipeline. Check the connection again.",
+      "nothingMapped": "Pick at least one stage.",
+      "mixedPipelines": "All stages must come from the same pipeline."
+    },
+    "stagePushErrors": {
+      "writeBack": "Turn on \"Update GHL from the system\" first.",
+      "sync": "Turn on the ongoing sync first.",
+      "map": "Save a stage map first."
+    }
   },
   "ghlImport": {
     "title": "Smart import from GHL",

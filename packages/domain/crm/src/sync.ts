@@ -3,8 +3,8 @@
  * every few minutes what GHL changed since its last run: a contact linked to a family updates that family's parent (as
  * GHL's contact webhook would), a contact with a phone or email already on file is linked, a lead on file is filled
  * in and linked, and anyone else becomes a lead with source "ghl". Then every linked lead follows its GHL pipeline
- * stage when that stage moved in GHL. Nothing is deleted, and nothing is written to GHL here (write-back stays the
- * owner's separate choice).
+ * stage when that stage moved in GHL. Nothing is deleted. Only when the owner allowed writing to GHL, mapped her
+ * pipeline and turned it on (feature A4b) does a lead that moved here move its GHL opportunity too, in the same run.
  */
 import { sql, type Tx } from '@rswim/db';
 import type { ServiceContext } from '@rswim/domain-core';
@@ -14,11 +14,20 @@ import {
   type GhlBridgeClient,
   type GhlClient,
   type GhlContact,
+  type GhlOpportunity,
 } from '@rswim/integrations';
 import { isPersonalContact } from './personal';
 import { normaliseContact } from './policies';
 import { applyContactWebhook } from './services';
 import { opportunityByContact } from './smart-policies';
+import {
+  movedHereSince,
+  opportunityIn,
+  parseStageMap,
+  pushTarget,
+  stagePushOn,
+  type GhlStageMap,
+} from './push-policies';
 import {
   ghlPlaceOf,
   newLeadStage,
@@ -32,6 +41,8 @@ import {
 export const GHL_SYNC_MAX_CONTACTS = 1000;
 /** At most this many opportunities are read in one run (100 a page). */
 export const GHL_SYNC_MAX_OPPORTUNITIES = 3000;
+/** At most this many opportunities are moved in GHL in one run (the first run after mapping may have many). */
+export const GHL_PUSH_MAX = 200;
 
 /** The last sync run, as the owner sees it on the GHL page. */
 export interface GhlSyncState {
@@ -51,6 +62,13 @@ export interface GhlSyncState {
   capped: boolean;
   /** GHL's refusal, when the run could not read the sub-account. */
   error: string | null;
+  /** Opportunities moved in GHL to follow their lead's stage here (A4b; absent from runs before it). */
+  pushed?: number;
+  /** Moves GHL refused, and the first refusal. */
+  pushFailed?: number;
+  pushError?: string | null;
+  /** More leads to move than one run moves. */
+  pushCapped?: boolean;
 }
 
 const rows = async <T>(tx: Tx, q: ReturnType<typeof sql>) =>
@@ -67,7 +85,61 @@ const emptyState = (now: Date): GhlSyncState => ({
   skipped: 0,
   capped: false,
   error: null,
+  pushed: 0,
+  pushFailed: 0,
+  pushError: null,
+  pushCapped: false,
 });
+
+/**
+ * A4b: each linked lead the office (or the bot) moved here since the last run, whose stage maps to another place in
+ * GHL, moves its opportunity there (created in the mapped pipeline when it has none). Only those: a lead GHL moved, or
+ * one that sat still, is never pushed back to a coarser stage. The place written is remembered, so the next read does
+ * not take it for a move GHL made. A refusal is counted on the run and not tried again.
+ */
+async function pushStages(
+  tx: Tx,
+  ctx: ServiceContext,
+  crm: GhlClient,
+  map: GhlStageMap,
+  linked: readonly {
+    id: string;
+    stage: LeadStage;
+    ghlContactId: string;
+    ghlStage: string | null;
+  }[],
+  oppFor: (contactId: string) => GhlOpportunity | undefined,
+  now: Date,
+  state: GhlSyncState,
+) {
+  const due = linked
+    .map((lead) => ({ lead, target: pushTarget(lead, map, oppFor(lead.ghlContactId)) }))
+    .filter((d) => d.target !== null);
+  state.pushCapped = due.length > GHL_PUSH_MAX;
+  for (const { lead, target } of due.slice(0, GHL_PUSH_MAX)) {
+    if (!target) continue;
+    try {
+      await crm.moveOpportunity(
+        { organizationId: ctx.orgId, idempotencyKey: `ghl-push:${lead.id}:${target.place}` },
+        {
+          contactExternalId: lead.ghlContactId,
+          pipelineId: map.pipelineId,
+          stageId: target.stageId,
+          status: target.status,
+        },
+      );
+    } catch (e) {
+      state.pushFailed = (state.pushFailed ?? 0) + 1;
+      state.pushError ??= (e instanceof Error ? e.message : String(e)).slice(0, 300);
+      continue;
+    }
+    await tx.execute(
+      sql`update leads set ghl_stage = ${target.place}, updated_at = ${now.toISOString()}::timestamptz
+          where id = ${lead.id}`,
+    );
+    state.pushed = (state.pushed ?? 0) + 1;
+  }
+}
 
 async function saveState(
   tx: Tx,
@@ -143,10 +215,18 @@ export async function runGhlSync(
   ghl: { crm: GhlClient; bridge: GhlBridgeClient },
   now: Date = new Date(),
 ): Promise<GhlSyncState | null> {
-  const [conn] = await rows<{ id: string; syncedAt: Date | string | null }>(
+  const [conn] = await rows<{
+    id: string;
+    syncedAt: Date | string | null;
+    lastRunAt: string | null;
+    writeBack: boolean;
+    stagePush: boolean;
+    stageMap: unknown;
+  }>(
     tx,
-    sql`select id, synced_at "syncedAt" from ghl_connections
-        where status = 'connected' and sync for update`,
+    sql`select id, synced_at "syncedAt", sync_state ->> 'at' "lastRunAt", write_back "writeBack",
+               stage_push "stagePush", stage_map "stageMap"
+        from ghl_connections where status = 'connected' and sync for update`,
   );
   if (!conn) return null;
   const state = emptyState(now);
@@ -170,6 +250,11 @@ export async function runGhlSync(
     return state;
   }
   const oppOf = opportunityByContact(opps);
+  const map = parseStageMap(conn.stageMap);
+  const push = stagePushOn({ ...conn, sync: true, stageMap: map });
+  const lastRunAt = conn.lastRunAt ? new Date(conn.lastRunAt) : null;
+  // With a map, a contact's opportunity in the mapped pipeline is the one the lead follows and moves.
+  const oppFor = opportunityIn(map?.pipeline ?? null, opps, oppOf);
   state.contacts = contacts.length;
   state.capped = contacts.length >= GHL_SYNC_MAX_CONTACTS;
 
@@ -228,19 +313,26 @@ export async function runGhlSync(
     }
   }
 
-  // Every linked lead follows its GHL pipeline stage when that stage moved in GHL since the last look.
+  // Every linked lead follows its GHL pipeline stage when that stage moved in GHL since the last look, unless the
+  // office moved it here since the last run and its move goes to GHL (below).
   const linked = await rows<{
     id: string;
     stage: LeadStage;
     ghlContactId: string;
     ghlStage: string | null;
+    stageChangedAt: Date | string | null;
   }>(
     tx,
-    sql`select id, stage, ghl_contact_id "ghlContactId", ghl_stage "ghlStage" from leads
-        where ghl_contact_id is not null`,
+    sql`select id, stage, ghl_contact_id "ghlContactId", ghl_stage "ghlStage", stage_changed_at "stageChangedAt"
+        from leads where ghl_contact_id is not null`,
   );
+  const movedHere: typeof linked = [];
   for (const lead of linked) {
-    const next = syncedLeadStage(lead, oppOf.get(lead.ghlContactId));
+    if (movedHereSince(lead.stageChangedAt ? new Date(lead.stageChangedAt) : null, lastRunAt)) {
+      movedHere.push(lead);
+      if (push) continue;
+    }
+    const next = syncedLeadStage(lead, oppFor(lead.ghlContactId));
     if (next.stage === null && next.seen === lead.ghlStage) continue;
     await tx.execute(
       next.stage
@@ -251,6 +343,8 @@ export async function runGhlSync(
     );
     if (next.stage) state.stages++;
   }
+
+  if (push && map) await pushStages(tx, ctx, ghl.crm, map, movedHere, oppFor, now, state);
 
   await saveState(tx, conn.id, state, nextSyncCursor(since, contacts.map(contactChangedAt)));
   return state;

@@ -229,7 +229,16 @@ describe('surveying a sub-account (the GHL connection, A1)', () => {
       if (url.includes('/opportunities/pipelines'))
         return reply({
           pipelines: [
-            { id: 'p1', name: 'לידים', stages: [{ name: 'חדש' }, {}, { name: 'נרשם' }] },
+            {
+              id: 'p1',
+              name: 'לידים',
+              stages: [
+                { id: 's1', name: 'חדש' },
+                {},
+                { id: 's2', name: 'נרשם' },
+                { name: 'no id' },
+              ],
+            },
             { name: 'no id' },
             { id: 'p2' },
           ],
@@ -241,8 +250,8 @@ describe('surveying a sub-account (the GHL connection, A1)', () => {
     expect(await client.survey()).toEqual({
       contacts: 240,
       pipelines: [
-        { id: 'p1', name: 'לידים', stages: ['חדש', 'נרשם'] },
-        { id: 'p2', name: '', stages: [] },
+        { id: 'p1', name: 'לידים', stages: ['חדש', 'נרשם'], stageIds: ['s1', 's2'] },
+        { id: 'p2', name: '', stages: [], stageIds: [] },
       ],
       tags: 3,
       whatsappConversations: 17,

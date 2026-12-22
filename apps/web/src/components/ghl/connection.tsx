@@ -1,13 +1,23 @@
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { ghlBridge } from '@rswim/domain-comms';
+import { LEAD_STAGES } from '@rswim/contracts';
 import { GHL_SURVEY_PARTS } from '@rswim/integrations';
 import { Badge, Card, CardTitle } from '@rswim/ui';
-import { ActionButton, ActionForm, Field, SubmitButton } from '@/components/form';
+import {
+  ActionButton,
+  ActionForm,
+  CheckboxField,
+  Field,
+  SelectField,
+  SubmitButton,
+} from '@/components/form';
 import {
   checkGhlBridgeAction,
   connectGhlBridgeAction,
   disconnectGhlBridgeAction,
+  ghlStageMapAction,
+  ghlStagePushAction,
   ghlSyncAction,
   ghlWriteBackAction,
 } from '@/components/whatsapp/ghl-actions';
@@ -45,6 +55,14 @@ export async function GhlConnectionView({
       </p>
     );
   const s = connected ? conn.summary : null;
+  const tLeads = await getTranslations('leads');
+  const pipes = (s?.pipelines ?? []).filter((p) => p.stageIds && p.stageIds.length > 0);
+  const stageOptions = pipes.flatMap((p) =>
+    p.stages.map((name, i) => ({
+      value: `${p.id}|${p.stageIds?.[i] ?? ''}`,
+      label: pipes.length > 1 ? `${p.name} › ${name}` : name,
+    })),
+  );
   const n = (v: number | null | undefined) =>
     v === null || v === undefined ? t('unknown') : format.number(v);
   return (
@@ -275,6 +293,86 @@ export async function GhlConnectionView({
               {conn.sync ? t('syncStop') : t('syncStart')}
             </ActionButton>
           </div>
+        </Card>
+      ) : null}
+      {connected && conn.checkedAt !== null && !conn.checkError ? (
+        <Card data-testid="ghl-stage-push" data-on={conn.stagePush ? '1' : '0'}>
+          <CardTitle
+            aside={
+              <Badge
+                tone={conn.stagePush ? (conn.syncState?.pushError ? 'warn' : 'ok') : 'neutral'}
+              >
+                {conn.stagePush ? t('syncOn') : t('syncOff')}
+              </Badge>
+            }
+          >
+            {t('stagePushTitle')}
+          </CardTitle>
+          <p className="mb-3 text-sm text-ink-muted">{t('stagePushIntro')}</p>
+          {stageOptions.length === 0 ? (
+            <p
+              className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm"
+              data-testid="ghl-stage-check-again"
+            >
+              {t('stagePushCheckAgain')}
+            </p>
+          ) : (
+            <ActionForm action={ghlStageMapAction} testId="ghl-stage-map-form">
+              {LEAD_STAGES.map((stage) => {
+                const st = conn.stageMap?.stages[stage];
+                return (
+                  <SelectField
+                    key={stage}
+                    name={stage}
+                    label={tLeads(`stage.${stage}`)}
+                    options={stageOptions}
+                    includeEmpty={t('stagePushNone')}
+                    defaultValue={st && conn.stageMap ? `${conn.stageMap.pipelineId}|${st.id}` : ''}
+                  />
+                );
+              })}
+              <CheckboxField
+                name="wonOnJoin"
+                label={t('stagePushWon')}
+                defaultChecked={conn.stageMap?.wonOnJoin ?? true}
+              />
+              <SubmitButton>{t('stageMapSave')}</SubmitButton>
+            </ActionForm>
+          )}
+          {conn.stagePush && conn.syncState?.pushed !== undefined ? (
+            <p className="mt-3 text-sm" data-testid="ghl-stage-push-last">
+              {t('stagePushLast', {
+                pushed: conn.syncState.pushed,
+                failed: conn.syncState.pushFailed ?? 0,
+              })}
+              {conn.syncState.pushError ? (
+                <>
+                  {' '}
+                  <span dir="ltr">{conn.syncState.pushError}</span>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          {conn.stageMap ? (
+            <div className="mt-3 flex flex-col gap-2">
+              {!conn.writeBack || !conn.sync ? (
+                <p className="text-sm text-ink-muted" data-testid="ghl-stage-push-needs">
+                  {t('stagePushNeeds')}
+                </p>
+              ) : null}
+              <div>
+                <ActionButton
+                  action={ghlStagePushAction}
+                  fields={{ on: conn.stagePush ? '0' : '1' }}
+                  variant={conn.stagePush ? 'ghost' : 'secondary'}
+                  confirm={conn.stagePush ? undefined : t('stagePushConfirm')}
+                  data-testid="ghl-stage-push-toggle"
+                >
+                  {conn.stagePush ? t('syncStop') : t('stagePushStart')}
+                </ActionButton>
+              </div>
+            </div>
+          ) : null}
         </Card>
       ) : null}
       {children}

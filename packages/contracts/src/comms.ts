@@ -254,6 +254,27 @@ export const GhlWhatsAppInput = z.object({ on: z.enum(['0', '1']) });
 export type GhlWhatsAppInput = z.input<typeof GhlWhatsAppInput>;
 
 /**
+ * The owner's map of lead stages to her GHL pipeline (A4b): a GHL stage per lead stage as "<pipeline id>|<stage id>"
+ * (empty = do not move there; all from one pipeline) and whether a joined lead's opportunity is marked won.
+ */
+const ghlStageId = z.preprocess(
+  (v) => (v === '' ? undefined : v),
+  z
+    .string()
+    .regex(/^[^|]{1,100}\|[^|]{1,100}$/)
+    .optional(),
+);
+export const GhlStageMapInput = z.object({
+  new: ghlStageId,
+  talking: ghlStageId,
+  trial_booked: ghlStageId,
+  joined: ghlStageId,
+  lost: ghlStageId,
+  wonOnJoin: z.preprocess((v) => v === 'on' || v === '1' || v === true, z.boolean()),
+});
+export type GhlStageMapInput = z.input<typeof GhlStageMapInput>;
+
+/**
  * The bot in one switch (bot settings screen): off (every message reaches a person), suggest (the bot writes each answer
  * as a suggestion a person sends or drops, on every WhatsApp route) or live (it answers alone).
  */
