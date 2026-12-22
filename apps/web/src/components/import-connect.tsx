@@ -8,6 +8,7 @@ import {
   connectImportSystemAction,
   disconnectImportSystemAction,
 } from '@/lib/import-connection-actions';
+import { importFromArboxAction } from '@/lib/import-actions';
 import { arboxOffered } from '@/lib/import-connections';
 import { ActionButton, ActionForm, Field, SubmitButton } from './form';
 
@@ -17,7 +18,7 @@ const TONE = { connected: 'ok', failed: 'warn', disconnected: 'neutral' } as con
  * Bringing everything over from Arbox (docs/imports/ARBOX.md): the owner pastes the key from Arbox once, the system
  * checks it, says what it found there, and keeps it sealed. The office sees whether it is connected.
  */
-export async function ImportConnect() {
+export async function ImportConnect({ base }: { base: '/admin/import' | '/dive/import' }) {
   if (!arboxOffered()) return null;
   const t = await getTranslations('imports.connect');
   const session = await getSession();
@@ -36,7 +37,7 @@ export async function ImportConnect() {
         {t('arbox.title')}
       </CardTitle>
       {arbox ? (
-        <Connected arbox={arbox} isOwner={isOwner} />
+        <Connected arbox={arbox} isOwner={isOwner} base={base} />
       ) : (
         <p className="mb-3 text-sm text-ink-muted">{t('arbox.hint')}</p>
       )}
@@ -72,7 +73,15 @@ export async function ImportConnect() {
   );
 }
 
-async function Connected({ arbox, isOwner }: { arbox: ImportConnectionView; isOwner: boolean }) {
+async function Connected({
+  arbox,
+  isOwner,
+  base,
+}: {
+  arbox: ImportConnectionView;
+  isOwner: boolean;
+  base: '/admin/import' | '/dive/import';
+}) {
   const t = await getTranslations('imports.connect');
   const format = await getFormatter();
   const s = arbox.summary;
@@ -107,7 +116,15 @@ async function Connected({ arbox, isOwner }: { arbox: ImportConnectionView; isOw
             })}`
           : ''}
       </p>
-      <p className="text-sm text-ink-muted">{t('nextStage')}</p>
+      {isOwner && arbox.status === 'connected' ? (
+        <ActionForm action={importFromArboxAction} testId="import-from-arbox">
+          <input type="hidden" name="base" value={base} />
+          <p className="text-sm text-ink-muted">{t('importHint')}</p>
+          <div>
+            <SubmitButton data-testid="import-from-arbox-submit">{t('import')}</SubmitButton>
+          </div>
+        </ActionForm>
+      ) : null}
       {isOwner ? (
         <div className="flex flex-wrap gap-2">
           <ActionButton

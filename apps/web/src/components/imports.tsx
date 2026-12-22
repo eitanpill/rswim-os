@@ -57,7 +57,7 @@ export async function ImportHome({ base, kinds }: { base: Base; kinds: readonly 
     <>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
       <div className="flex flex-col gap-4" data-testid="import-home">
-        <ImportConnect />
+        <ImportConnect base={base} />
         <SmartResync base={base} />
         <SmartUpload base={base} />
         <SmartHistory base={base} />

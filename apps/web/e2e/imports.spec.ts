@@ -306,7 +306,7 @@ test('AC: the smart import reads the group names and plans the groups and places
   await expect(page.getByTestId('smart-upload')).toBeVisible();
 });
 
-test('AC: the owner connects Arbox with its key, sees what it holds, and disconnects', async ({
+test('AC: the owner connects Arbox with its key, sees what it holds, reads it into a draft, and disconnects', async ({
   page,
 }) => {
   await page.goto('/dev/login?as=owner');
@@ -328,6 +328,13 @@ test('AC: the owner connects Arbox with its key, sees what it holds, and disconn
   await expect(page.getByTestId('import-connect-found')).toContainText('בריכת ההדר');
   await expect(status).toContainText('4321');
   await expect(card).not.toContainText('demo-arbox-key');
+
+  // One press reads the business into a draft of the smart import: nothing is saved before the owner approves.
+  await page.getByTestId('import-from-arbox-submit').click();
+  await expect(page.getByTestId('smart-draft')).toBeVisible();
+  await expect(page.getByTestId('smart-summary')).toContainText('משפחות');
+  await expect(page.getByTestId('smart-draft')).toContainText('לקוחות Arbox');
+  await page.goto('/admin/import');
 
   page.once('dialog', (d) => void d.accept());
   await status.getByRole('button', { name: 'לנתק' }).click();

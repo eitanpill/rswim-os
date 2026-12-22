@@ -6,6 +6,7 @@ import {
   arboxKeyHint,
   assertArboxRead,
   readAll,
+  readArboxBusiness,
   recordsOf,
   surveyArbox,
   type ArboxRecord,
@@ -110,5 +111,29 @@ describe('the Arbox reader', () => {
     await expect(surveyArbox(bad)).rejects.toMatchObject({ reason: 'badKey' });
     expect(bad.calls).toHaveLength(1);
     expect(arboxKeyHint('  abcdef123456 ')).toBe('3456');
+  });
+
+  it('reads a business for the import, and goes on without a report Arbox will not serve', async () => {
+    const all = await readArboxBusiness(new FakeArbox('good'));
+    expect(all.clients).toHaveLength(5);
+    expect(all.staff).toHaveLength(2);
+    expect(all.memberships).toHaveLength(4);
+    expect(all.regulars).toHaveLength(5);
+    expect(all.courses).toEqual([]);
+    expect(all).toMatchObject({ capped: false, missing: [] });
+    const noReports = {
+      get: async (path: string) => {
+        if (path.startsWith('/v3/reports/')) throw new ArboxError('failed', 500);
+        return [];
+      },
+    };
+    expect(await readArboxBusiness(noReports)).toMatchObject({ missing: ['regulars', 'courses'] });
+    const refused = {
+      get: async (path: string) => {
+        if (path.startsWith('/v3/reports/')) throw new ArboxError('badKey', 401);
+        return [];
+      },
+    };
+    await expect(readArboxBusiness(refused)).rejects.toMatchObject({ reason: 'badKey' });
   });
 });

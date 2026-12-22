@@ -239,7 +239,9 @@ Importing from other systems by their key (`docs/imports/ARBOX.md`, Arbox first)
 the import screen (`components/import-connect.tsx`); it is checked by surveying the business (`surveyArbox`), sealed in
 `import_connections` (one row per system, `enc_key` opened only by the owner through `app.import_connection_key`) and
 read inside her own request, never by the worker. The Arbox adapter (`arbox.ts` in `@rswim/integrations`) sends only
-GETs on a closed list of paths. Offered with `RSWIM_ARBOX_LIVE=1`, or a made-up Arbox with `RSWIM_ARBOX_FAKE=1` (a key
+GETs on a closed list of paths. "Import from Arbox" reads the business (`readArboxBusiness`) into sheets
+(`arbox-policies.ts`: families by phone, children by age, a group per regular class) and opens a smart-import draft.
+Offered with `RSWIM_ARBOX_LIVE=1`, or a made-up Arbox with `RSWIM_ARBOX_FAKE=1` (a key
 containing "bad" is refused).
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`

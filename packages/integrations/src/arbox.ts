@@ -185,6 +185,53 @@ export async function surveyArbox(
   };
 }
 
+/** Everything the import reads from one Arbox business (raw records, as Arbox sent them). */
+export interface ArboxBusiness {
+  clients: ArboxRecord[];
+  staff: ArboxRecord[];
+  /** Active memberships: the plan, its price and what is owed. */
+  memberships: ArboxRecord[];
+  /** "קבועים": who is booked regularly into which class (day, hour, place, coach). */
+  regulars: ArboxRecord[];
+  /** "חוגים": children in courses, with their age and the family's group leader. */
+  courses: ArboxRecord[];
+  /** Some list reached its reading limit. */
+  capped: boolean;
+  /** Reports Arbox would not serve (the owner is told the groups or courses may be missing). */
+  missing: ('regulars' | 'courses')[];
+}
+
+/**
+ * Reads what the import needs from one Arbox business, list by list (at most `max` records each). A report Arbox does
+ * not serve for this business (it answers an error) counts as empty: the clients alone still make families.
+ */
+export async function readArboxBusiness(arbox: ArboxReader, max = 6000): Promise<ArboxBusiness> {
+  const clients = await readAll(arbox, '/v3/users', { active: 1, only_clients: 1 }, max);
+  const staff = await readAll(arbox, '/v3/users/allStaffMembers', {}, max);
+  const memberships = await readAll(arbox, '/v3/users/memberships', { active: 1 }, max);
+  const missing: ArboxBusiness['missing'] = [];
+  const report = async (name: string, as: 'regulars' | 'courses') => {
+    try {
+      return await readAll(arbox, `/v3/reports/${name}`, {}, max);
+    } catch (e) {
+      if (!(e instanceof ArboxError) || e.reason !== 'failed') throw e;
+      missing.push(as);
+      return { records: [], capped: false };
+    }
+  };
+  const regulars = await report('regularsReport', 'regulars');
+  const courses = await report('hugimBookingReport', 'courses');
+  return {
+    clients: clients.records,
+    staff: staff.records,
+    memberships: memberships.records,
+    regulars: regulars.records,
+    courses: courses.records,
+    capped: [clients, staff, memberships, regulars, courses].some((l) => l.capped),
+    missing,
+  };
+}
+
 /** The key's last four characters, shown so the owner knows which key is in. */
 export function arboxKeyHint(key: string): string {
   return key.trim().slice(-4);
@@ -296,6 +343,78 @@ export const FAKE_ARBOX_DATA: Partial<Record<ArboxPath, ArboxRecord[]>> = {
       membership_type_name: 'כרטיסייה 10 שיעורים',
       price: '900',
       active: '1',
+    },
+  ],
+  '/v3/users/memberships': [
+    {
+      user_id: '101',
+      membership_type_name: 'חוג שחייה שבועי',
+      price: '320',
+      debt: '0',
+      active: '1',
+    },
+    {
+      user_id: '102',
+      membership_type_name: 'חוג שחייה שבועי',
+      price: '320',
+      debt: '320',
+      active: '1',
+    },
+    {
+      user_id: '103',
+      membership_type_name: 'כרטיסייה 10 שיעורים',
+      price: '900',
+      debt: '0',
+      active: '1',
+    },
+    {
+      user_id: '105',
+      membership_type_name: 'חוג שחייה שבועי',
+      price: '320',
+      debt: '0',
+      active: '1',
+    },
+  ],
+  '/v3/reports/regularsReport': [
+    {
+      user_id: '101',
+      class_name: 'מתחילים',
+      day_of_week: 'Sunday',
+      start_time: '16:00:00',
+      location_name: 'בריכת ההדר',
+      staff_member: 'יעל מדריכה',
+    },
+    {
+      user_id: '102',
+      class_name: 'מתקדמים',
+      day_of_week: 'Sunday',
+      start_time: '17:00:00',
+      location_name: 'בריכת ההדר',
+      staff_member: 'יעל מדריכה',
+    },
+    {
+      user_id: '102',
+      class_name: 'כרישים',
+      day_of_week: 'Thursday',
+      start_time: '17:00:00',
+      location_name: 'בריכת אפרת',
+      staff_member: 'אורי מדריך',
+    },
+    {
+      user_id: '103',
+      class_name: 'מתחילים',
+      day_of_week: 'Tuesday',
+      start_time: '16:30:00',
+      location_name: 'בריכת אפרת',
+      staff_member: 'אורי מדריך',
+    },
+    {
+      user_id: '105',
+      class_name: 'מבוגרים',
+      day_of_week: 'Monday',
+      start_time: '20:00:00',
+      location_name: 'בריכת ההדר',
+      staff_member: 'יעל מדריכה',
     },
   ],
   '/v3/leads': [
