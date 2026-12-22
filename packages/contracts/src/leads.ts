@@ -25,6 +25,7 @@ export const LEAD_SOURCES = [
   'walk_in',
   'phone',
   'ghl',
+  'arbox',
   'other',
 ] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];

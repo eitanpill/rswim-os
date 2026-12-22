@@ -100,7 +100,7 @@ describe('the Arbox reader', () => {
       clients: 5,
       staff: 2,
       plans: 2,
-      leads: 1,
+      leads: 3,
     });
     const many: ArboxRecord[] = Array.from({ length: 30 }, (_, i) => ({ user_id: String(i) }));
     expect(await surveyArbox(new FakeArbox('good', { '/v3/users': many }), 10)).toMatchObject({

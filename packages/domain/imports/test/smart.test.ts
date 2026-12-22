@@ -19,6 +19,8 @@ import {
   sharedHeaders,
   teachSharedHeaders,
   lastSheetImport,
+  lastLinkImport,
+  ARBOX_LINK,
   getSmartImport,
   importMandates,
   keepApart,
@@ -1011,6 +1013,25 @@ describe('reading the same sheet again (stage ב׳ 4)', () => {
       'שמש',
     ]);
     expect((await owner((tx) => lastSheetImport(tx)))?.id).toBe(first);
+  });
+  it('keeps a read of Arbox as its own source, which the sheet’s read-again never offers', async () => {
+    expect(await owner((tx) => lastLinkImport(tx, ARBOX_LINK))).toBeNull();
+    const arbox = await owner((tx) =>
+      createSmartDraft(tx, ctx, {
+        fileNames: ['Arbox'],
+        link: ARBOX_LINK,
+        sheets: read([['גיל אור', 'דנה אור', '050-780-0009', '']]),
+      }),
+    );
+    await owner((tx) =>
+      commitSmartImport(tx, ctx, { importId: arbox, whatsappOptIn: false }, TEXTS),
+    );
+    expect(await owner((tx) => lastLinkImport(tx, ARBOX_LINK))).toMatchObject({
+      id: arbox,
+      link: ARBOX_LINK,
+    });
+    expect((await owner((tx) => lastSheetImport(tx)))?.link).toBe(LINK);
+    expect((await owner((tx) => lastLinkImport(tx, LINK)))?.link).toBe(LINK);
   });
   it('learns from what the owner corrected (stage ב׳ 5)', async () => {
     const learned = await owner((tx) => learnedFromImports(tx));
