@@ -23,7 +23,7 @@ import {
   type TriageActionKind,
 } from '@rswim/contracts';
 import { and, desc, eq, inArray, schema, sql, type Tx } from '@rswim/db';
-import { ledgerOfHousehold } from '@rswim/domain-billing';
+import { householdPaymentStatus, ledgerOfHousehold } from '@rswim/domain-billing';
 import { formsDueFor } from '@rswim/domain-enrollment';
 import { makeupOffers } from '@rswim/domain-attendance';
 import {
@@ -84,6 +84,14 @@ const obj = (
 /** How many knowledge entries go into the bot's instructions; the rest are found with search_knowledge. */
 const KNOWLEDGE_IN_PROMPT = 60;
 
+/** How the family pays, in the bot's words (`householdPaymentStatus`). */
+const PAYS_BY = {
+  ours: 'our_standing_order',
+  processor: 'standing_order_at_processor',
+  office: 'office_checking',
+  link: 'link',
+} as const;
+
 export const BOT_TOOLS: CopilotTool[] = [
   {
     name: 'family_lessons',
@@ -94,7 +102,7 @@ export const BOT_TOOLS: CopilotTool[] = [
   {
     name: 'family_balance',
     description:
-      "The family's balance in agorot (positive: they owe; negative: in credit) and the unpaid charges, oldest first.",
+      'How the family pays (paysBy: our_standing_order, standing_order_at_processor, office_checking or link) and its balance in agorot (positive: they owe; negative: in credit) with the unpaid charges, oldest first. With standing_order_at_processor or office_checking the balance is null: never name a sum.',
     input_schema: obj({}, []),
   },
   {
@@ -106,7 +114,7 @@ export const BOT_TOOLS: CopilotTool[] = [
   {
     name: 'pay_balance',
     description:
-      'Send the family a payment link for their whole open balance. Answers already_sent (with the open link), nothing_to_pay, or the action status.',
+      'Send the family a payment link for their whole open balance. Answers already_sent (with the open link), nothing_to_pay, pays_by_standing_order (their standing order at the processor charges them by itself: no link), office_checking (the office is checking their standing orders: no link), or the action status.',
     input_schema: obj({}, []),
   },
   {
@@ -348,13 +356,25 @@ export function botToolbox(
               order by s.starts_at, st.first_name limit 40`,
         );
       case 'family_balance': {
+        // A family whose old standing order at the processor charges it (or that has two) has no balance we can vouch
+        // for here: its charges there are not all recorded yet, so the bot names no sum.
+        const status = await householdPaymentStatus(tx, householdId);
+        const paysBy = PAYS_BY[status.route];
+        if (status.route === 'processor' || status.route === 'office')
+          return { paysBy, balanceAgorot: null, unpaid: [] };
         const l = await ledgerOfHousehold(tx, householdId);
         return {
+          paysBy,
+          ...(status.ours?.cardLast4 ? { cardLast4: status.ours.cardLast4 } : {}),
           balanceAgorot: l.balance,
           unpaid: l.outstanding.slice(0, 10).map((o) => ({ date: o.occurredOn, agorot: o.amount })),
         };
       }
       case 'pay_balance': {
+        // Never ask a family whose standing order at the processor charges it, or one with two, for its money.
+        const { route } = await householdPaymentStatus(tx, householdId);
+        if (route === 'processor') return { status: 'pays_by_standing_order' };
+        if (route === 'office') return { status: 'office_checking' };
         const [open] = await rows<{ url: string | null }>(
           tx,
           sql`select url from payment_links where household_id = ${householdId} and status = 'open'
@@ -894,9 +914,15 @@ export class FakeParentBotModel implements CopilotModel {
       }
       case 'pay': {
         const out = await use<
-          ActOut | { status: 'already_sent'; url: string | null } | { status: 'nothing_to_pay' }
+          | ActOut
+          | { status: 'already_sent'; url: string | null }
+          | { status: 'nothing_to_pay' | 'pays_by_standing_order' | 'office_checking' }
         >('pay_balance', {});
         if (out?.status === 'nothing_to_pay') return reply('אין יתרה פתוחה, אין מה לשלם כרגע 🙂');
+        if (out?.status === 'pays_by_standing_order')
+          return reply('התשלום החודשי שלכם יורד בהוראת הקבע הקיימת, אין צורך לשלם בנפרד 🙂');
+        if (out?.status === 'office_checking')
+          return handoff(`בקשה לשלם ממשפחה עם שתי הוראות קבע: "${input.prompt}"`);
         if (out?.status === 'already_sent')
           return reply(
             'url' in out && out.url
@@ -967,8 +993,13 @@ export class FakeParentBotModel implements CopilotModel {
         );
       }
       case 'balance': {
-        const b = await use<{ balanceAgorot: number }>('family_balance', {});
+        const b = await use<{ paysBy: string; balanceAgorot: number | null }>('family_balance', {});
         if (!b) return handoff(`שאלה על תשלום: "${input.prompt}"`);
+        if (b.paysBy === 'standing_order_at_processor')
+          return reply(
+            'התשלום החודשי שלכם יורד בהוראת הקבע הקיימת. לשאלה על סכום מסוים, המשרד יחזור אליכם.',
+          );
+        if (b.balanceAgorot == null) return handoff(`שאלה על תשלום: "${input.prompt}"`);
         const nis = Math.abs(Math.round(b.balanceAgorot / 100));
         return reply(
           b.balanceAgorot > 0

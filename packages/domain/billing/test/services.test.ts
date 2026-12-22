@@ -25,6 +25,7 @@ import {
 import {
   addDays,
   addStandingOrder,
+  assertFamilyMayBeAsked,
   applyClosureCredits,
   applyGrowWebhook,
   applyTrialOffset,
@@ -35,14 +36,17 @@ import {
   debtsDashboard,
   decideFreeze,
   draftRun,
+  familiesWithTwoMandates,
   getRun,
   growWebhookBody,
   householdMoney,
+  householdPaymentStatus,
   householdStatement,
   issueReceipts,
   postAdjustment,
   postRun,
   recordManualPayment,
+  recordProcessorCharge,
   refundPayment,
   requestCancellation,
   requestFreeze,
@@ -459,6 +463,7 @@ describe('AC3: a failed charge starts dunning', () => {
       links: 1,
       skipped: 1,
       byProcessor: 0,
+      held: 0,
     });
     // B is charged through its first mandate only.
     expect(
@@ -537,6 +542,7 @@ describe('AC3: a failed charge starts dunning', () => {
       reminded: 0,
       escalated: 0,
       resolved: 0,
+      held: 0,
     });
     const day1 = addDays(c.opened, 1);
     expect((await system((tx) => runDunning(tx, sys(), grow, day1))).retried).toBe(1);
@@ -823,5 +829,103 @@ describe('a standing order brought in from the processor’s own list', () => {
     expect(await owner((tx) => chargeableMandate(tx, hh.id))).toBeNull();
     expect(await owner((tx) => chargedByProcessor(tx, hh.id))).toBe(true);
     expect(await owner((tx) => chargedByProcessor(tx, h.A))).toBe(false);
+    expect(await owner((tx) => householdPaymentStatus(tx, hh.id))).toMatchObject({
+      route: 'processor',
+    });
+    // Nobody asks it for money or a new card: the parent's screen and the bot read the same answer.
+    expect(await codeOf(owner((tx) => assertFamilyMayBeAsked(tx, hh.id)))).toBe(
+      'billing.errors.paysAtProcessor',
+    );
+    expect(await codeOf(owner((tx) => assertFamilyMayBeAsked(tx, h.E)))).toBeNull();
+  });
+
+  it('a second standing order of ours beside it goes to the office, and neither is charged', async () => {
+    const [hh] = await q(
+      `insert into households (organization_id, display_name) values ($1, 'משפחת כפילות (דמו)') returning id`,
+      [ctx.orgId],
+    );
+    await q(
+      `insert into standing_orders (organization_id, household_id, provider, mandate_id)
+       values ($1, $2, 'imported', 'GR-88'), ($1, $2, 'grow', 'tok-88')`,
+      [ctx.orgId, hh.id],
+    );
+    expect(await owner((tx) => householdPaymentStatus(tx, hh.id))).toMatchObject({
+      route: 'office',
+    });
+    expect(await owner((tx) => chargeableMandate(tx, hh.id))).toBeNull();
+    expect(await owner((tx) => chargedByProcessor(tx, hh.id))).toBe(false);
+    expect(await codeOf(owner((tx) => assertFamilyMayBeAsked(tx, hh.id)))).toBe(
+      'billing.errors.twoStandingOrders',
+    );
+    expect(await owner((tx) => familiesWithTwoMandates(tx))).toEqual([
+      { id: hh.id, name: 'משפחת כפילות (דמו)' },
+    ]);
+    // Marking the old one cancelled at the processor leaves ours to charge.
+    await q(
+      `update standing_orders set status = 'cancelled' where household_id = $1 and provider = 'imported'`,
+      [hh.id],
+    );
+    expect(await owner((tx) => householdPaymentStatus(tx, hh.id))).toMatchObject({ route: 'ours' });
+    expect(await owner((tx) => familiesWithTwoMandates(tx))).toEqual([]);
+  });
+
+  it('records the processor’s own charge once, on the family it matches; the rest goes to the office', async () => {
+    const [hh] = await q(
+      `insert into households (organization_id, display_name) values ($1, 'משפחת דיווח (דמו)') returning id`,
+      [ctx.orgId],
+    );
+    await q(
+      `insert into guardians (organization_id, household_id, first_name, last_name, phone_e164)
+       values ($1, $2, 'רוני', 'דיווח', '+972507770001')`,
+      [ctx.orgId, hh.id],
+    );
+    await q(
+      `insert into standing_orders (organization_id, household_id, provider, mandate_id, amount_agorot)
+       values ($1, $2, 'imported', 'GR-99', 32000)`,
+      [ctx.orgId, hh.id],
+    );
+    const charge = {
+      source: 'report' as const,
+      externalId: 'grow-tx-1',
+      amountAgorot: 32_000,
+      paidOn: '2026-10-10',
+      phoneE164: '+972507770001',
+    };
+    const first = await owner((tx) => recordProcessorCharge(tx, ctx, charge));
+    expect(first).toMatchObject({
+      verdict: 'recorded',
+      householdId: hh.id,
+      match: { by: 'phone' },
+    });
+    const again = await owner((tx) => recordProcessorCharge(tx, ctx, charge));
+    expect(again).toMatchObject({ verdict: 'duplicate', householdId: hh.id });
+    const paid = await q(
+      `select status, amount_agorot, provider, method from payments where household_id = $1`,
+      [hh.id],
+    );
+    expect(paid).toEqual([
+      {
+        status: 'succeeded',
+        amount_agorot: 32_000,
+        provider: 'imported',
+        method: 'standing_order',
+      },
+    ]);
+    // Another sum, or a phone nobody has: nothing is recorded.
+    expect(
+      await owner((tx) =>
+        recordProcessorCharge(tx, ctx, { ...charge, externalId: 'grow-tx-2', amountAgorot: 1000 }),
+      ),
+    ).toMatchObject({ verdict: 'office', match: { verdict: 'amount_mismatch' } });
+    expect(
+      await owner((tx) =>
+        recordProcessorCharge(tx, ctx, {
+          ...charge,
+          externalId: 'grow-tx-3',
+          phoneE164: '+972500000009',
+        }),
+      ),
+    ).toMatchObject({ verdict: 'office', match: { verdict: 'unmatched' } });
+    expect(await q(`select id from payments where household_id = $1`, [hh.id])).toHaveLength(1);
   });
 });

@@ -17,6 +17,7 @@ import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
 import { IMPORTED_MANDATE_PROVIDER, optionalInt } from '@rswim/contracts';
 import { closeCaseIfPaid, openOrUpdateCase } from './dunning';
 import { balanceOfHousehold, postEntry } from './ledger';
+import { paymentStatusOf } from '../policies';
 import { guarded, positiveAgorot, todayIL } from './shared';
 
 const { paymentLinks, payments, standingOrders } = schema;
@@ -87,10 +88,11 @@ export async function standingOrdersOf(tx: Tx, householdId: string) {
 }
 
 /**
- * The mandate a household is charged through: an active one first, else one that is failing (retries). A standing
- * order brought in from the processor's own list is charged by the processor, never by us.
+ * How a household's charges are collected: through our standing order, by the processor's own one (brought in from
+ * its list), by the office when it has both, or by a payment link (`paymentStatusOf`). The run, the reminders, the
+ * parent's screens and the bot all read this one answer.
  */
-export async function chargeableMandate(tx: Tx, householdId: string) {
+export async function householdPaymentStatus(tx: Tx, householdId: string) {
   const rows = await tx
     .select()
     .from(standingOrders)
@@ -98,27 +100,35 @@ export async function chargeableMandate(tx: Tx, householdId: string) {
       and(
         eq(standingOrders.householdId, householdId),
         inArray(standingOrders.status, ['active', 'failing']),
-        ne(standingOrders.provider, IMPORTED_MANDATE_PROVIDER),
       ),
     )
     .orderBy(asc(standingOrders.createdAt));
-  return rows.find((r) => r.status === 'active') ?? rows[0] ?? null;
+  return paymentStatusOf(rows, IMPORTED_MANDATE_PROVIDER);
 }
 
-/** Whether the processor charges this household by itself (an active standing order from its own list). */
+/**
+ * The mandate a household is charged through: ours, active first, else failing (retries). None when the processor
+ * charges the family by itself, or when it has both (the office decides which one stays).
+ */
+export async function chargeableMandate(tx: Tx, householdId: string) {
+  const s = await householdPaymentStatus(tx, householdId);
+  return s.route === 'ours' ? s.ours : null;
+}
+
+/** Whether the processor charges this household by itself (its old standing order, and none of ours). */
 export async function chargedByProcessor(tx: Tx, householdId: string): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: standingOrders.id })
-    .from(standingOrders)
-    .where(
-      and(
-        eq(standingOrders.householdId, householdId),
-        eq(standingOrders.status, 'active'),
-        eq(standingOrders.provider, IMPORTED_MANDATE_PROVIDER),
-      ),
-    )
-    .limit(1);
-  return !!row;
+  return (await householdPaymentStatus(tx, householdId)).route === 'processor';
+}
+
+/**
+ * Asking a family for its monthly money (a payment link, the bot's link, the parent's pay button, a new standing
+ * order) is refused while its old standing order at the processor charges it, or while it has two: the office first.
+ */
+export async function assertFamilyMayBeAsked(tx: Tx, householdId: string) {
+  const s = await householdPaymentStatus(tx, householdId);
+  if (s.route === 'processor') throw new DomainError('billing.errors.paysAtProcessor');
+  if (s.route === 'office') throw new DomainError('billing.errors.twoStandingOrders');
+  return s;
 }
 
 // ─── Payments ───────────────────────────────────────────────────────────────

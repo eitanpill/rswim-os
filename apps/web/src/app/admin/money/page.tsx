@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { debtsDashboard } from '@rswim/domain-billing';
+import { debtsDashboard, familiesWithTwoMandates } from '@rswim/domain-billing';
 import { Badge, Card, cn, EmptyState, PageHeader } from '@rswim/ui';
 import { ActionButton, ActionForm, Field, SubmitButton } from '@/components/form';
 import { money } from '@/lib/billing';
@@ -24,7 +24,9 @@ export default async function MoneyPage() {
   const t = await getTranslations('money.overview');
   const label = await enumLabel();
   const fmt = await money();
-  const { rows, totals } = await withSession((tx) => debtsDashboard(tx));
+  const [{ rows, totals, atProcessor }, twoMandates] = await withSession((tx) =>
+    Promise.all([debtsDashboard(tx), familiesWithTwoMandates(tx)]),
+  );
   const unpaid = rows.filter((r) => r.mandate !== 'active').length;
 
   return (
@@ -66,6 +68,28 @@ export default async function MoneyPage() {
             ))}
           </dl>
         </Card>
+        {twoMandates.length > 0 ? (
+          <Card data-testid="two-mandates" className="flex flex-col gap-2 border-warn/50">
+            <p className="font-semibold text-warn-ink">
+              {t('twoMandates', { n: twoMandates.length })}
+            </p>
+            <p className="text-sm text-ink-muted">{t('twoMandatesHint')}</p>
+            <ul className="flex flex-wrap gap-2 text-sm">
+              {twoMandates.map((f) => (
+                <li key={f.id}>
+                  <Link href={`/admin/families/${f.id}`} className="text-brand-ink underline">
+                    {f.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+        {atProcessor > 0 ? (
+          <p className="text-sm text-ink-muted" data-testid="at-processor">
+            {t('atProcessor', { n: atProcessor })}
+          </p>
+        ) : null}
         {unpaid > 0 ? (
           <Card data-testid="send-all-links" className="flex flex-col gap-2">
             <ActionButton

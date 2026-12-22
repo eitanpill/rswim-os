@@ -8,17 +8,18 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
+  IMPORTED_MANDATE_PROVIDER,
   TEST_CHECKOUT_AGOROT,
   type CheckoutMethod,
   type CheckoutPurpose,
   type PaymentGatewayKind,
   type PaymentMethod,
 } from '@rswim/contracts';
-import { and, desc, eq, inArray, schema, sql, type Tx } from '@rswim/db';
+import { and, desc, eq, inArray, ne, schema, sql, type Tx } from '@rswim/db';
 import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
 import type { GatewayEvent, PaymentGateway } from '@rswim/integrations';
 import { agorot } from '@rswim/money';
-import { createPendingPayment, settlePayment } from './payments';
+import { assertFamilyMayBeAsked, createPendingPayment, settlePayment } from './payments';
 import { orgBillingRules, todayIL } from './shared';
 
 const { checkouts, paymentConnections, paymentLinks, standingOrders } = schema;
@@ -61,6 +62,13 @@ export interface OpenCheckoutInput {
  * request). Fails when no processor is connected or none of its methods fits.
  */
 export async function openCheckout(tx: Tx, ctx: ServiceContext, input: OpenCheckoutInput) {
+  // A family that pays by its old standing order at the processor (or has two) is not asked for its monthly money or a
+  // new card; a link the office sent on purpose (`paymentLinkId`) still opens.
+  if (
+    input.householdId &&
+    (input.purpose === 'mandate' || (input.purpose === 'household' && !input.paymentLinkId))
+  )
+    await assertFamilyMayBeAsked(tx, input.householdId);
   const [conn] = await tx
     .select({
       provider: paymentConnections.provider,
@@ -314,7 +322,9 @@ export async function applyGatewayEvent(
           ),
         );
       standingOrderId = so?.id ?? null;
-      // A new card replaces a failing or older one: the family has one standing order at a time.
+      // A new card replaces a failing or older one of ours: the family has one standing order at a time. One the
+      // processor charges by itself is never cancelled here, since it would keep charging there: while both exist
+      // the family waits for the office (`householdPaymentStatus`), and nobody is charged.
       await tx
         .update(standingOrders)
         .set({ status: 'cancelled', cancelledAt: new Date() })
@@ -322,6 +332,7 @@ export async function applyGatewayEvent(
           and(
             eq(standingOrders.householdId, householdId),
             inArray(standingOrders.status, ['active', 'failing']),
+            ne(standingOrders.provider, IMPORTED_MANDATE_PROVIDER),
             sql`${standingOrders.id} <> ${standingOrderId}`,
           ),
         );

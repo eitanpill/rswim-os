@@ -309,3 +309,16 @@ suggestions on the bot screen. Only children who attend with a day and hour beco
 registered ones"); leads and children without a slot are counted, never guessed. The newest answer wins when the
 business changed a price or rule. Hours, ages and prices go to Claude (the answers need them); phones, ids, card
 numbers and emails do not.
+
+## 2026-12-22: One answer for who charges a family
+
+A family can pay by a standing order we hold, by its old standing order at the processor (`imported`, brought in from
+the processor's own list), by both at once, or by neither. `paymentStatusOf` gives the one route (`ours`, `processor`,
+`office`, `link`) and everything reads it: the monthly run, dunning, the debts list, the parent's payments screen and
+the bots. A family the processor charges is never charged here, sent a link or offered a card. Two standing orders at
+once (a family that signed a new card while the old one still runs) is never charged by either side from here: the
+office cancels the old one at the processor and marks it. A new card no longer cancels the imported row by itself,
+since that only changed our records while the processor kept charging. The processor's charges are recorded through
+`recordProcessorCharge` once the processor says how it reports them (a monthly export or a notice per charge); a charge
+is matched by the standing order's reference, else by the one family with its phone, and its sum must be the standing
+order's, or it goes to the office.
