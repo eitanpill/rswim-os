@@ -336,6 +336,14 @@ test('AC: the owner connects Arbox with its key, sees what it holds, reads it in
   await expect(page.getByTestId('smart-draft')).toContainText('לקוחות Arbox');
   await page.goto('/admin/import');
 
+  // Arbox's open leads go onto the leads list; asking again adds nobody twice.
+  const leads = page.getByTestId('import-arbox-leads');
+  await expect(leads).toContainText('3 לידים פתוחים');
+  await page.getByTestId('import-arbox-leads-submit').click();
+  await expect(leads).toContainText(/נוסף|נוספו/);
+  await page.getByTestId('import-arbox-leads-submit').click();
+  await expect(leads).toContainText('לא נוספו לידים חדשים');
+
   page.once('dialog', (d) => void d.accept());
   await status.getByRole('button', { name: 'לנתק' }).click();
   await expect(page.getByTestId('import-connect-arbox-status')).toHaveCount(0);

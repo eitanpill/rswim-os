@@ -426,5 +426,22 @@ export const FAKE_ARBOX_DATA: Partial<Record<ArboxPath, ArboxRecord[]>> = {
       lead_status: 'חדש',
       lead_source: 'פייסבוק',
     },
+    {
+      user_id: '402',
+      first_name: 'עומר',
+      last_name: 'גולן',
+      phone: '0500000402',
+      lead_status: 'נקבע שיעור ניסיון',
+      lead_source: 'אתר',
+      location_name: 'בריכת אפרת',
+    },
+    {
+      user_id: '403',
+      first_name: 'נועה',
+      last_name: 'שמש',
+      phone: '0500000403',
+      lead_status: 'בטיפול',
+      lead_source: 'חבר מביא חבר',
+    },
   ],
 };

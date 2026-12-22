@@ -34,6 +34,11 @@ export interface ArboxData {
 
 /** The name the import shows for what came from Arbox. */
 export const ARBOX_FILE_NAME = 'Arbox';
+/**
+ * What a read of Arbox keeps as its source (`import_runs.source.link`), so the next read is compared with it like a
+ * Google sheet read again. Not an address: the sheet's own "read again" never offers it.
+ */
+export const ARBOX_LINK = 'arbox:';
 
 export const ARBOX_FAMILY_HEADERS = [
   'שם הורה',

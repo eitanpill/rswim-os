@@ -58,3 +58,18 @@ business):
   read-only check on a real business that agrees (with Pit's OK) comes before `RSWIM_ARBOX_LIVE` is set.
 - Stage 2 (people, groups and plans into the smart import): built. Stage 3 (leads, reading again), stage 4 (the
   "which system did you use?" guide for systems without an API, such as Boostapp): after stage 0.
+
+## Leads and reading again (stage 3)
+
+- **Leads.** When the check found open leads, the Arbox card offers "bring the leads from Arbox": the web app reads
+  `/v3/leads` with the sealed key and `bringArboxLeads` (`@rswim/domain-crm`, `arbox-lead-policies.ts`) puts each new
+  phone on the leads board with source `arbox` (migration 0121). The stage comes from the business's own status words
+  (a trial named in it is `trial_booked`, a new one `new`, any other `talking`), and the note keeps Arbox's source,
+  status and branch. A phone already on file as a lead, family, staff member or diver is left alone, a personal
+  contact or a lead without a phone stays out, so asking again adds nobody twice. Nothing is written to Arbox.
+- **Reading again.** A read of Arbox keeps `ARBOX_LINK` as its source (`import_runs.source.link`). Once one was saved,
+  the button reads Arbox again: every sheet is read afresh, the owner's corrections from the last saved read are
+  carried over (`carryCorrections`), and the draft is compared with it like a Google sheet read again (`syncOf`: new
+  families, new children, children moved to another group, families Arbox no longer has, shown only). The sheet's own
+  "read again" card offers only real links (`lastSheetImport`).
+- Not built (each needs its own decision): past customers as leads, a scheduled sync, writing back to Arbox.

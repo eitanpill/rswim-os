@@ -49,11 +49,14 @@ import {
   type NamedTable,
   type SmartSheet,
   ARBOX_FILE_NAME,
+  ARBOX_LINK,
+  lastLinkImport,
   arboxSheets,
   openImportKey,
   type Table,
 } from '@rswim/domain-imports';
-import { ArboxError, readArboxBusiness } from '@rswim/integrations';
+import { ArboxError, readAll, readArboxBusiness } from '@rswim/integrations';
+import { bringArboxLeads } from '@rswim/domain-crm';
 import { chosenFile } from './dive-files';
 import { arboxOffered, arboxReader } from './import-connections';
 import { todayIL } from './options';
@@ -388,12 +391,15 @@ export async function importFromArboxAction(_: FormState, fd: FormData): Promise
   const vertical = session?.vertical ?? 'swim';
   const key = await withSession((tx, ctx) => openImportKey(tx, ctx, 'arbox'));
   if (!key) return fail('imports.connect.errors.notConnected');
+  // A read after a saved one (stage 3) carries the owner's corrections over and shows what changed since.
+  const earlier = await withSession((tx) => lastLinkImport(tx, ARBOX_LINK));
   let sheets: SmartSheet[];
   try {
     const data = await readArboxBusiness(arboxReader(key));
     const tables = arboxSheets(data, vertical, todayIL());
     if (tables.length === 0) return fail('imports.connect.errors.empty');
-    sheets = await readSmartUpload(vertical, [{ fileName: ARBOX_FILE_NAME, sheets: tables }]);
+    const fresh = await readSmartUpload(vertical, [{ fileName: ARBOX_FILE_NAME, sheets: tables }]);
+    sheets = earlier ? carryCorrections(fresh, earlier.sheets) : fresh;
   } catch (e) {
     if (e instanceof ArboxError) return fail(`imports.connect.checkError.${e.reason}`);
     const de = toDomainError(e);
@@ -408,11 +414,35 @@ export async function importFromArboxAction(_: FormState, fd: FormData): Promise
       const id = await createSmartDraft(tx, ctx, {
         fileNames: [ARBOX_FILE_NAME],
         sheets,
-        link: null,
+        link: ARBOX_LINK,
+        syncOf: earlier?.id ?? null,
       });
       await askImportQuestions(tx, ctx, id);
       return id;
     },
     { redirectTo: (id) => `${to}/${id}` },
   );
+}
+
+/**
+ * Arbox's open leads onto the leads board (docs/imports/ARBOX.md, stage 3), read inside the owner's request with the
+ * sealed key. Asking again adds only phones that are not on file yet; nothing is written to Arbox.
+ */
+export async function importArboxLeadsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const t = await getTranslations();
+  const fail = (key: string) => ({ ok: false, errors: {}, message: t(key) }) as FormState;
+  if (!arboxOffered()) return fail('imports.connect.errors.notOffered');
+  const key = await withSession((tx, ctx) => openImportKey(tx, ctx, 'arbox'));
+  if (!key) return fail('imports.connect.errors.notConnected');
+  let records: Awaited<ReturnType<typeof readAll>>['records'];
+  try {
+    records = (await readAll(arboxReader(key), '/v3/leads', {}, 6000)).records;
+  } catch (e) {
+    if (e instanceof ArboxError) return fail(`imports.connect.checkError.${e.reason}`);
+    throw e;
+  }
+  return runForm(fd, z.object({}), (tx, ctx) => bringArboxLeads(tx, ctx, records), {
+    revalidate: base(fd),
+    success: (r, tr) => tr('imports.connect.leads.done', { ...r }),
+  });
 }

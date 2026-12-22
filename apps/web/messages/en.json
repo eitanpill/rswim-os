@@ -5015,6 +5015,7 @@
       "walk_in": "Walked in",
       "phone": "Phone call",
       "ghl": "GHL",
+      "arbox": "Arbox",
       "other": "Other"
     },
     "instructor": {
@@ -7255,7 +7256,14 @@
         "empty": "We found no active clients or team in Arbox to import."
       },
       "import": "Import from Arbox",
-      "importHint": "We read the clients, team, regular classes and plans, and show you everything to approve. Nothing is saved before you approve, and it can be undone within 24 hours."
+      "importHint": "We read the clients, team, regular classes and plans, and show you everything to approve. Nothing is saved before you approve, and it can be undone within 24 hours.",
+      "again": "Read Arbox again",
+      "againHint": "You already imported from Arbox. Reading again brings what is new or moved since, with the corrections you made last time, and shows what changed before anything is saved.",
+      "leads": {
+        "hint": "{count, plural, one {Arbox has one open lead} other {Arbox has # open leads}}. You can bring them onto the leads list here. Anyone already here (a lead, family or staff member with the same phone) is not added twice.",
+        "submit": "Bring the leads from Arbox",
+        "done": "{added, plural, =0 {No new leads added} one {One new lead added} other {# new leads added}}. {known, plural, =0 {} one {One was already here.} other {# were already here.}} {skipped, plural, =0 {} one {One without a phone or on your personal contacts was left out.} other {# without a phone or on your personal contacts were left out.}}"
+      }
     }
   },
   "connections": {
@@ -7352,6 +7360,7 @@
       "walk_in": "Walked in",
       "phone": "Phone call",
       "ghl": "GHL",
+      "arbox": "Arbox",
       "other": "Other"
     },
     "lostReason": {

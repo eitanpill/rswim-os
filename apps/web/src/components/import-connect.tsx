@@ -1,5 +1,10 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { listImportConnections, type ImportConnectionView } from '@rswim/domain-imports';
+import {
+  ARBOX_LINK,
+  lastLinkImport,
+  listImportConnections,
+  type ImportConnectionView,
+} from '@rswim/domain-imports';
 import { Badge, Card, CardTitle } from '@rswim/ui';
 import { getSession } from '@/lib/auth/session';
 import { withSession } from '@/lib/db';
@@ -8,7 +13,7 @@ import {
   connectImportSystemAction,
   disconnectImportSystemAction,
 } from '@/lib/import-connection-actions';
-import { importFromArboxAction } from '@/lib/import-actions';
+import { importArboxLeadsAction, importFromArboxAction } from '@/lib/import-actions';
 import { arboxOffered } from '@/lib/import-connections';
 import { ActionButton, ActionForm, Field, SubmitButton } from './form';
 
@@ -23,9 +28,10 @@ export async function ImportConnect({ base }: { base: '/admin/import' | '/dive/i
   const t = await getTranslations('imports.connect');
   const session = await getSession();
   const isOwner = session?.role === 'owner';
-  const [arbox] = (await withSession((tx) => listImportConnections(tx))).filter(
-    (c) => c.provider === 'arbox',
-  );
+  const { arbox, readBefore } = await withSession(async (tx) => ({
+    arbox: (await listImportConnections(tx)).find((c) => c.provider === 'arbox'),
+    readBefore: Boolean(await lastLinkImport(tx, ARBOX_LINK)),
+  }));
   if (!arbox && !isOwner) return null;
   return (
     <Card data-testid="import-connect-arbox">
@@ -37,7 +43,7 @@ export async function ImportConnect({ base }: { base: '/admin/import' | '/dive/i
         {t('arbox.title')}
       </CardTitle>
       {arbox ? (
-        <Connected arbox={arbox} isOwner={isOwner} base={base} />
+        <Connected arbox={arbox} isOwner={isOwner} base={base} readBefore={readBefore} />
       ) : (
         <p className="mb-3 text-sm text-ink-muted">{t('arbox.hint')}</p>
       )}
@@ -77,10 +83,13 @@ async function Connected({
   arbox,
   isOwner,
   base,
+  readBefore,
 }: {
   arbox: ImportConnectionView;
   isOwner: boolean;
   base: '/admin/import' | '/dive/import';
+  /** A read of Arbox was saved before: the button reads it again and shows what changed. */
+  readBefore: boolean;
 }) {
   const t = await getTranslations('imports.connect');
   const format = await getFormatter();
@@ -119,9 +128,22 @@ async function Connected({
       {isOwner && arbox.status === 'connected' ? (
         <ActionForm action={importFromArboxAction} testId="import-from-arbox">
           <input type="hidden" name="base" value={base} />
-          <p className="text-sm text-ink-muted">{t('importHint')}</p>
+          <p className="text-sm text-ink-muted">{readBefore ? t('againHint') : t('importHint')}</p>
           <div>
-            <SubmitButton data-testid="import-from-arbox-submit">{t('import')}</SubmitButton>
+            <SubmitButton data-testid="import-from-arbox-submit">
+              {readBefore ? t('again') : t('import')}
+            </SubmitButton>
+          </div>
+        </ActionForm>
+      ) : null}
+      {isOwner && arbox.status === 'connected' && s && s.leads > 0 ? (
+        <ActionForm action={importArboxLeadsAction} testId="import-arbox-leads">
+          <input type="hidden" name="base" value={base} />
+          <p className="text-sm text-ink-muted">{t('leads.hint', { count: s.leads })}</p>
+          <div>
+            <SubmitButton variant="secondary" data-testid="import-arbox-leads-submit">
+              {t('leads.submit')}
+            </SubmitButton>
           </div>
         </ActionForm>
       ) : null}

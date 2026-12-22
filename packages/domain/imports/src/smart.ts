@@ -182,7 +182,20 @@ export async function lastSheetImport(tx: Tx): Promise<SmartRun | null> {
   const [r] = await rows<SmartRow>(
     tx,
     sql`select ${COLUMNS} from import_runs where provider = ${PROVIDER} and status = 'succeeded'
-        and source ? 'link' order by committed_at desc limit 1`,
+        and source->>'link' like 'http%' order by committed_at desc limit 1`,
+  );
+  return r ? toSmart(r) : null;
+}
+
+/**
+ * The newest saved smart import of one source (a sheet's link, or `ARBOX_LINK` for a read of Arbox): the one a new
+ * read of the same source carries the owner's corrections from and is compared with.
+ */
+export async function lastLinkImport(tx: Tx, link: string): Promise<SmartRun | null> {
+  const [r] = await rows<SmartRow>(
+    tx,
+    sql`select ${COLUMNS} from import_runs where provider = ${PROVIDER} and status = 'succeeded'
+        and source->>'link' = ${link} order by committed_at desc limit 1`,
   );
   return r ? toSmart(r) : null;
 }
