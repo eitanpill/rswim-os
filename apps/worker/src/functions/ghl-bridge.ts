@@ -1,18 +1,20 @@
 import { z } from 'zod';
 import type { DomainEventEnvelope } from '@rswim/contracts';
-import { and, eq, schema } from '@rswim/db';
+import { and, eq, or, schema } from '@rswim/db';
 import { asPlatform, withOrg } from '@rswim/db/service';
 import {
   GHL_BRIDGE_CHECK_REQUESTED,
   GHL_BRIDGE_PULL_REQUESTED,
   linkGhlTemplates,
   runGhlBridgeCheck,
+  runGhlChatCatchUp,
   runGhlBridgePull,
 } from '@rswim/domain-comms';
+import { runGhlSync } from '@rswim/domain-crm';
 import { requestWhatsappScan } from '@rswim/domain-imports';
 import { consumeOnce } from '@rswim/domain-core/worker';
 import { getDb, inngest } from '../client';
-import { ghlBridgeFor } from '../ghl';
+import { ghlBridgeFor, ghlFor } from '../ghl';
 import { toEnvelope } from './core-ping';
 import { relayNow } from './nudges';
 
@@ -134,5 +136,49 @@ export const commsGhlTemplateLinks = inngest.createFunction(
       );
     }
     return { orgs: orgIds.length, linked };
+  },
+);
+
+/**
+ * Every ten minutes, for each business connected to its own GHL sub-account: the ongoing sync (feature A4: new
+ * contacts become leads, contacts on file are updated, linked leads follow their pipeline stage) when the owner turned
+ * it on, and the WhatsApp catch-up when its WhatsApp runs through GHL (conversations GHL's workflow did not report).
+ */
+export const crmGhlSync = inngest.createFunction(
+  { id: 'crm-ghl-sync', triggers: [{ cron: '*/10 * * * *' }], concurrency: { limit: 1 } },
+  async ({ step }) => {
+    const orgIds = await asPlatform(getDb(), async (tx) =>
+      (
+        await tx
+          .select({ id: schema.ghlConnections.organizationId })
+          .from(schema.ghlConnections)
+          .where(
+            and(
+              eq(schema.ghlConnections.status, 'connected'),
+              or(eq(schema.ghlConnections.sync, true), eq(schema.ghlConnections.whatsapp, true)),
+            ),
+          )
+      ).map((r) => r.id),
+    );
+    let pulls = 0;
+    for (const orgId of orgIds) {
+      const done = await step.run(`sync-${orgId}`, () =>
+        withOrg(getDb(), orgId, async (tx) => {
+          const own = await ghlBridgeFor(tx, orgId);
+          const crm = await ghlFor(tx, orgId);
+          if (!own) return { sync: null, pulls: null };
+          const ctx = { orgId, userId: null };
+          const sync = crm
+            ? await runGhlSync(tx, ctx, { crm: crm.client, bridge: own.client })
+            : null;
+          const caught = await runGhlChatCatchUp(tx, ctx, own.bridge, own.client);
+          return { sync, pulls: caught };
+        }),
+      );
+      pulls += done.pulls ?? 0;
+    }
+    // The catch-up's reads are in the outbox: they go out now, not at the relay's next tick.
+    if (pulls > 0) await relayNow(step);
+    return { orgs: orgIds.length, pulls };
   },
 );

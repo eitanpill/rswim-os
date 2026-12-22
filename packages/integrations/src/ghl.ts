@@ -33,6 +33,19 @@ export interface GhlClient extends CrmProvider {
     cursor: unknown[] | null,
     pageSize: number,
   ): Promise<GhlPage>;
+  /**
+   * The contacts GHL added or changed after `since`, most recently changed first (at most `max`): the ongoing sync
+   * (feature A4) reads only what moved since its last run.
+   */
+  changedContacts(ctx: ProviderContext, since: Date, max: number): Promise<GhlContact[]>;
+}
+
+/** When GHL last changed a contact (its update time, else when it was added), or null when it says neither. */
+export function contactChangedAt(c: GhlContact): Date | null {
+  const raw = c.dateUpdated || c.dateAdded;
+  if (!raw) return null;
+  const at = new Date(raw);
+  return Number.isNaN(at.getTime()) ? null : at;
 }
 
 /** Reads every contact of the location, page by page. */
@@ -108,6 +121,37 @@ export class HttpGhlClient implements GhlClient {
     };
   }
 
+  /**
+   * POST /contacts/search sorted by dateUpdated, newest first, page after page (searchAfter) until a contact changed
+   * at or before `since`. Written from GHL's published search API; the sort field is not yet exercised live.
+   */
+  async changedContacts(_ctx: ProviderContext, since: Date, max: number): Promise<GhlContact[]> {
+    const out: GhlContact[] = [];
+    let cursor: unknown[] | null = null;
+    while (out.length < max) {
+      const res: { contacts: (GhlContact & { searchAfter?: unknown[] })[] } = await this.call(
+        'POST',
+        '/contacts/search',
+        {
+          locationId: this.opts.locationId,
+          pageLimit: 100,
+          sort: [{ field: 'dateUpdated', direction: 'desc' }],
+          ...(cursor ? { searchAfter: cursor } : {}),
+        },
+      );
+      for (const c of res.contacts) {
+        const at = contactChangedAt(c);
+        if (at && at <= since) return out;
+        out.push(c);
+        if (out.length >= max) return out;
+      }
+      const last = res.contacts.at(-1);
+      if (res.contacts.length < 100 || !last?.searchAfter) break;
+      cursor = last.searchAfter;
+    }
+    return out;
+  }
+
   async upsertContact(_ctx: ProviderContext, contact: CrmContact): Promise<{ externalId: string }> {
     const fields = {
       firstName: contact.firstName,
@@ -170,6 +214,14 @@ export class FakeGhlClient implements GhlClient {
     return { contacts, next: start + pageSize < all.length ? [start + pageSize] : null };
   }
 
+  async changedContacts(_ctx: ProviderContext, since: Date, max: number): Promise<GhlContact[]> {
+    const at = (c: GhlContact) => contactChangedAt(c)?.getTime() ?? 0;
+    return [...this.contacts.values()]
+      .filter((c) => at(c) > since.getTime())
+      .sort((a, b) => at(b) - at(a))
+      .slice(0, max);
+  }
+
   async upsertContact(ctx: ProviderContext, contact: CrmContact): Promise<{ externalId: string }> {
     this.calls.push({ op: 'upsert', idempotencyKey: ctx.idempotencyKey, contact });
     const existing =
@@ -184,6 +236,8 @@ export class FakeGhlClient implements GhlClient {
       phone: contact.phoneE164 ?? existing?.phone ?? null,
       email: contact.email ?? existing?.email ?? null,
       tags: contact.tags.length ? contact.tags : (existing?.tags ?? []),
+      dateAdded: existing?.dateAdded ?? new Date().toISOString(),
+      dateUpdated: new Date().toISOString(),
     });
     return { externalId: id };
   }
@@ -338,6 +392,10 @@ export interface GhlOpportunity {
 export interface GhlConversationRef {
   id: string;
   contactId: string;
+  /** When its last message came, when GHL says. */
+  lastMessageAt?: Date | null;
+  /** Whether that last message came from the person (true), from the business (false), or GHL did not say (null). */
+  lastInbound?: boolean | null;
 }
 
 interface RawOpportunity {
@@ -352,7 +410,25 @@ interface RawConversation {
   id?: string;
   contactId?: string;
   lastMessageDate?: number | string;
+  lastMessageDirection?: string;
   sort?: unknown[];
+}
+
+function conversationRef(
+  c: RawConversation & { id: string; contactId: string },
+): GhlConversationRef {
+  const raw = c.lastMessageDate;
+  const at =
+    raw === undefined
+      ? null
+      : new Date(typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw);
+  const dir = c.lastMessageDirection;
+  return {
+    id: c.id,
+    contactId: c.contactId,
+    lastMessageAt: at && !Number.isNaN(at.getTime()) ? at : null,
+    lastInbound: dir === 'inbound' ? true : dir === 'outbound' ? false : null,
+  };
 }
 
 interface RawGhlMessage {
@@ -637,7 +713,9 @@ export class HttpGhlBridgeClient implements GhlBridgeClient {
         '2021-04-15',
       );
       const list = res.conversations ?? [];
-      for (const c of list) if (c.id && c.contactId) out.push({ id: c.id, contactId: c.contactId });
+      for (const c of list)
+        if (c.id && c.contactId)
+          out.push(conversationRef({ ...c, id: c.id, contactId: c.contactId }));
       const last = list.at(-1);
       const next = last?.sort?.[0] ?? last?.lastMessageDate;
       if (list.length < 100 || next === undefined) break;
@@ -704,7 +782,16 @@ export class FakeGhlBridgeClient implements GhlBridgeClient {
       .filter(([, l]) => l.some((m) => m.whatsapp))
       .sort(([, a], [, b]) => last(b) - last(a))
       .slice(0, max)
-      .map(([contactId]) => ({ id: `conv-${contactId}`, contactId }));
+      .map(([contactId, l]) => {
+        // A listed conversation has a WhatsApp message, so it has a newest one.
+        const newest = [...l].sort((a, b) => b.at.getTime() - a.at.getTime())[0] as GhlChatMessage;
+        return {
+          id: `conv-${contactId}`,
+          contactId,
+          lastMessageAt: newest.at,
+          lastInbound: newest.direction === 'inbound',
+        };
+      });
   }
 
   async conversationMessages(conversationId: string, limit = 20) {

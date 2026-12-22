@@ -8,6 +8,7 @@ import {
   checkGhlBridgeAction,
   connectGhlBridgeAction,
   disconnectGhlBridgeAction,
+  ghlSyncAction,
   ghlWriteBackAction,
 } from '@/components/whatsapp/ghl-actions';
 import { AutoRefresh } from '@/components/auto-refresh';
@@ -215,6 +216,65 @@ export async function GhlConnectionView({
               <p className="text-ink-muted">{t('nextWhatsappHint')}</p>
             </li>
           </ul>
+        </Card>
+      ) : null}
+      {connected && conn.checkedAt !== null && !conn.checkError ? (
+        <Card data-testid="ghl-sync" data-on={conn.sync ? '1' : '0'}>
+          <CardTitle
+            aside={
+              <Badge tone={conn.sync ? (conn.syncState?.error ? 'warn' : 'ok') : 'neutral'}>
+                {conn.sync ? t('syncOn') : t('syncOff')}
+              </Badge>
+            }
+          >
+            {t('syncTitle')}
+          </CardTitle>
+          <p className="mb-3 text-sm text-ink-muted">{t('syncIntro')}</p>
+          {conn.sync ? (
+            conn.syncState === null ? (
+              <p className="mb-3 text-sm text-ink-muted" data-testid="ghl-sync-first">
+                {t('syncFirst')}
+              </p>
+            ) : conn.syncState.error ? (
+              <p
+                className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm"
+                data-testid="ghl-sync-error"
+              >
+                {t('syncError')} <span dir="ltr">{conn.syncState.error}</span>
+              </p>
+            ) : (
+              <div className="mb-3 flex flex-col gap-2 text-sm" data-testid="ghl-sync-last">
+                <p>
+                  {t('syncLast', {
+                    at: format.dateTime(new Date(conn.syncState.at), {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    }),
+                    contacts: conn.syncState.contacts,
+                    newLeads: conn.syncState.newLeads,
+                    leadsUpdated: conn.syncState.leadsUpdated,
+                    people: conn.syncState.people,
+                    linked: conn.syncState.linked,
+                    stages: conn.syncState.stages,
+                  })}
+                </p>
+                {conn.syncState.capped ? (
+                  <p className="rounded-xl bg-warn/10 px-3 py-2">{t('syncCapped')}</p>
+                ) : null}
+              </div>
+            )
+          ) : null}
+          <div>
+            <ActionButton
+              action={ghlSyncAction}
+              fields={{ on: conn.sync ? '0' : '1' }}
+              variant={conn.sync ? 'ghost' : 'secondary'}
+              confirm={conn.sync ? undefined : t('syncConfirm')}
+              data-testid="ghl-sync-toggle"
+            >
+              {conn.sync ? t('syncStop') : t('syncStart')}
+            </ActionButton>
+          </div>
         </Card>
       ) : null}
       {children}

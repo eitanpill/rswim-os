@@ -827,6 +827,13 @@
       "when": 1797462211967,
       "tag": "0117_join_request_confirmed",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797548611967,
+      "tag": "0118_ghl_sync",
+      "breakpoints": true
     }
   ]
 }

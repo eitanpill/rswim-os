@@ -48,6 +48,13 @@ export const leads = pgTable(
     /** The diver once the phone is on file (freediving clubs). */
     diverId: uuid('diver_id'),
     joinRequestId: uuid('join_request_id'),
+    /** The business's GHL contact this lead is (the smart import or the ongoing sync, feature A4). */
+    ghlContactId: text('ghl_contact_id'),
+    /**
+     * The GHL pipeline place last seen for that contact ("pipeline / stage / status"): the sync moves the lead only when
+     * GHL's place changed since, so a move the office made here is not undone by a GHL stage that stayed put.
+     */
+    ghlStage: text('ghl_stage'),
     /**
      * The personal invite the bot sends (WhatsApp track): a link only this person's phone can use to sign in and land
      * in the business, valid for a while; kept once used so the office sees they came in.
@@ -64,6 +71,9 @@ export const leads = pgTable(
     uniqueIndex('leads_org_phone')
       .on(t.organizationId, t.phoneE164)
       .where(sql`phone_e164 is not null`),
+    uniqueIndex('leads_org_ghl')
+      .on(t.organizationId, t.ghlContactId)
+      .where(sql`ghl_contact_id is not null`),
     uniqueIndex('leads_invite_token')
       .on(t.inviteToken)
       .where(sql`invite_token is not null`),

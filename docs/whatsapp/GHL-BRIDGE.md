@@ -30,6 +30,21 @@ Contacts sorted "not relevant" (with a phone, not already on file) join the owne
 (`personal_contacts`, `personal.ts` in `@rswim/domain-crm`): their WhatsApp messages are not stored, open no lead and get
 no bot answer. An import brought in before that list existed adds them with one button on its "brought in" card.
 
+## The ongoing sync and the WhatsApp catch-up (feature A4, 2026-12-22)
+
+- The owner turns on "סנכרון שוטף מ-GHL" on the GHL page (only after a passed check). Every ten minutes the worker
+  (`crm-ghl-sync`) reads the contacts GHL changed since its last run (`POST /contacts/search` sorted by `dateUpdated`,
+  newest first; the sort field is written from GHL's docs and not yet exercised live) and the opportunities: new
+  contacts become leads (source `ghl`), contacts on file are linked or updated, and a linked lead follows its pipeline
+  stage when that stage moved in GHL. Turning it on starts from that moment; the past is the smart import's.
+- For every business whose WhatsApp runs through GHL, the same run lists the newest WhatsApp conversations and reads
+  each one whose last message came from the person since the last look, like a workflow call. A workflow with
+  "Allow re-entry" off (Reut's, until 2026-12-20) or paused no longer loses messages; at worst they arrive within ten
+  minutes. The first run after the release only notes the moment.
+- Not yet: our lead stage written to GHL's pipeline (needs `write_back` and a stage map), and a sub-account created
+  for a school automatically (needs the Agency Pro plan and still the owner's own Meta sign-up inside GHL; Pit chose
+  the direct Meta button instead, 2026-12-22).
+
 ## How it works
 
 ```
