@@ -235,6 +235,12 @@ has no API that lists them, so the owner downloads the list) joins each row to a
 provider `imported` (`IMPORTED_MANDATE_PROVIDER`): that family counts as signed, the processor keeps charging it by
 itself, so runs never charge it (`chargeableMandate`), collecting sends it no link (`chargedByProcessor`) and the
 morning check proposes it none. Its monthly charges are not recorded here yet.
+Importing from other systems by their key (`docs/imports/ARBOX.md`, Arbox first): the owner pastes the system's key on
+the import screen (`components/import-connect.tsx`); it is checked by surveying the business (`surveyArbox`), sealed in
+`import_connections` (one row per system, `enc_key` opened only by the owner through `app.import_connection_key`) and
+read inside her own request, never by the worker. The Arbox adapter (`arbox.ts` in `@rswim/integrations`) sends only
+GETs on a closed list of paths. Offered with `RSWIM_ARBOX_LIVE=1`, or a made-up Arbox with `RSWIM_ARBOX_FAKE=1` (a key
+containing "bad" is refused).
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`
 in `@rswim/domain-platform`); past the cap the copilot refuses, the parents' bot hands off and the worker skips Claude.
@@ -296,7 +302,7 @@ never to "joined". The run's result is `ghl_connections.sync_state` on the page.
 catch-up for every business whose WhatsApp goes through GHL (`runGhlChatCatchUp` in `@rswim/domain-comms`): a
 conversation whose last message came from the person after `chats_checked_at` is read like one GHL's workflow reported,
 so a workflow that skipped it (re-entry off, paused) loses nothing. Nothing goes to GHL from either, except
-the stage push (feature A4b, `push-policies.ts`, `ghl_connections.stage_map` + `stage_push`, migration 0119): the
+the stage push (feature A4b, `push-policies.ts`, `ghl_connections.stage_map` + `stage_push`, migration 0120): the
 owner maps lead stages to one pipeline the check found (stage ids in `summary.pipelines[].stageIds`) and turns it on
 only with `write_back` and the sync on; each run then moves the GHL opportunity of every linked lead whose stage changed
 here since the last run (`stage_changed_at` after `sync_state.at`, at most 200, won on joining when asked), records

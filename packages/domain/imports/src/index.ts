@@ -14,3 +14,4 @@ export * from './catalog-policies';
 export * from './row-policies';
 export * from './whatsapp-scan-policies';
 export * from './whatsapp-scan';
+export * from './connections';

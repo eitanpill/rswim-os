@@ -129,6 +129,7 @@ export interface OpportunityMove {
   stageId: string;
   status?: 'open' | 'won' | 'lost';
 }
+export * from './arbox';
 export * from './ghl';
 export * from './grow';
 export * from './gateways';

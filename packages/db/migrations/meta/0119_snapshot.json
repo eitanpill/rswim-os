@@ -1,5 +1,5 @@
 {
-  "id": "19afa74b-0a83-42c4-887a-2b6be34144e9",
+  "id": "6e1e74c3-e0c6-41e9-96d8-4ba1fdb2cb61",
   "prevId": "59de364b-dc62-4887-8646-3fa989c69042",
   "version": "7",
   "dialect": "postgresql",
@@ -3948,6 +3948,135 @@
         "staff_invites_contact_check": {
           "name": "staff_invites_contact_check",
           "value": "\"staff_invites\".\"email\" is not null or \"staff_invites\".\"phone_e164\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.import_connections": {
+      "name": "import_connections",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'connected'"
+        },
+        "enc_key": {
+          "name": "enc_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_hint": {
+          "name": "key_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "check_error": {
+          "name": "check_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "connected_by": {
+          "name": "connected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "import_connections_organization_id_organizations_id_fk": {
+          "name": "import_connections_organization_id_organizations_id_fk",
+          "tableFrom": "import_connections",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "import_connections_org_id": {
+          "name": "import_connections_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "id"
+          ]
+        },
+        "import_connections_org_provider": {
+          "name": "import_connections_org_provider",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "provider"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "import_connections_provider_check": {
+          "name": "import_connections_provider_check",
+          "value": "provider in ('arbox')"
+        },
+        "import_connections_status_check": {
+          "name": "import_connections_status_check",
+          "value": "status in ('connected', 'failed', 'disconnected')"
         }
       },
       "isRLSEnabled": false
@@ -12677,19 +12806,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "stage_map": {
-          "name": "stage_map",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stage_push": {
-          "name": "stage_push",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "connected_by": {
           "name": "connected_by",
