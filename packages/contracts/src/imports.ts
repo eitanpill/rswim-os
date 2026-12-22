@@ -45,6 +45,27 @@ export const SMART_MAX_FILES = 10;
 export const SMART_MAX_SHEETS = 30;
 /** Rows of every sheet together in one smart import. */
 export const SMART_MAX_ROWS = 6000;
+
+/**
+ * Another system the owner connects so the smart import reads it directly instead of a file (Arbox first). The
+ * connection keeps the system's key sealed; the import only ever reads from it.
+ */
+export const IMPORT_CONNECTION_PROVIDERS = ['arbox'] as const;
+export const ImportConnectionProvider = z.enum(IMPORT_CONNECTION_PROVIDERS);
+export type ImportConnectionProvider = z.infer<typeof ImportConnectionProvider>;
+export const IMPORT_CONNECTION_STATUSES = ['connected', 'failed', 'disconnected'] as const;
+export type ImportConnectionStatus = (typeof IMPORT_CONNECTION_STATUSES)[number];
+/** What the check found in the other system, shown to the owner before she imports. */
+export interface ImportConnectionSummary {
+  /** Places (Arbox: locations), by name. */
+  locations: string[];
+  clients: number;
+  staff: number;
+  plans: number;
+  leads: number;
+  /** A count reached its reading limit: there are at least this many. */
+  capped?: boolean;
+}
 /**
  * Words in a sheet's name that tell what it holds, compared after `normalizeHeader` (a name that contains one counts).
  */

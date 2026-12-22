@@ -305,3 +305,31 @@ test('AC: the smart import reads the group names and plans the groups and places
   await page.getByTestId('smart-discard').click();
   await expect(page.getByTestId('smart-upload')).toBeVisible();
 });
+
+test('AC: the owner connects Arbox with its key, sees what it holds, and disconnects', async ({
+  page,
+}) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/import');
+  const card = page.getByTestId('import-connect-arbox');
+  await expect(card).toContainText('ייבוא מ-Arbox');
+  const form = page.getByTestId('import-connect-arbox-form');
+  // The made-up Arbox refuses any key with "bad" in it, like a wrong key: nothing is saved.
+  await form.getByLabel('מפתח ה-API מ-Arbox').fill('bad-demo-key-0001');
+  await page.getByTestId('import-connect-arbox-save').click();
+  await expect(form).toContainText('Arbox לא מכיר את המפתח הזה');
+  await expect(page.getByTestId('import-connect-arbox-status')).toHaveCount(0);
+
+  await form.getByLabel('מפתח ה-API מ-Arbox').fill('demo-arbox-key-4321');
+  await page.getByTestId('import-connect-arbox-save').click();
+  const status = page.getByTestId('import-connect-arbox-status');
+  await expect(status).toBeVisible();
+  await expect(page.getByTestId('import-connect-found')).toContainText('5 לקוחות פעילים');
+  await expect(page.getByTestId('import-connect-found')).toContainText('בריכת ההדר');
+  await expect(status).toContainText('4321');
+  await expect(card).not.toContainText('demo-arbox-key');
+
+  page.once('dialog', (d) => void d.accept());
+  await status.getByRole('button', { name: 'לנתק' }).click();
+  await expect(page.getByTestId('import-connect-arbox-status')).toHaveCount(0);
+});

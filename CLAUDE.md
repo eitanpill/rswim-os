@@ -235,6 +235,12 @@ has no API that lists them, so the owner downloads the list) joins each row to a
 provider `imported` (`IMPORTED_MANDATE_PROVIDER`): that family counts as signed, the processor keeps charging it by
 itself, so runs never charge it (`chargeableMandate`), collecting sends it no link (`chargedByProcessor`) and the
 morning check proposes it none. Its monthly charges are not recorded here yet.
+Importing from other systems by their key (`docs/imports/ARBOX.md`, Arbox first): the owner pastes the system's key on
+the import screen (`components/import-connect.tsx`); it is checked by surveying the business (`surveyArbox`), sealed in
+`import_connections` (one row per system, `enc_key` opened only by the owner through `app.import_connection_key`) and
+read inside her own request, never by the worker. The Arbox adapter (`arbox.ts` in `@rswim/integrations`) sends only
+GETs on a closed list of paths. Offered with `RSWIM_ARBOX_LIVE=1`, or a made-up Arbox with `RSWIM_ARBOX_FAKE=1` (a key
+containing "bad" is refused).
 Claude's allowance (SaaS stage 6): every Claude call reports its tokens (`trackUsage` in `@rswim/integrations`), each
 piece of AI work is one row of `ai_usage` with its cost, and `plans.ai_monthly_actions` caps the month (`aiAllowance`
 in `@rswim/domain-platform`); past the cap the copilot refuses, the parents' bot hands off and the worker skips Claude.

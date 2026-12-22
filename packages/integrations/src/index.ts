@@ -124,6 +124,7 @@ export interface CrmProvider {
     req: { contactExternalId: string; pipelineId: string; stageId: string },
   ): Promise<void>;
 }
+export * from './arbox';
 export * from './ghl';
 export * from './grow';
 export * from './gateways';

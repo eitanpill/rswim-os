@@ -178,6 +178,7 @@ const TENANT_TABLES = [
   'whatsapp_app_contacts',
   'ghl_connections',
   'invoicing_connections',
+  'import_connections',
   'push_devices',
 ] as const;
 
@@ -807,6 +808,53 @@ describe('the business GHL sub-account (the GHL connection and bridge)', () => {
     });
     await as(B.users.owner, B.orgId, async (run) => {
       expect(await run(`select id from ghl_connections`)).toEqual([]);
+    });
+  });
+});
+
+describe('another system the business connects for the import (import_connections)', () => {
+  it('lets only the owner connect it and open its sealed key, and the office see that it is there', async () => {
+    await t.pool.query(
+      `insert into import_connections (organization_id, provider, enc_key, key_hint)
+       values ($1, 'arbox', decode('beef', 'hex'), '1234')`,
+      [A.orgId],
+    );
+    await as(A.users.owner, A.orgId, async (run) => {
+      await expect(run(`select enc_key from import_connections`)).rejects.toThrow(
+        /permission denied/,
+      );
+      expect(await run(`select encode(app.import_connection_key('arbox'), 'hex') k`)).toEqual([
+        { k: 'beef' },
+      ]);
+      expect(await run(`select app.import_connection_key('other') k`)).toEqual([{ k: null }]);
+      expect(
+        await run(`update import_connections set status = 'failed' returning key_hint`),
+      ).toEqual([{ key_hint: '1234' }]);
+    });
+    await as(A.users.admin, A.orgId, async (run) => {
+      expect(await run(`select key_hint, status from import_connections`)).toEqual([
+        { key_hint: '1234', status: 'connected' },
+      ]);
+      await expect(run(`select enc_key from import_connections`)).rejects.toThrow(
+        /permission denied/,
+      );
+      expect(await run(`select app.import_connection_key('arbox') k`)).toEqual([{ k: null }]);
+      expect(await run(`update import_connections set status = 'connected' returning id`)).toEqual(
+        [],
+      );
+    });
+    await as(A.users.instructor, A.orgId, async (run) => {
+      expect(await run(`select id from import_connections`)).toEqual([]);
+    });
+    await as(B.users.owner, B.orgId, async (run) => {
+      expect(await run(`select id from import_connections`)).toEqual([]);
+      expect(await run(`select app.import_connection_key('arbox') k`)).toEqual([{ k: null }]);
+    });
+    await as(A.users.owner, A.orgId, async (run) => {
+      expect(
+        await run(`update import_connections set status = 'disconnected' returning id`),
+      ).toHaveLength(1);
+      expect(await run(`select app.import_connection_key('arbox') k`)).toEqual([{ k: null }]);
     });
   });
 });
