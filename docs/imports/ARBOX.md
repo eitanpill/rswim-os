@@ -26,7 +26,26 @@ plans directly instead of a file. Plan and stages: the master document's tab "י
 - The card sits on `/admin/import` and `/dive/import` (`components/import-connect.tsx`, services in
   `@rswim/domain-imports` `connections.ts`).
 
-## Environment
+## The import (stage 2)
+
+"Import from Arbox" on the card (`importFromArboxAction`) opens the key, reads the business (`readArboxBusiness`:
+active clients, team, active memberships, the "קבועים" and "חוגים" reports; a report Arbox will not serve counts as
+empty), turns it into sheets (`arbox-policies.ts` in `@rswim/domain-imports`) and hands them to the smart import as a
+draft named "Arbox". From there the review screen, the brain's questions, groups opened from their names, saving and
+the 24-hour undo are the smart import's own. The rules (written from the published API, to be checked on a real
+business):
+
+- Clients sharing a phone are one family. Under 18 by birthday (else by a course's age) is a child; the adult with no
+  class of their own is the parent. Unknown age is a child when someone shares the phone, else a swimmer of their own.
+- An adult with a regular class is a swimmer (a row of their own); another adult on a family's phone is named in its
+  note.
+- Each regular class is one row with group "<day> <hour> <place>" (Arbox's `day_of_week` read as an English or Hebrew
+  name, or 0/7 = Sunday … 6 = Saturday), the class's name as the level and its coach in the note. A child with no
+  regular class but a course gets the course's name as its group.
+- Active memberships (name and price) fill the plan column; the debt, summed per family, goes to the first row's
+  balance. A club's clients are divers.
+
+
 
 - `RSWIM_ARBOX_FAKE=1` (and demo mode): a made-up Arbox (`FakeArbox`); a key containing "bad" is refused.
 - `RSWIM_ARBOX_LIVE=1`: offers the real Arbox to owners. Without it (and without the fake) the card is not shown:
@@ -34,7 +53,8 @@ plans directly instead of a file. Plan and stages: the master document's tab "י
 
 ## Status
 
-- Stage 1 (connect, check, disconnect): built.
-- Stage 0 (a live read-only look at a made-up Arbox account): waits for the account's key.
-- Stage 2 (people, groups and plans into the smart import), stage 3 (leads, reading again), stage 4 (the
+- Stage 1 (connect, check, disconnect): built, in production behind `RSWIM_ARBOX_LIVE`.
+- Stage 0: Arbox's free plan has no API key (Pit, 22.12). Stage 2 is built from the published API; a one-time
+  read-only check on a real business that agrees (with Pit's OK) comes before `RSWIM_ARBOX_LIVE` is set.
+- Stage 2 (people, groups and plans into the smart import): built. Stage 3 (leads, reading again), stage 4 (the
   "which system did you use?" guide for systems without an API, such as Boostapp): after stage 0.

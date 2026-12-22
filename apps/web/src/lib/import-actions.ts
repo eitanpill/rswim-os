@@ -48,9 +48,15 @@ import {
   undoSmartImport,
   type NamedTable,
   type SmartSheet,
+  ARBOX_FILE_NAME,
+  arboxSheets,
+  openImportKey,
   type Table,
 } from '@rswim/domain-imports';
+import { ArboxError, readArboxBusiness } from '@rswim/integrations';
 import { chosenFile } from './dive-files';
+import { arboxOffered, arboxReader } from './import-connections';
+import { todayIL } from './options';
 import type { FormState } from './form-state';
 import { runForm } from './forms';
 import { readSmartUpload, suggestMapping } from './imports';
@@ -366,5 +372,47 @@ export async function importBrainAction(_: FormState, fd: FormData) {
       if (r.status === 'failed') throw new DomainError(r.code, r.params);
     },
     { revalidate: [`${to}/${String(fd.get('importId'))}`, '/admin/brain'] },
+  );
+}
+
+/**
+ * Reads the business's Arbox (docs/imports/ARBOX.md, stage 2) into a smart-import draft: its clients and team become
+ * sheets, and the review screen shows everything before anything is saved. Arbox is read before any database work
+ * that holds a lock; only the owner can open the key.
+ */
+export async function importFromArboxAction(_: FormState, fd: FormData): Promise<FormState> {
+  const t = await getTranslations();
+  const session = await getSession();
+  const fail = (key: string) => ({ ok: false, errors: {}, message: t(key) }) as FormState;
+  if (!arboxOffered()) return fail('imports.connect.errors.notOffered');
+  const vertical = session?.vertical ?? 'swim';
+  const key = await withSession((tx, ctx) => openImportKey(tx, ctx, 'arbox'));
+  if (!key) return fail('imports.connect.errors.notConnected');
+  let sheets: SmartSheet[];
+  try {
+    const data = await readArboxBusiness(arboxReader(key));
+    const tables = arboxSheets(data, vertical, todayIL());
+    if (tables.length === 0) return fail('imports.connect.errors.empty');
+    sheets = await readSmartUpload(vertical, [{ fileName: ARBOX_FILE_NAME, sheets: tables }]);
+  } catch (e) {
+    if (e instanceof ArboxError) return fail(`imports.connect.checkError.${e.reason}`);
+    const de = toDomainError(e);
+    if (!de) throw e;
+    return { ok: false, errors: {}, message: t(de.code, de.params) };
+  }
+  const to = base(fd);
+  return runForm(
+    fd,
+    z.object({}),
+    async (tx, ctx) => {
+      const id = await createSmartDraft(tx, ctx, {
+        fileNames: [ARBOX_FILE_NAME],
+        sheets,
+        link: null,
+      });
+      await askImportQuestions(tx, ctx, id);
+      return id;
+    },
+    { redirectTo: (id) => `${to}/${id}` },
   );
 }

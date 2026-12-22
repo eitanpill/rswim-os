@@ -7235,7 +7235,6 @@
       "capped": "(and more: we counted up to 6,000)",
       "keyEnds": "Key ending in",
       "checkedAt": "checked {when}",
-      "nextStage": "The one-click import itself comes in the next stage. Meanwhile you can import from a file below.",
       "status": {
         "connected": "Connected",
         "failed": "Not answering",
@@ -7252,8 +7251,11 @@
         "keyShort": "The key is too short. Copy it again in full.",
         "ownerOnly": "Only the business owner can connect.",
         "notConnected": "Arbox is not connected.",
-        "notOffered": "Connecting Arbox is not open yet."
-      }
+        "notOffered": "Connecting Arbox is not open yet.",
+        "empty": "We found no active clients or team in Arbox to import."
+      },
+      "import": "Import from Arbox",
+      "importHint": "We read the clients, team, regular classes and plans, and show you everything to approve. Nothing is saved before you approve, and it can be undone within 24 hours."
     }
   },
   "connections": {

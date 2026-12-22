@@ -15,3 +15,4 @@ export * from './row-policies';
 export * from './whatsapp-scan-policies';
 export * from './whatsapp-scan';
 export * from './connections';
+export * from './arbox-policies';

@@ -19,6 +19,7 @@ export default defineConfig({
         'src/sync-policies.ts',
         'src/learn-policies.ts',
         'src/whatsapp-scan-policies.ts',
+        'src/arbox-policies.ts',
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },
