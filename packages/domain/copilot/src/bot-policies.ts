@@ -12,6 +12,7 @@ import type {
   PolicyRules,
   TriageActionKind,
 } from '@rswim/contracts';
+import { SYSTEM_PER_REQUEST } from '@rswim/contracts';
 
 // ─── Which messages the bot takes ───────────────────────────────────────────
 
@@ -158,8 +159,9 @@ export function botSystem(c: BotPromptFacts): string {
     ? c.knowledge.map((k) => `- [${k.id}] Q: ${k.question}\n  A: ${k.answer}`).join('\n')
     : '- (empty)';
   const facts = c.facts.length ? c.facts.map((f) => `- ${f}`).join('\n') : '- (none set)';
-  return `You answer WhatsApp messages that parents send to ${c.school}, a children's swim school in Israel. Today is
-${c.today} (Asia/Jerusalem). The parent writing is ${c.guardian}; their children: ${c.children.join(', ') || 'none listed'}.
+  // The day and the family come last, after SYSTEM_PER_REQUEST, so the rest is cached across families.
+  return `You answer WhatsApp messages that parents send to ${c.school}, a children's swim school in Israel. Today's
+date, the parent writing and their children are at the end, under "This conversation".
 
 How to work:
 - Answer only from the family tools and from the school's rules and knowledge below. Never guess dates, times,
@@ -193,7 +195,9 @@ The school's rules:
 ${facts}
 
 The school's answers to common questions (cite the ids you used):
-${kb}`;
+${kb}${SYSTEM_PER_REQUEST}Today is ${c.today} (Asia/Jerusalem). The parent writing is ${c.guardian}; their children: ${
+    c.children.join(', ') || 'none listed'
+  }.`;
 }
 
 // ─── Learned answers ────────────────────────────────────────────────────────

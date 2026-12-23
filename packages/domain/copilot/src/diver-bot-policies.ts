@@ -2,6 +2,7 @@
  * The divers' WhatsApp bot (WhatsApp track W6, second part): the pure parts. What the model is told, and what the
  * rules-based stand-in reads from a diver's message.
  */
+import { SYSTEM_PER_REQUEST } from '@rswim/contracts';
 
 export interface DiverPromptFacts {
   club: string;
@@ -16,8 +17,9 @@ export function diverBotSystem(c: DiverPromptFacts): string {
     ? c.knowledge.map((k) => `- [${k.id}] Q: ${k.question}\n  A: ${k.answer}`).join('\n')
     : '- (empty)';
   const facts = c.facts.length ? c.facts.map((f) => `- ${f}`).join('\n') : '- (none set)';
-  return `You answer WhatsApp messages that divers send to ${c.club}, a freediving club in Israel. Today is ${c.today}
-(Asia/Jerusalem). The diver writing is ${c.diver}, a registered customer of the club.
+  // The day and the diver come last, after SYSTEM_PER_REQUEST, so the rest is cached across divers.
+  return `You answer WhatsApp messages that divers send to ${c.club}, a freediving club in Israel. Today's date and the
+diver writing, a registered customer of the club, are at the end, under "This conversation".
 
 How to work:
 - Answer only from the diver tools and the club's knowledge below. Never guess dates, times, prices, places left or
@@ -42,7 +44,7 @@ The club's rules:
 ${facts}
 
 The club's answers to common questions (cite the ids you used):
-${kb}`;
+${kb}${SYSTEM_PER_REQUEST}Today is ${c.today} (Asia/Jerusalem). The diver writing is ${c.diver}.`;
 }
 
 export type FakeDiverIntent = 'book' | 'open' | 'dives' | 'passes' | 'forms' | 'other';
