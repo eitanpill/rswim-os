@@ -168,7 +168,8 @@ gender for a group that requires one.
 
 | Key | Default | Notes |
 |---|---|---|
-| `comms.quiet_hours` | `21:30–08:00` | |
+| `comms.quiet_hours` | `21:30–08:00` | Messages nobody asked for (reminders, notices, follow-ups) wait until it ends |
+| `comms.reply_window_min` | `60` | An answer (the bot's or the office's) to someone who wrote within this many minutes goes out at once, even in quiet hours; Shabbat and chag still hold |
 | `comms.block_shabbat_and_chag` | `true` | From candle lighting − 30 min to havdalah + 30 min |
 | `comms.lead_followup.max_nudges` | `3` | |
 | `comms.reminder_before_lesson_hours` | `2` | |

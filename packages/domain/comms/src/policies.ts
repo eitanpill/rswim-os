@@ -39,6 +39,8 @@ const explain = (code: string, params: Record<string, string | number> = {}): Ex
 export interface CommsRules {
   quietStart: string;
   quietEnd: string;
+  /** Minutes after someone wrote during which an answer to them skips quiet hours. */
+  replyWindowMinutes: number;
   blockRest: boolean;
   ratePerMinute: number;
   holidayNoticeDaysBefore: number;
@@ -57,6 +59,7 @@ export function commsRulesFrom(rules: PolicyRules): CommsRules {
   return {
     quietStart: c.quiet_hours_start ?? '21:30',
     quietEnd: c.quiet_hours_end ?? '08:00',
+    replyWindowMinutes: c.reply_window_min ?? 60,
     blockRest: c.block_shabbat_and_chag ?? true,
     ratePerMinute: c.rate_per_minute ?? 20,
     holidayNoticeDaysBefore: c.holiday_notice_days_before ?? 2,
@@ -130,6 +133,20 @@ function quietUntil(instant: Date, start: string, end: string): Date | null {
   if (start < end) return t >= start && t < end ? israelInstant(date, end) : null;
   if (t >= start) return israelInstant(addDays(date, 1), end);
   return t < end ? israelInstant(date, end) : null;
+}
+
+/**
+ * Is a message an answer to someone who just wrote? Quiet hours are for messages nobody asked for: a person who wrote
+ * within the school's reply window is awake and waiting, so the answer (the bot's, or the office's) goes now.
+ */
+export function answersJustNow(
+  receivedAt: Date | null | undefined,
+  instant: Date,
+  rules: Pick<CommsRules, 'replyWindowMinutes'>,
+): boolean {
+  if (!receivedAt) return false;
+  const age = instant.getTime() - receivedAt.getTime();
+  return age <= rules.replyWindowMinutes * MINUTE;
 }
 
 /**
