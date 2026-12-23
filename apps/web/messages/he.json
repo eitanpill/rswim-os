@@ -2680,6 +2680,7 @@
         "substitute_wave_minutes": "דקות עד הגל הבא של מחליפים"
       },
       "comms": {
+        "reply_window_min": "מענה מיידי למי שכתב ב־ (דקות), גם בשעות השקט",
         "block_shabbat_and_chag": "לא לשלוח בשבת ובחג",
         "lead_followup_max_nudges": "מקסימום תזכורות לליד",
         "reminder_before_lesson_hours": "תזכורת לפני שיעור",

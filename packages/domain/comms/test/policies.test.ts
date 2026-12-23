@@ -16,6 +16,7 @@ import {
   mentionedDate,
   renderTemplate,
   restWindowAt,
+  answersJustNow,
   sendDecision,
   templateVariables,
   triageDecision,
@@ -29,6 +30,7 @@ describe('commsRulesFrom', () => {
     expect(rules).toEqual({
       quietStart: '21:30',
       quietEnd: '08:00',
+      replyWindowMinutes: 60,
       blockRest: true,
       ratePerMinute: 20,
       holidayNoticeDaysBefore: 2,
@@ -95,6 +97,16 @@ describe('sendDecision', () => {
     expect(
       sendDecision(israelInstant('2026-10-10', '10:00'), rules, { reply: true }),
     ).toMatchObject({ action: 'hold', reason: 'rest_window' });
+  });
+
+  it('counts an answer as one to someone who just wrote only within the reply window', () => {
+    const now = israelInstant('2026-10-12', '05:36');
+    const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000);
+    expect(answersJustNow(minutesAgo(3), now, rules)).toBe(true);
+    expect(answersJustNow(minutesAgo(60), now, rules)).toBe(true);
+    expect(answersJustNow(minutesAgo(61), now, rules)).toBe(false);
+    expect(answersJustNow(null, now, rules)).toBe(false);
+    expect(answersJustNow(minutesAgo(1), now, { replyWindowMinutes: 0 })).toBe(false);
   });
 
   it('handles quiet hours that do not cross midnight, and none at all', () => {

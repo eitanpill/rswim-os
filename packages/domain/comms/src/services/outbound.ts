@@ -15,6 +15,7 @@ import {
   enqueueDecision,
   outboundShape,
   renderTemplate,
+  answersJustNow,
   sendDecision,
   shadowHolds,
   windowOpen,
@@ -89,6 +90,19 @@ async function bridgeMode(tx: Tx): Promise<'shadow' | 'live' | null> {
   return r.rows[0]?.mode ?? null;
 }
 
+/** When the message being answered arrived (null when there is none). */
+async function receivedAt(
+  tx: Tx,
+  inboundMessageId: string | null | undefined,
+): Promise<Date | null> {
+  if (!inboundMessageId) return null;
+  const [row] = await tx
+    .select({ at: schema.inboundMessages.receivedAt })
+    .from(schema.inboundMessages)
+    .where(eq(schema.inboundMessages.id, inboundMessageId));
+  return row?.at ?? null;
+}
+
 /**
  * Queues one message to one guardian, or logs why it cannot go. The same idempotency key queues once.
  * Returns the row's id and status (the existing row's when it was queued before).
@@ -126,7 +140,13 @@ export async function enqueueMessage(
     shadowHolds(cache.rules.suggestOnly ? 'shadow' : 'live', input.idempotencyKey);
   const timing =
     decision.status === 'queued' && !suggested
-      ? sendDecision(notBefore, cache.rules, { reply: !!input.inboundMessageId })
+      ? sendDecision(notBefore, cache.rules, {
+          reply: answersJustNow(
+            await receivedAt(tx, input.inboundMessageId),
+            notBefore,
+            cache.rules,
+          ),
+        })
       : null;
   const held = timing?.action === 'hold' ? timing : null;
   const [row] = await tx
@@ -429,12 +449,17 @@ export async function messageCounts(tx: Tx): Promise<Record<string, number>> {
 
 /**
  * A bot's suggestion (the GHL bridge in shadow mode) is sent by a person: it joins the queue now, and keeps to the
- * send window like any message.
+ * send window like any message (an answer to someone who just wrote skips quiet hours).
  */
 export async function sendSuggestion(tx: Tx, ctx: ServiceContext, messageId: string) {
   const rules = await commsRules(tx);
   const now = new Date();
-  const timing = sendDecision(now, rules);
+  const [suggestion] = await tx
+    .select({ inboundMessageId: messages.inboundMessageId })
+    .from(messages)
+    .where(eq(messages.id, messageId));
+  const reply = answersJustNow(await receivedAt(tx, suggestion?.inboundMessageId), now, rules);
+  const timing = sendDecision(now, rules, { reply });
   const held = timing.action === 'hold' ? timing : null;
   const rows = await tx
     .update(messages)

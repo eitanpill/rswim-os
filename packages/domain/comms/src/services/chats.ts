@@ -308,7 +308,11 @@ export async function replyToChat(tx: Tx, ctx: ServiceContext, raw: ChatReplyInp
     last.householdId && last.guardianId
       ? await replyToInbound(tx, ctx, { inboundMessageId: last.id, text: input.text })
       : last.leadId
-        ? await replyToLead(tx, ctx, { leadId: last.leadId, text: input.text })
+        ? await replyToLead(tx, ctx, {
+            leadId: last.leadId,
+            text: input.text,
+            inboundMessageId: last.id,
+          })
         : await enqueueMessage(tx, ctx, {
             guardian: {
               id: null,

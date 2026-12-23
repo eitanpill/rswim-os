@@ -408,7 +408,12 @@ export async function conversationOf(tx: Tx, householdId: string, limit = 50) {
     .limit(limit);
 }
 
-export const LeadReplyInput = z.object({ leadId: z.uuid(), text: requiredText(1000) });
+export const LeadReplyInput = z.object({
+  leadId: z.uuid(),
+  text: requiredText(1000),
+  /** The message being answered, when known (the conversation screen); otherwise the lead's latest. */
+  inboundMessageId: z.uuid().optional(),
+});
 export type LeadReplyInput = z.input<typeof LeadReplyInput>;
 
 /**
@@ -419,6 +424,15 @@ export async function replyToLead(tx: Tx, ctx: ServiceContext, raw: LeadReplyInp
   const input = LeadReplyInput.parse(raw);
   const { lead } = await getLead(tx, input.leadId);
   if (!lead.phone) throw new DomainError('leads.errors.noPhone');
+  // The answer is tied to what the lead wrote, so it goes at once when they wrote just now (quiet hours or not).
+  const [latest] = input.inboundMessageId
+    ? [{ id: input.inboundMessageId }]
+    : await tx
+        .select({ id: inboundMessages.id })
+        .from(inboundMessages)
+        .where(eq(inboundMessages.leadId, lead.id))
+        .orderBy(desc(inboundMessages.receivedAt))
+        .limit(1);
   const message = await enqueueMessage(tx, ctx, {
     guardian: {
       id: null,
@@ -431,6 +445,7 @@ export async function replyToLead(tx: Tx, ctx: ServiceContext, raw: LeadReplyInp
     templateKey: 'free_text',
     vars: { text: input.text },
     idempotencyKey: `lead-reply:${lead.id}:${randomUUID()}`,
+    inboundMessageId: latest?.id,
   });
   await advanceLead(tx, lead.id, 'talking');
   await tx

@@ -327,3 +327,10 @@ Old customers missing from the list (not on it, or their row matched no family) 
 Saving the list therefore marks the school's other families to check (`households.processor_check`, migration 0122):
 they are charged nothing, sent no link and asked for no card until the office marks them checked. Schools that never
 brought in a list, and families who join afterwards, are unaffected.
+
+## 2026-12-23: answers skip quiet hours, messages nobody asked for wait
+Pit, testing a new school's WhatsApp at 05:36: the office's answer to a new customer who had written a minute before
+waited for 08:00. A person who just wrote is awake and waiting, so an answer to them (the bot's, a bot suggestion the
+office sends, or the office's own reply to a family or a lead) goes at once when they wrote within
+`comms.reply_window_min` minutes (default 60). Reminders, notices, follow-ups and broadcasts keep waiting for quiet
+hours to end; Shabbat and chag still hold every message.

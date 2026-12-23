@@ -234,6 +234,8 @@ export const PolicyRules = z
       .object({
         quiet_hours_start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
         quiet_hours_end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+        /** An answer to someone who wrote within these minutes goes out at once, quiet hours or not. */
+        reply_window_min: int(0, 1440),
         block_shabbat_and_chag: z.boolean(),
         lead_followup_max_nudges: int(0, 20),
         reminder_before_lesson_hours: int(0, 72),
@@ -471,6 +473,7 @@ export const DEFAULT_ORG_RULES: PolicyRules = {
   comms: {
     quiet_hours_start: '21:30',
     quiet_hours_end: '08:00',
+    reply_window_min: 60,
     block_shabbat_and_chag: true,
     lead_followup_max_nudges: 3,
     reminder_before_lesson_hours: 2,

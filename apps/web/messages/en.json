@@ -2680,6 +2680,7 @@
         "substitute_wave_minutes": "Minutes before the next substitute wave"
       },
       "comms": {
+        "reply_window_min": "Answer at once someone who wrote within (minutes), even in quiet hours",
         "block_shabbat_and_chag": "No messages on Shabbat and holidays",
         "lead_followup_max_nudges": "Max lead follow-ups",
         "reminder_before_lesson_hours": "Reminder before lesson",
