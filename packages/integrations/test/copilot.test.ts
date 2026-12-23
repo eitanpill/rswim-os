@@ -1,6 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
-import { ClaudeCopilotModel, type CopilotRunInput } from '../src/copilot';
+import { SYSTEM_PER_REQUEST } from '@rswim/contracts';
+import {
+  ClaudeCopilotModel,
+  cachedSystem,
+  cachedTools,
+  type CopilotRunInput,
+} from '../src/copilot';
 
 const tools: CopilotRunInput['tools'] = [
   {
@@ -78,7 +84,9 @@ describe('ClaudeCopilotModel', () => {
     expect(calls[0]).toMatchObject({
       model: 'claude-sonnet-5-5',
       thinking: { type: 'adaptive' },
-      system: 'sys',
+      cache_control: { type: 'ephemeral' },
+      system: [{ type: 'text', text: 'sys', cache_control: { type: 'ephemeral' } }],
+      tools: [{ name: 'find_students', cache_control: { type: 'ephemeral' } }],
     });
     expect(calls[1]?.messages).toHaveLength(3);
     expect(calls[1]?.messages[2]).toMatchObject({
@@ -112,30 +120,24 @@ describe('ClaudeCopilotModel', () => {
     expect(out.trace).toHaveLength(2);
     expect(new ClaudeCopilotModel({ apiKey: 'k', model: 'm' }).name).toBe('claude:m');
   });
+});
 
-  it('with caching, marks the tools and system prompt and the conversation for Anthropic to keep', async () => {
-    const { calls, client } = scripted([
-      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'כן' }] },
-      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'כן' }] },
+describe('prompt caching', () => {
+  it('caches the system prompt up to its per-request part, and sends that part fresh', () => {
+    expect(cachedSystem(`rules${SYSTEM_PER_REQUEST}Today is 2026-12-23.`)).toEqual([
+      { type: 'text', text: 'rules', cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: 'This conversation:\nToday is 2026-12-23.' },
     ]);
-    await new ClaudeCopilotModel({ client, cache: true }).run({
-      system: 'sys',
-      prompt: 'x',
-      tools,
-      callTool: async () => null,
-    });
-    expect(calls[0]).toMatchObject({
-      system: [{ type: 'text', text: 'sys', cache_control: { type: 'ephemeral' } }],
-      cache_control: { type: 'ephemeral' },
-    });
-    // Without it (the default) the request is as before.
-    await new ClaudeCopilotModel({ client }).run({
-      system: 'sys',
-      prompt: 'x',
-      tools,
-      callTool: async () => null,
-    });
-    expect(calls[1]).toMatchObject({ system: 'sys' });
-    expect(calls[1]).not.toHaveProperty('cache_control');
+    expect(cachedSystem('all of it')).toEqual([
+      { type: 'text', text: 'all of it', cache_control: { type: 'ephemeral' } },
+    ]);
+  });
+
+  it('marks only the last tool', () => {
+    const two = [...tools, { ...tools[0]!, name: 'second' }];
+    const out = cachedTools(two);
+    expect(out[0]).not.toHaveProperty('cache_control');
+    expect(out[1]).toMatchObject({ name: 'second', cache_control: { type: 'ephemeral' } });
+    expect(cachedTools([])).toEqual([]);
   });
 });

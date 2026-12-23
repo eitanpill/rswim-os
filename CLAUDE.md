@@ -259,7 +259,7 @@ The owner sees the meter and what is connected on `/admin/connections` (`/dive/c
 (`aiModelFor`), and a cheaper level takes less of the allowance per answer (`aiActionTenths`). A question to her assistant takes
 three times a bot answer (`AI_FEATURE_LEVEL_TENTHS`), and the assistant has its own month per plan
 (`plans.copilot_monthly_questions` and `copilot_monthly_micros`, a cost ceiling; `copilotAllowance`): growth 300
-questions and at most $30, Pro none. The assistant caches its tools, system prompt and conversation (`cache: true`).
+questions and at most $30, Pro none.
 WhatsApp track (`docs/whatsapp/PLAN.md`): a WhatsApp message from a number that is not a family, staff member or diver
 opens a lead (`leads`, `@rswim/domain-crm` `leads.ts`; one list for swim and dive). Join requests, families, trial and
 group seats and divers move it on through database triggers (`app.touch_lead`). The office works them on

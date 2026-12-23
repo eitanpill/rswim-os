@@ -219,7 +219,7 @@ export function ownerCopilotModel(level: AiLevel, today: string): CopilotModel |
   if (process.env.RSWIM_COPILOT_FAKE === '1') return new FakeCopilotModel(today);
   const apiKey = process.env.ANTHROPIC_API_KEY;
   return apiKey
-    ? new ClaudeCopilotModel({ apiKey, model: aiModelFor('copilot', level), cache: true })
+    ? new ClaudeCopilotModel({ apiKey, model: aiModelFor('copilot', level) })
     : null;
 }
 
