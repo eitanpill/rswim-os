@@ -10,7 +10,5 @@ import { ClaudeCopilotModel, type CopilotModel } from '@rswim/integrations';
 export function copilotModel(today: string, level: AiLevel): CopilotModel | null {
   if (process.env.RSWIM_COPILOT_FAKE === '1') return new FakeCopilotModel(today);
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  return apiKey
-    ? new ClaudeCopilotModel({ apiKey, model: aiModelFor('copilot', level) })
-    : null;
+  return apiKey ? new ClaudeCopilotModel({ apiKey, model: aiModelFor('copilot', level) }) : null;
 }
