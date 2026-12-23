@@ -6322,7 +6322,13 @@
     "checkError": {
       "adapter_not_live": "The live connection to this processor isn't open yet. The details are saved, and nothing is charged until we test against a sandbox account.",
       "auth_failed": "The processor did not accept the keys. Check that you copied them in full.",
-      "other": "The connection failed. Try again or check the details with your processor."
+      "other": "The connection failed. Try again or check the details with your processor.",
+      "make_hook_gone": "Make does not know this webhook address. Check that you copied all of it and that the scenario was not deleted.",
+      "make_no_response": "The Make scenario did not answer. Make sure it is ON and has the response module from the template.",
+      "make_scenario_failed": "The Make scenario failed. Open it in Make and check its Grow connection.",
+      "make_grow_refused": "Grow refused to open a link. Check the Grow connection in the scenario.",
+      "make_no_link": "Make answered without a payment link. Make sure the response module is ours from the template.",
+      "make_unreachable": "We could not reach Make. Try again in a minute."
     },
     "methodName": {
       "card": "Credit card",
@@ -6352,7 +6358,8 @@
       "cashierUid": "Cashier UID",
       "apiKeyId": "API key ID",
       "apiKeySecret": "API key secret",
-      "pluginId": "Clearing plugin ID"
+      "pluginId": "Clearing plugin ID",
+      "makeUrl": "Make webhook address"
     },
     "errors": {
       "notConnected": "Online payment isn't available right now. Contact the business.",
@@ -6521,6 +6528,18 @@
           "Tap \"Connect\" and paste the three details."
         ]
       },
+      "grow_make": {
+        "blurb": "Grow through Make: for a business with a Grow account but no API codes. Make signs in to the existing account with the business number, phone and an SMS code, and opens a payment link there for each charge. Card only; refunds are made in Grow.",
+        "steps": [
+          "Open a free account on make.com (if you have none).",
+          "Download our template with the button below. In Make: Scenarios → Create a new scenario → the three dots → Import Blueprint, and pick the file.",
+          "Click the first module (Webhook) → Create a webhook → Save, and copy the address it made (it starts with https://hook.).",
+          "Click the Grow module → Create a connection → Grow, and sign in with the business number, the mobile on the Grow account and the SMS code. A VAT-exempt business picks VAT Exempt on the product.",
+          "Save the scenario and turn it ON, so it runs as soon as a request arrives.",
+          "Here: click \"Connect\", paste the webhook address and tick \"test mode\". The test payment is a real ₪1, refunded inside Grow.",
+          "Your existing standing orders in Grow do not change. A new standing order through Make is not supported yet."
+        ]
+      },
       "fake": {
         "blurb": "Demo processor for the demo environment: approves everything, no real money.",
         "steps": []
@@ -6560,7 +6579,8 @@
     "testRefunded": "Paid and refunded",
     "testRefundManual": "Refund it in the processor's own system",
     "refunded": "The payment was refunded.",
-    "refundManual": "This processor doesn't allow refunds from here. Refund the ₪1 in its own system."
+    "refundManual": "This processor doesn't allow refunds from here. Refund the ₪1 in its own system.",
+    "growMakeTemplate": "Download the Make template"
   },
   "receipts": {
     "kicker": "Money",
