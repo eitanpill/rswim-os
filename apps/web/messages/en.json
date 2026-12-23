@@ -1164,6 +1164,7 @@
       "billingName": "A name of 2 to 120 characters",
       "billingTaxId": "A number of 5 to 9 digits",
       "billingEmail": "Invalid email address",
+      "copilotCap": "Your assistant's questions for this month are used up. They renew on the 1st, and the Pro plan has no such limit.",
       "aiCap": "This month's AI actions are used up. A bigger plan raises the allowance, on the plan page.",
       "extra": "Unknown option",
       "notManual": "This school does not pay by hand",
@@ -2014,6 +2015,7 @@
       "dismissed": "Dismissed",
       "undone": "Undone"
     },
+    "planCopilotQuestions": "up to {count} questions a month",
     "planFeature": {
       "reports": "Reports",
       "courses": "Courses and cohorts",
@@ -4434,6 +4436,7 @@
     "subtitle": "Ask in Hebrew. The assistant checks and acts by the brain's settings: what it may do runs at once, everything else waits for your approval.",
     "prompt": "What should I do?",
     "promptHint": "E.g. \"Move Yoav to the Tuesday group\", \"Who owes us?\", \"Message Noa's parents: ...\"",
+    "left": "{left, plural, one {One question} other {# questions}} left of {questions} this month",
     "ask": "Send",
     "empty": "You haven't asked anything yet",
     "trace": "What was checked ({n})",

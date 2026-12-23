@@ -470,6 +470,41 @@ export function aiBudget(cap: number | null, used: number, warnPercent: number):
   return { state: percent >= warnPercent ? 'warn' : 'ok', percent, used, cap };
 }
 
+/** Where the owner's assistant stands against its own monthly limit (plans.copilot_monthly_*). */
+export interface CopilotBudget {
+  state: AiBudgetState;
+  /** Questions asked this month. */
+  asked: number;
+  /** The plan's questions a month; null = no limit of their own. */
+  questions: number | null;
+  /** Questions left this month; null when the plan sets no number of questions. */
+  left: number | null;
+  /** True when the month's questions stopped because they cost the platform what the plan allows, not by their number. */
+  byCost: boolean;
+}
+
+/**
+ * The assistant's month: over once the questions reach the plan's number or their cost reaches the plan's ceiling
+ * (`micros`, millionths of a dollar), so a run of long questions never costs more than the plan pays for. From
+ * `warnPercent` of either one the owner is told. A plan with neither is unlimited (the AI allowance still holds).
+ */
+export function copilotBudget(
+  limits: { questions: number | null; micros: number | null },
+  used: { asked: number; micros: number },
+  warnPercent: number,
+): CopilotBudget {
+  const { questions, micros } = limits;
+  const left = questions === null ? null : Math.max(0, questions - used.asked);
+  const base = { asked: used.asked, questions, left };
+  if (questions === null && micros === null) return { ...base, state: 'unlimited', byCost: false };
+  const overCount = questions !== null && used.asked >= questions;
+  const overCost = micros !== null && used.micros >= micros;
+  if (overCount || overCost) return { ...base, left: 0, state: 'over', byCost: !overCount };
+  const share = (n: number, cap: number | null) => (cap ? Math.floor((n / cap) * 100) : 0);
+  const percent = Math.max(share(used.asked, questions), share(used.micros, micros));
+  return { ...base, state: percent >= warnPercent ? 'warn' : 'ok', byCost: false };
+}
+
 // ─── The free trial, as the owner sees it ───────────────────────────────────
 
 export interface TrialTimeline {

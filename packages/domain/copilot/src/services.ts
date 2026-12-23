@@ -44,7 +44,7 @@ import {
   requestSubstitute,
   todayIL,
 } from '@rswim/domain-scheduling';
-import { assertAiAllowed, recordAiUsage } from '@rswim/domain-platform';
+import { assertAiAllowed, assertCopilotAllowed, recordAiUsage } from '@rswim/domain-platform';
 import { resolvePolicyFor } from '@rswim/domain-settings';
 import {
   traced,
@@ -888,6 +888,8 @@ export async function askCopilot(
   const gate = await copilotAvailable(tx, model);
   if (!gate.ok) throw new DomainError(gate.code);
   await assertAiAllowed(tx);
+  // The assistant's own monthly limit on the plan, so long questions never cost more than the plan pays for.
+  await assertCopilotAllowed(tx);
   const text = prompt.trim();
   if (!text || text.length > 2000) throw new DomainError('copilot.errors.prompt');
   const today = await todayIL(tx);

@@ -7,6 +7,7 @@ import {
   undoable,
   type CopilotActionRow,
 } from '@rswim/domain-copilot';
+import { copilotAllowance } from '@rswim/domain-platform';
 import { todayIL } from '@rswim/domain-scheduling';
 import { Badge, Card, EmptyState, PageHeader } from '@rswim/ui';
 import { ActionButton, ActionForm, SubmitButton, TextareaField } from '@/components/form';
@@ -39,10 +40,12 @@ export default async function CopilotPage() {
   const t = await getTranslations('copilot');
   const label = await enumLabel();
   const explain = await explainer();
-  const { gate, exchanges } = await withSession(async (tx) => ({
+  const { gate, exchanges, month } = await withSession(async (tx) => ({
     gate: await copilotAvailable(tx, copilotModel(await todayIL(tx), await aiLevel(tx))),
     exchanges: await listCopilot(tx),
+    month: await copilotAllowance(tx),
   }));
+  const te = await getTranslations('platform.errors');
   const summary = (a: CopilotActionRow) => {
     const p = { ...a.summary.params };
     if (typeof p.date === 'string') p.date = dmy(p.date);
@@ -62,12 +65,24 @@ export default async function CopilotPage() {
         }
       />
       <div className="flex flex-col gap-4">
-        {gate.ok ? (
+        {gate.ok && month.state === 'over' ? (
+          <Card data-testid="copilot-cap">
+            <p className="text-sm">{te('copilotCap')}</p>
+          </Card>
+        ) : gate.ok ? (
           <Card>
             <ActionForm action={askCopilotAction} testId="copilot-form" resetOnSuccess>
               <TextareaField name="prompt" label={t('prompt')} hint={t('promptHint')} rows={3} />
-              <div>
+              <div className="flex flex-wrap items-center gap-3">
                 <SubmitButton>{t('ask')}</SubmitButton>
+                {month.left !== null ? (
+                  <span
+                    className={`text-xs ${month.state === 'warn' ? 'text-warn-ink' : 'text-ink-muted'}`}
+                    data-testid="copilot-left"
+                  >
+                    {t('left', { left: month.left, questions: month.questions ?? 0 })}
+                  </span>
+                ) : null}
               </div>
             </ActionForm>
           </Card>

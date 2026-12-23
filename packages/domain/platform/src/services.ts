@@ -116,6 +116,8 @@ export interface PublicPlan {
   maxVenues: number | null;
   features: string[];
   trialDays: number;
+  /** The owner's assistant's questions a month, where the plan limits them. */
+  copilotQuestions: number | null;
 }
 
 /** The price list a visitor sees before signing in (landing page): active plans, in order. */
@@ -130,6 +132,7 @@ export async function publicPlans(tx: Tx): Promise<PublicPlan[]> {
     max_venues: number | null;
     features: string[];
     trial_days: number;
+    copilot_monthly_questions: number | null;
   }>(tx, sql`select * from public.public_plans()`);
   return list.map((p) => ({
     code: p.code,
@@ -141,6 +144,7 @@ export async function publicPlans(tx: Tx): Promise<PublicPlan[]> {
     maxVenues: p.max_venues,
     features: p.features,
     trialDays: p.trial_days,
+    copilotQuestions: p.copilot_monthly_questions,
   }));
 }
 

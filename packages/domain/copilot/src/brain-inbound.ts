@@ -21,7 +21,7 @@ import { asc, desc, eq, schema, sql, type Tx } from '@rswim/db';
 import { enqueueMessage } from '@rswim/domain-comms';
 import type { ServiceContext } from '@rswim/domain-core';
 import { instructorDay } from '@rswim/domain-dive';
-import { aiAllowed, hasFeature } from '@rswim/domain-platform';
+import { aiAllowed, copilotAllowance, hasFeature } from '@rswim/domain-platform';
 import { todayIL } from '@rswim/domain-scheduling';
 import { resolvePolicyFor } from '@rswim/domain-settings';
 import type { CopilotModel } from '@rswim/integrations';
@@ -188,6 +188,8 @@ async function ownerQuestion(
   // The assistant belongs to plans that include it, on WhatsApp as on its screen.
   if (!(await hasFeature(tx, 'copilot'))) return { outcome: 'skipped', reason: 'not_for_brain' };
   if (!(await aiAllowed(tx))) return { outcome: 'skipped', reason: 'ai_cap' };
+  if ((await copilotAllowance(tx)).state === 'over')
+    return { outcome: 'skipped', reason: 'ai_cap' };
   const userId = await schoolOwner(tx);
   if (!userId) return { outcome: 'skipped', reason: 'no_owner' };
   const requestId = await askCopilot(tx, { orgId: ctx.orgId, userId }, model, text);

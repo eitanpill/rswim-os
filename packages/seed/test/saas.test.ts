@@ -447,7 +447,11 @@ describe('platform billing', () => {
     await admin((tx) =>
       updateSchool(tx, { organizationId: orgId, action: 'plan', planCode: 'growth' }, '2026-12-12'),
     );
-    expect(await owner((tx) => myFeatures(tx))).toMatchObject({ reports: true, copilot: false });
+    expect(await owner((tx) => myFeatures(tx))).toMatchObject({
+      reports: true,
+      copilot: true,
+      institutions: false,
+    });
     expect(
       await code(
         admin((tx) =>

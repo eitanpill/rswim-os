@@ -104,7 +104,12 @@ export async function Landing() {
                     );
                   })}
                   {p.features.map((f) => (
-                    <li key={f}>✓ {tEnum(`planFeature.${f}`)}</li>
+                    <li key={f}>
+                      ✓ {tEnum(`planFeature.${f}`)}
+                      {f === 'copilot' && p.copilotQuestions !== null
+                        ? ` (${tEnum('planCopilotQuestions', { count: p.copilotQuestions })})`
+                        : null}
+                    </li>
                   ))}
                 </ul>
                 <p className="mt-auto text-sm text-ink-muted">

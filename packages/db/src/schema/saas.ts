@@ -63,6 +63,12 @@ export const plans = pgTable(
     /** The month's AI actions while the school is on its free trial (fix plan, item 4). null = `aiMonthlyActions`. */
     aiTrialActions: integer('ai_trial_actions'),
     /**
+     * The owner's assistant's own monthly limit, on top of the AI allowance (migration 0123): questions (rows of
+     * `ai_usage` with feature `copilot`) and what they may cost the platform, in millionths of a dollar. null = none.
+     */
+    copilotMonthlyQuestions: integer('copilot_monthly_questions'),
+    copilotMonthlyMicros: bigint('copilot_monthly_micros', { mode: 'number' }),
+    /**
      * The plan's standing-order link in Morning (its fixed monthly price), set by a platform admin. While it is set the
      * owner opens her standing order there instead of saving a card (migration 0113).
      */
@@ -75,6 +81,8 @@ export const plans = pgTable(
     check('plans_price_check', sql`${t.priceAgorot} >= 0`),
     check('plans_ai_actions_check', sql`${t.aiMonthlyActions} >= 0`),
     check('plans_ai_trial_actions_check', sql`${t.aiTrialActions} >= 0`),
+    check('plans_copilot_questions_check', sql`${t.copilotMonthlyQuestions} >= 0`),
+    check('plans_copilot_micros_check', sql`${t.copilotMonthlyMicros} >= 0`),
     check('plans_trial_reminder_days_check', sql`${t.trialReminderDays} >= 0`),
     check('plans_standing_order_url_check', sql.raw(`standing_order_url ~ '^https://[^\\s]+$'`)),
     check('plans_features_check', sql.raw(`features <@ array[${inList(PLAN_FEATURES)}]::text[]`)),
