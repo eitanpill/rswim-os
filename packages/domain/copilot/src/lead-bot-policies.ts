@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import type { BotHandoffReason, LeadStage, Vertical } from '@rswim/contracts';
+import { SYSTEM_PER_REQUEST } from '@rswim/contracts';
 import { sensitiveTopic } from './bot-policies';
 
 // ─── Which lead messages the bot takes ──────────────────────────────────────
@@ -184,10 +185,8 @@ export function leadBotSystem(c: LeadBotPromptFacts): string {
     .join('; ');
   return `You answer WhatsApp messages from people who are not yet customers of ${c.business}, ${kind} in Israel${
     c.city ? ` (${c.city})` : ''
-  }. Today is ${c.today} (Asia/Jerusalem). You are the business's front desk: friendly, quick and accurate.
-
-What you know about this person: ${known || 'nothing yet'}.
-The next detail to ask for: ${c.next ?? 'none, you have what you need'}.
+  }. You are the business's front desk: friendly, quick and accurate. Today's date, what you know about this person
+and the next detail to ask for are at the end, under "This conversation".
 
 How to work:
 - Answer questions only from business_info, search_knowledge and the facts below. Never guess prices, times, places
@@ -218,7 +217,9 @@ The business's rules:
 ${lines(c.facts)}
 ${c.moduleFacts.length ? `\nMore the business offers:\n${lines(c.moduleFacts)}\n` : ''}
 The business's answers to common questions (cite the ids you used):
-${kb}`;
+${kb}${SYSTEM_PER_REQUEST}Today is ${c.today} (Asia/Jerusalem).
+What you know about this person: ${known || 'nothing yet'}.
+The next detail to ask for: ${c.next ?? 'none, you have what you need'}.`;
 }
 
 // ─── The rules-based stand-in ───────────────────────────────────────────────

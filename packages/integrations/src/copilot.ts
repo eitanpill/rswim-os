@@ -2,7 +2,7 @@
  * The model behind the owner's copilot (brief §6.15). The domain hands it a prompt and tools; the model may only read
  * through those tools and propose actions through them. Nothing it does changes data: proposals wait for the owner.
  */
-import { AI_DEFAULT_LEVEL, aiModelFor } from '@rswim/contracts';
+import { AI_DEFAULT_LEVEL, SYSTEM_PER_REQUEST, aiModelFor } from '@rswim/contracts';
 import Anthropic from '@anthropic-ai/sdk';
 import { reportUsage } from './usage';
 
@@ -43,6 +43,26 @@ export interface CopilotRunResult {
 export interface CopilotModel {
   readonly name: string;
   run(input: CopilotRunInput): Promise<CopilotRunResult>;
+}
+
+const CACHE = { type: 'ephemeral' } as const;
+
+/**
+ * The system prompt as blocks, with a cache breakpoint after the part every request shares (prompt caching: a cache
+ * hit costs 5% of the input price, a write 125%, for five minutes).
+ */
+export function cachedSystem(system: string): Anthropic.TextBlockParam[] {
+  const at = system.lastIndexOf(SYSTEM_PER_REQUEST);
+  if (at <= 0) return [{ type: 'text', text: system, cache_control: CACHE }];
+  return [
+    { type: 'text', text: system.slice(0, at), cache_control: CACHE },
+    { type: 'text', text: system.slice(at + 2) },
+  ];
+}
+
+/** The tools with a cache breakpoint on the last one: the same list for every request, so it is read from the cache. */
+export function cachedTools(tools: CopilotTool[]): Anthropic.Tool[] {
+  return tools.map((t, i) => (i === tools.length - 1 ? { ...t, cache_control: CACHE } : t));
 }
 
 /** Runs a tool and records it, turning a failure into an error result. */
@@ -91,8 +111,11 @@ export class ClaudeCopilotModel implements CopilotModel {
         model: this.model,
         max_tokens: 16000,
         thinking: { type: 'adaptive' },
-        system: input.system,
-        tools: input.tools,
+        // Tools, then the shared system prompt, then (the top-level marker) the conversation so far: each later turn of
+        // the same answer reads all of it from the cache.
+        cache_control: CACHE,
+        system: cachedSystem(input.system),
+        tools: cachedTools(input.tools),
         messages,
       });
       reportUsage(this.model, response.usage);
