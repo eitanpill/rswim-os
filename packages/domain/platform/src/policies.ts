@@ -218,6 +218,24 @@ export function invoiceFor(
   };
 }
 
+/**
+ * The month's invoice with the assistant's packs bought before it (not yet on an invoice): added to the plan's price,
+ * or billed alone when the plan bills nothing this month (the school left at the end of the month the packs were
+ * bought in), so a pack is never given for free.
+ */
+export function withPacksDue(
+  due: ReturnType<typeof invoiceFor>,
+  packsAgorot: number,
+  planCode: string,
+  period: string,
+):
+  | { bill: true; amountAgorot: number; packsAgorot: number; planCode: string; coversFrom: string }
+  | { bill: false; reason: string } {
+  if (due.bill) return { ...due, amountAgorot: due.amountAgorot + packsAgorot, packsAgorot };
+  if (packsAgorot === 0) return due;
+  return { bill: true, amountAgorot: packsAgorot, packsAgorot, planCode, coversFrom: period };
+}
+
 /** Whether a declined invoice is due for another attempt today (the plan says how often and how many times). */
 export function retryDue(
   invoice: { status: string; attempts: number; lastAttemptOn: string | null },
@@ -503,6 +521,58 @@ export function copilotBudget(
   const share = (n: number, cap: number | null) => (cap ? Math.floor((n / cap) * 100) : 0);
   const percent = Math.max(share(used.asked, questions), share(used.micros, micros));
   return { ...base, state: percent >= warnPercent ? 'warn' : 'ok', byCost: false };
+}
+
+// ─── More questions for the assistant ───────────────────────────────────────
+
+export interface CopilotPackFacts {
+  /** The plan's pack: its questions and price; null = the plan offers none. */
+  pack: { questions: number; priceAgorot: number; max: number } | null;
+  owner: boolean;
+  status: SubscriptionStatus | null;
+  cancelsOn: string | null;
+  mandateId: string | null;
+  /** The school pays by hand (`manual_billing`). */
+  manualBilling: boolean;
+  /** The plan is paid by a fixed standing order in Morning (`plans.standing_order_url`). */
+  standingOrder: boolean;
+  /** Packs already bought this month. */
+  boughtThisMonth: number;
+}
+
+export type CopilotPackDecision =
+  | { buy: true; questions: number; priceAgorot: number }
+  | { buy: false; reason: 'none' | 'owner' | 'notCharged' | 'max' };
+
+/**
+ * Whether the owner may buy one more pack of questions for her assistant now (Pit 2026-12-23: 100 questions for ₪49
+ * on the next monthly invoice). Only a school we charge ourselves by its saved card may: a Morning standing order
+ * charges a fixed sum and a school that pays by hand pays what it is told, so neither could pay for a pack. A trial,
+ * a school behind on payment or one leaving at the end of the month has no next invoice to carry it.
+ */
+export function mayBuyCopilotPack(f: CopilotPackFacts): CopilotPackDecision {
+  if (!f.pack) return { buy: false, reason: 'none' };
+  if (!f.owner) return { buy: false, reason: 'owner' };
+  const charged =
+    f.status === 'active' &&
+    f.cancelsOn === null &&
+    f.mandateId !== null &&
+    !f.manualBilling &&
+    !f.standingOrder;
+  if (!charged) return { buy: false, reason: 'notCharged' };
+  if (f.boughtThisMonth >= f.pack.max) return { buy: false, reason: 'max' };
+  return { buy: true, questions: f.pack.questions, priceAgorot: f.pack.priceAgorot };
+}
+
+/** A month's limits with the packs bought this month added (a limit the plan does not set stays unset). */
+export function withPacks(
+  limits: { questions: number | null; micros: number | null },
+  packs: { questions: number; micros: number },
+): { questions: number | null; micros: number | null } {
+  return {
+    questions: limits.questions === null ? null : limits.questions + packs.questions,
+    micros: limits.micros === null ? null : limits.micros + packs.micros,
+  };
 }
 
 // ─── The free trial, as the owner sees it ───────────────────────────────────

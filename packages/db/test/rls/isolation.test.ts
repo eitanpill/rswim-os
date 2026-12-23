@@ -132,6 +132,7 @@ const TENANT_TABLES = [
   'business_memories',
   'coach_weeks',
   'ai_usage',
+  'copilot_packs',
   'bot_replies',
   'bot_knowledge',
   'weekly_digests',

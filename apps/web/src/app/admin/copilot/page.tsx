@@ -7,7 +7,8 @@ import {
   undoable,
   type CopilotActionRow,
 } from '@rswim/domain-copilot';
-import { copilotAllowance } from '@rswim/domain-platform';
+import { copilotAllowance, copilotPackOffer } from '@rswim/domain-platform';
+import { agorot, formatILS } from '@rswim/money';
 import { todayIL } from '@rswim/domain-scheduling';
 import { Badge, Card, EmptyState, PageHeader } from '@rswim/ui';
 import { ActionButton, ActionForm, SubmitButton, TextareaField } from '@/components/form';
@@ -17,6 +18,7 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import {
   askCopilotAction,
+  buyCopilotPackAction,
   confirmCopilotActionAction,
   dismissCopilotActionAction,
   undoCopilotActionAction,
@@ -40,12 +42,31 @@ export default async function CopilotPage() {
   const t = await getTranslations('copilot');
   const label = await enumLabel();
   const explain = await explainer();
-  const { gate, exchanges, month } = await withSession(async (tx) => ({
+  const { gate, exchanges, month, pack } = await withSession(async (tx) => ({
     gate: await copilotAvailable(tx, copilotModel(await todayIL(tx), await aiLevel(tx))),
     exchanges: await listCopilot(tx),
     month: await copilotAllowance(tx),
+    pack: await copilotPackOffer(tx),
   }));
   const te = await getTranslations('platform.errors');
+  // More questions only where the month has a number of questions and we charge the school by card ourselves.
+  const buy =
+    pack.buy && month.questions !== null && month.state !== 'ok' ? (
+      <div className="flex flex-col gap-1" data-testid="copilot-pack">
+        <ActionButton
+          action={buyCopilotPackAction}
+          variant="secondary"
+          showSuccess
+          confirm={t('packConfirm', {
+            questions: pack.questions,
+            price: formatILS(agorot(pack.priceAgorot)),
+          })}
+        >
+          {t('packBuy', { questions: pack.questions, price: formatILS(agorot(pack.priceAgorot)) })}
+        </ActionButton>
+        <span className="text-xs text-ink-muted">{t('packHint')}</span>
+      </div>
+    ) : null;
   const summary = (a: CopilotActionRow) => {
     const p = { ...a.summary.params };
     if (typeof p.date === 'string') p.date = dmy(p.date);
@@ -68,6 +89,7 @@ export default async function CopilotPage() {
         {gate.ok && month.state === 'over' ? (
           <Card data-testid="copilot-cap">
             <p className="text-sm">{te('copilotCap')}</p>
+            {buy ? <div className="mt-3">{buy}</div> : null}
           </Card>
         ) : gate.ok ? (
           <Card>
@@ -85,6 +107,7 @@ export default async function CopilotPage() {
                 ) : null}
               </div>
             </ActionForm>
+            {buy ? <div className="mt-3">{buy}</div> : null}
           </Card>
         ) : (
           <Card data-testid="copilot-off">

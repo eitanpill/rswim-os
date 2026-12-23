@@ -9,6 +9,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -69,6 +70,14 @@ export const plans = pgTable(
     copilotMonthlyQuestions: integer('copilot_monthly_questions'),
     copilotMonthlyMicros: bigint('copilot_monthly_micros', { mode: 'number' }),
     /**
+     * The pack of more questions the owner may buy when the month's run out (migration 0124): its questions, the cost
+     * it adds to the month's ceiling (micro-USD), its price and how many a month. null questions = no packs.
+     */
+    copilotPackQuestions: integer('copilot_pack_questions'),
+    copilotPackMicros: bigint('copilot_pack_micros', { mode: 'number' }),
+    copilotPackPriceAgorot: integer('copilot_pack_price_agorot'),
+    copilotPackMax: smallint('copilot_pack_max'),
+    /**
      * The plan's standing-order link in Morning (its fixed monthly price), set by a platform admin. While it is set the
      * owner opens her standing order there instead of saving a card (migration 0113).
      */
@@ -83,6 +92,12 @@ export const plans = pgTable(
     check('plans_ai_trial_actions_check', sql`${t.aiTrialActions} >= 0`),
     check('plans_copilot_questions_check', sql`${t.copilotMonthlyQuestions} >= 0`),
     check('plans_copilot_micros_check', sql`${t.copilotMonthlyMicros} >= 0`),
+    check(
+      'plans_copilot_pack_check',
+      sql.raw(
+        '(copilot_pack_questions is null) = (copilot_pack_price_agorot is null) and coalesce(copilot_pack_questions, 1) > 0 and coalesce(copilot_pack_micros, 0) >= 0 and coalesce(copilot_pack_price_agorot, 1) > 0 and coalesce(copilot_pack_max, 1) > 0',
+      ),
+    ),
     check('plans_trial_reminder_days_check', sql`${t.trialReminderDays} >= 0`),
     check('plans_standing_order_url_check', sql.raw(`standing_order_url ~ '^https://[^\\s]+$'`)),
     check('plans_features_check', sql.raw(`features <@ array[${inList(PLAN_FEATURES)}]::text[]`)),
@@ -150,6 +165,8 @@ export const platformInvoices = pgTable(
     coversFrom: date('covers_from').notNull(),
     planCode: text('plan_code').notNull(),
     amountAgorot: integer('amount_agorot').notNull(),
+    /** The part of the amount for the assistant's packs bought the month before (migration 0124). */
+    packsAgorot: integer('packs_agorot').notNull().default(0),
     status: text('status').notNull().default('open'),
     attempts: smallint('attempts').notNull().default(0),
     lastAttemptOn: date('last_attempt_on'),
@@ -167,6 +184,10 @@ export const platformInvoices = pgTable(
     unique('platform_invoices_org_id').on(t.organizationId, t.id),
     unique('platform_invoices_org_period').on(t.organizationId, t.period),
     check('platform_invoices_amount_check', sql`${t.amountAgorot} >= 0`),
+    check(
+      'platform_invoices_packs_check',
+      sql.raw('packs_agorot >= 0 and packs_agorot <= amount_agorot'),
+    ),
     check(
       'platform_invoices_status_check',
       sql.raw(`status in (${inList(PLATFORM_INVOICE_STATUSES)})`),
@@ -335,6 +356,38 @@ export const directoryMemberships = pgTable(
  * One piece of AI work for a school (SaaS stage 6): which feature, which model, the tokens and what it cost in
  * millionths of a dollar. Append-only; the month's count is held against the plan's `ai_monthly_actions`.
  */
+/**
+ * A pack of more questions for the owner's assistant (migration 0124): bought by the owner for the month (`period`, its
+ * 1st), it raises that month's limit, and the next month's invoice charges it (`invoiceId`). Never deleted.
+ */
+export const copilotPacks = pgTable(
+  'copilot_packs',
+  {
+    id: id(),
+    organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    period: date('period').notNull(),
+    questions: integer('questions').notNull(),
+    micros: bigint('micros', { mode: 'number' }),
+    priceAgorot: integer('price_agorot').notNull(),
+    boughtBy: uuid('bought_by').notNull(),
+    invoiceId: uuid('invoice_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('copilot_packs_org_id').on(t.organizationId, t.id),
+    index('copilot_packs_period').on(t.organizationId, t.period),
+    foreignKey({
+      name: 'copilot_packs_invoice_fk',
+      columns: [t.organizationId, t.invoiceId],
+      foreignColumns: [platformInvoices.organizationId, platformInvoices.id],
+    }),
+    check(
+      'copilot_packs_amounts_check',
+      sql.raw('questions > 0 and price_agorot > 0 and coalesce(micros, 0) >= 0'),
+    ),
+  ],
+);
+
 export const aiUsage = pgTable(
   'ai_usage',
   {

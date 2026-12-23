@@ -19,6 +19,7 @@ export const PLAN_CATALOG = [
     features: ['parent_bot'],
     copilotQuestions: null,
     copilotMicros: null,
+    copilotPack: null,
     aiActions: 300,
     trialAiActions: 300,
     trialDays: 30,
@@ -34,6 +35,8 @@ export const PLAN_CATALOG = [
     features: ['reports', 'courses', 'transport', 'copilot', 'parent_bot'],
     copilotQuestions: 300,
     copilotMicros: 30_000_000,
+    // 100 more questions for ₪49 (at most 3 a month), up to $10 more of cost each (Pit 2026-12-23).
+    copilotPack: { questions: 100, micros: 10_000_000, priceAgorot: 4900, max: 3 },
     aiActions: 2000,
     trialAiActions: 300,
     trialDays: 30,
@@ -49,6 +52,7 @@ export const PLAN_CATALOG = [
     features: ['reports', 'courses', 'transport', 'institutions', 'copilot', 'parent_bot'],
     copilotQuestions: null,
     copilotMicros: null,
+    copilotPack: null,
     aiActions: 3000,
     trialAiActions: 300,
     trialDays: 30,
@@ -63,14 +67,17 @@ export async function upsertPlans(client: {
     await client.query(
       `insert into plans (code, name_he, name_en, price_agorot, max_students, max_staff, max_venues, features, sort_order,
                           ai_monthly_actions, ai_trial_actions, trial_days,
-                          copilot_monthly_questions, copilot_monthly_micros)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                          copilot_monthly_questions, copilot_monthly_micros, copilot_pack_questions,
+                          copilot_pack_micros, copilot_pack_price_agorot, copilot_pack_max)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        on conflict (code) do update set name_he = excluded.name_he, name_en = excluded.name_en,
          price_agorot = excluded.price_agorot, max_students = excluded.max_students, max_staff = excluded.max_staff,
          max_venues = excluded.max_venues, features = excluded.features, sort_order = excluded.sort_order,
          ai_monthly_actions = excluded.ai_monthly_actions, ai_trial_actions = excluded.ai_trial_actions,
          trial_days = excluded.trial_days, copilot_monthly_questions = excluded.copilot_monthly_questions,
-         copilot_monthly_micros = excluded.copilot_monthly_micros`,
+         copilot_monthly_micros = excluded.copilot_monthly_micros,
+         copilot_pack_questions = excluded.copilot_pack_questions, copilot_pack_micros = excluded.copilot_pack_micros,
+         copilot_pack_price_agorot = excluded.copilot_pack_price_agorot, copilot_pack_max = excluded.copilot_pack_max`,
       [
         p.code,
         p.he,
@@ -86,6 +93,10 @@ export async function upsertPlans(client: {
         p.trialDays,
         p.copilotQuestions,
         p.copilotMicros,
+        p.copilotPack?.questions ?? null,
+        p.copilotPack?.micros ?? null,
+        p.copilotPack?.priceAgorot ?? null,
+        p.copilotPack?.max ?? null,
       ],
     );
   }
