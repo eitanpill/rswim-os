@@ -869,6 +869,13 @@
       "when": 1798046400000,
       "tag": "0123_copilot_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1798132800000,
+      "tag": "0124_copilot_packs",
+      "breakpoints": true
     }
   ]
 }

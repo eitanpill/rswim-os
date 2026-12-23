@@ -16,8 +16,10 @@ import {
 } from '@rswim/contracts';
 import { schema, sql, type Tx } from '@rswim/db';
 import { DomainError } from '@rswim/domain-core';
-import { aiBudget, copilotBudget, type AiBudget, type CopilotBudget } from './policies';
+import { aiBudget, copilotBudget, withPacks, type AiBudget, type CopilotBudget } from './policies';
 
+/** This month's first day in Asia/Jerusalem, as a date (the period a pack is bought in). */
+const THIS_PERIOD = sql`(date_trunc('month', now() at time zone 'Asia/Jerusalem'))::date`;
 const MONTH_START = sql`(date_trunc('month', now() at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem')`;
 
 /**
@@ -84,18 +86,26 @@ export async function copilotAllowance(tx: Tx): Promise<CopilotBudget> {
     micros: string | number | null;
     asked: string | number;
     spent: string | number;
+    pack_questions: string | number;
+    pack_micros: string | number;
   }>(
-    sql`select p.copilot_monthly_questions questions, p.copilot_monthly_micros micros, u.asked, u.spent
+    sql`select p.copilot_monthly_questions questions, p.copilot_monthly_micros micros, u.asked, u.spent,
+               k.questions pack_questions, k.micros pack_micros
         from (select count(*) asked, coalesce(sum(cost_micros), 0) spent from ai_usage
               where feature = 'copilot' and created_at >= ${MONTH_START}) u
+        cross join (select coalesce(sum(questions), 0) questions, coalesce(sum(micros), 0) micros from copilot_packs
+                    where period = ${THIS_PERIOD}) k
         left join (select p.* from org_subscriptions s join plans p on p.code = s.plan_code limit 1) p on true`,
   );
   const row = r.rows[0];
   return copilotBudget(
-    {
-      questions: row?.questions ?? null,
-      micros: row?.micros === null || row?.micros === undefined ? null : Number(row.micros),
-    },
+    withPacks(
+      {
+        questions: row?.questions ?? null,
+        micros: row?.micros === null || row?.micros === undefined ? null : Number(row.micros),
+      },
+      { questions: Number(row?.pack_questions ?? 0), micros: Number(row?.pack_micros ?? 0) },
+    ),
     { asked: Number(row?.asked ?? 0), micros: Number(row?.spent ?? 0) },
     AI_WARN_PERCENT,
   );

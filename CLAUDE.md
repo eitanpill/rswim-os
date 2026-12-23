@@ -259,7 +259,11 @@ The owner sees the meter and what is connected on `/admin/connections` (`/dive/c
 (`aiModelFor`), and a cheaper level takes less of the allowance per answer (`aiActionTenths`). A question to her assistant takes
 three times a bot answer (`AI_FEATURE_LEVEL_TENTHS`), and the assistant has its own month per plan
 (`plans.copilot_monthly_questions` and `copilot_monthly_micros`, a cost ceiling; `copilotAllowance`): growth 300
-questions and at most $30, Pro none.
+questions and at most $30, Pro none. When they run out the owner may buy a pack on `/admin/copilot` (`plans.copilot_pack_*`,
+growth 100 questions and $10 more for ₪49, three a month; table `copilot_packs`, `buyCopilotPack`): only a school we
+charge by its saved card (`mayBuyCopilotPack`; never a Morning standing order, manual billing, a trial, a school behind
+or leaving, and the database's `app.copilot_pack_fill` refuses the same and fills the pack from the plan); the pack adds
+to the month at once and next month's invoice carries it (`platform_invoices.packs_agorot`, a line of its own).
 WhatsApp track (`docs/whatsapp/PLAN.md`): a WhatsApp message from a number that is not a family, staff member or diver
 opens a lead (`leads`, `@rswim/domain-crm` `leads.ts`; one list for swim and dive). Join requests, families, trial and
 group seats and divers move it on through database triggers (`app.touch_lead`). The office works them on
