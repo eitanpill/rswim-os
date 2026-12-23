@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ORG_RULES } from '@rswim/contracts';
+import { DEFAULT_ORG_RULES, SYSTEM_PER_REQUEST } from '@rswim/contracts';
 import {
   agentKindOfDraft,
   BotAnswer,
@@ -144,6 +144,12 @@ describe('botSystem', () => {
     expect(s).toContain('נועה, איתי');
     expect(s).toContain('- Monthly charge');
     expect(s).toContain('[k1] Q: איפה חונים?');
+    // The family and the day come after the shared part, so the shared part is cached across families.
+    const [shared, perRequest] = s.split(SYSTEM_PER_REQUEST);
+    expect(shared).not.toContain('מיכל');
+    expect(shared).not.toContain('2026-10-08');
+    expect(perRequest).toContain('מיכל');
+    expect(perRequest).toContain('2026-10-08');
   });
   it('says so when nothing is set', () => {
     const s = botSystem({

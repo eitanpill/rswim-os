@@ -42,6 +42,23 @@ describe('Claude cost', () => {
     ).toBe(1);
   });
 
+  it('prices a Haiku call over 100,000 prompt tokens at the long-prompt rate, cache reads included', () => {
+    const short = {
+      model: 'claude-haiku-5-5',
+      inputTokens: 100_000,
+      outputTokens: 10_000,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    };
+    expect(aiCostMicros(short)).toBe(10_000 + 5_000);
+    expect(aiCostMicros({ ...short, inputTokens: 90_000, cacheReadTokens: 20_000 })).toBe(
+      45_000 + 25_000 + 1_000,
+    );
+    expect(
+      aiCostMicros({ ...short, inputTokens: 0, outputTokens: 0, cacheReadTokens: 1_000 }),
+    ).toBe(10);
+  });
+
   it('counts a model it does not know at the most expensive rate', () => {
     const u = { inputTokens: 100, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 };
     expect(aiCostMicros({ ...u, model: 'claude-new' })).toBe(

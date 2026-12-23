@@ -79,9 +79,9 @@ export function aiActionTenths(feature: AiFeature, model: string): number {
 }
 
 /**
- * USD per million tokens, from Anthropic's pricing page (checked 2026-11-17; prompts up to 100K tokens). Cache writes
- * are the 5-minute rate, 1.25 × input. A model not listed is priced as the most expensive one, so a new model never
- * goes uncounted.
+ * USD per million tokens, from Anthropic's pricing page (checked 2026-12-23). Cache writes are the 5-minute rate,
+ * 1.25 × input (the only TTL the adapters ask for). A model not listed is priced as the most expensive one, so a new
+ * model never goes uncounted.
  */
 export const CLAUDE_PRICES: Record<
   string,
@@ -89,10 +89,23 @@ export const CLAUDE_PRICES: Record<
 > = {
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
-  // The pricing note gives no cache-read rate for this model: it is counted at the input rate.
-  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.1, cacheWrite: 0.125 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
 };
 const FALLBACK_PRICE = CLAUDE_PRICES['claude-opus-5-5'] as (typeof CLAUDE_PRICES)[string];
+
+/**
+ * Models priced by prompt length: a call whose prompt (input, cache reads and cache writes together) is over
+ * `overTokens` pays the `long` prices for all of it.
+ */
+export const CLAUDE_LONG_PROMPT_PRICES: Record<
+  string,
+  { overTokens: number; long: (typeof CLAUDE_PRICES)[string] }
+> = {
+  'claude-haiku-5-5': {
+    overTokens: 100_000,
+    long: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 },
+  },
+};
 
 /** What one call to Claude used, as the API reports it. */
 export interface ClaudeUsage {
@@ -105,7 +118,10 @@ export interface ClaudeUsage {
 
 /** A call's cost in millionths of a dollar, rounded up. */
 export function aiCostMicros(u: ClaudeUsage): number {
-  const p = CLAUDE_PRICES[u.model] ?? FALLBACK_PRICE;
+  const prompt = u.inputTokens + u.cacheReadTokens + u.cacheWriteTokens;
+  const tier = CLAUDE_LONG_PROMPT_PRICES[u.model];
+  const p =
+    tier && prompt > tier.overTokens ? tier.long : (CLAUDE_PRICES[u.model] ?? FALLBACK_PRICE);
   // USD per million tokens × tokens = micro-dollars.
   return Math.ceil(
     p.input * u.inputTokens +
@@ -114,6 +130,13 @@ export function aiCostMicros(u: ClaudeUsage): number {
       p.cacheWrite * u.cacheWriteTokens,
   );
 }
+
+/**
+ * Where a system prompt's per-request part starts (the day, the person writing). Everything before it is the same for
+ * every request of a school, so the Claude adapter caches it; what follows is sent fresh. A prompt without it is
+ * cached whole.
+ */
+export const SYSTEM_PER_REQUEST = '\n\nThis conversation:\n';
 
 /** Share of the monthly allowance at which the owner is told it is running out. */
 export const AI_WARN_PERCENT = 80;
