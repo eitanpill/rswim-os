@@ -13,6 +13,7 @@ import type { Agorot } from '@rswim/money';
 import { CardcomGateway, type CardcomOptions } from './cardcom';
 import { FakePaymentProvider } from './fakes';
 import { GROW_SANDBOX_URL, GrowGateway, type GrowOptions } from './grow-gateway';
+import { GrowMakeGateway, MAKE_HOOK_URL, type GrowMakeOptions } from './grow-make';
 import { INVOICE4U_QA_URL, Invoice4UGateway, type Invoice4UOptions } from './invoice4u';
 import type { MorningOptions } from './morning';
 import { MorningGateway } from './morning-gateway';
@@ -141,6 +142,16 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     methods: ['card', 'bit', 'standing_order'],
     live: false,
     testMode: true,
+  },
+  grow_make: {
+    kind: 'grow_make',
+    name: 'Grow + Make',
+    // The address of the business's Make webhook (our template): whoever holds it opens links in its Grow.
+    fields: [{ key: 'makeUrl', secret: true, pattern: MAKE_HOOK_URL }],
+    // One-time links only: Make cannot charge a saved card or change a direct debit's sum.
+    methods: ['card'],
+    live: false,
+    testMode: false,
   },
   fake: {
     kind: 'fake',
@@ -311,6 +322,7 @@ export function createGateway(
     tranzila?: TranzilaOptions;
     morning?: MorningOptions;
     invoice4u?: Invoice4UOptions;
+    growMake?: GrowMakeOptions;
   },
 ): PaymentGateway {
   if (opts.sandbox) return new SandboxGateway(kind, creds, opts.webhookSecret);
@@ -329,6 +341,7 @@ export function createGateway(
       ...opts.grow,
     });
   }
+  if (kind === 'grow_make') return new GrowMakeGateway(creds, opts.growMake);
   if (kind === 'sumit') return new SumitGateway(creds, opts.sumit);
   if (kind === 'tranzila') return new TranzilaGateway(creds, opts.tranzila);
   if (kind === 'morning')
@@ -414,7 +427,8 @@ export function redactWebhookBody(raw: string): string {
  * Grow's the same with `RSWIM_GROW_LIVE=1` (`GROW_SANDBOX=1` points it at Grow's sandbox), SUMIT's with
  * `RSWIM_SUMIT_LIVE=1`, PayPlus's with `RSWIM_PAYPLUS_LIVE=1` (`PAYPLUS_STAGING=1` points it at PayPlus's staging),
  * Tranzila's with `RSWIM_TRANZILA_LIVE=1`, Morning's payment form with `RSWIM_MORNING_PAY_LIVE=1` (`MORNING_SANDBOX=1` for
- * its sandbox), Invoice4U's with `RSWIM_INVOICE4U_LIVE=1` (`INVOICE4U_QA=1` for its QA host).
+ * its sandbox), Invoice4U's with `RSWIM_INVOICE4U_LIVE=1` (`INVOICE4U_QA=1` for its QA host), Grow through Make's with
+ * `RSWIM_GROW_MAKE_LIVE=1`.
  */
 export function gatewayLive(
   kind: PaymentGatewayKind,
@@ -427,6 +441,7 @@ export function gatewayLive(
   if (kind === 'tranzila') return env.RSWIM_TRANZILA_LIVE === '1';
   if (kind === 'morning') return env.RSWIM_MORNING_PAY_LIVE === '1';
   if (kind === 'invoice4u') return env.RSWIM_INVOICE4U_LIVE === '1';
+  if (kind === 'grow_make') return env.RSWIM_GROW_MAKE_LIVE === '1';
   return PAYMENT_GATEWAYS[kind].live;
 }
 

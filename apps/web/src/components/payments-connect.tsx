@@ -24,6 +24,9 @@ import {
 } from './form';
 import { Modal } from './modal';
 
+/** Our Make template for Grow through Make (a static file the owner imports into her Make account). */
+const GROW_MAKE_TEMPLATE = '/make/grow-aqua.blueprint.json';
+
 /** Processors we plan to support but cannot connect yet: shown greyed out as "coming soon". */
 const COMING_SOON = ['icount', 'hyp'] as const;
 
@@ -291,6 +294,16 @@ export async function PaymentsConnect({
                             <li key={i}>{step}</li>
                           ))}
                         </ol>
+                        {k === 'grow_make' ? (
+                          <a
+                            href={GROW_MAKE_TEMPLATE}
+                            download
+                            className={`${buttonVariants({ variant: 'secondary', size: 'sm' })} mt-3`}
+                            data-testid="payments-grow-make-template"
+                          >
+                            {t('growMakeTemplate')}
+                          </a>
+                        ) : null}
                       </Modal>
                     )}
                   </div>

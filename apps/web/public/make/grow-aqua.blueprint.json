@@ -1,0 +1,108 @@
+{
+  "name": "Aqua Swim · Grow payment links",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "grow:CreatePaymentLink",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "title": "{{1.title}}",
+        "isActive": 1,
+        "paymentLinkType": 2,
+        "sendingMode": 3,
+        "chargeType": 1,
+        "successUrl": "{{1.successUrl}}",
+        "notifyUrl": "{{1.notifyUrl}}",
+        "products": {
+          "data": [
+            {
+              "name": "{{1.title}}",
+              "price": "{{1.sum}}",
+              "quantity": "1",
+              "vatType": 1
+            }
+          ]
+        },
+        "customText": {},
+        "paymentTypes": {
+          "type": "payments",
+          "maxOrCustom": "custom",
+          "paymentsPaymentNum": "1"
+        },
+        "cField1": "{{1.reference}}",
+        "cField2": "{{1.method}}",
+        "pageFieldSettings": {
+          "fullName": "{{1.fullName}}",
+          "phone": "{{1.phone}}",
+          "email": "{{1.email}}",
+          "invoiceName": 0,
+          "invoiceLicenseNumber": 0
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "gateway:WebhookRespond",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "status": "200",
+        "body": "{\"url\":\"{{2.data.url}}\",\"paymentLinkProcessId\":\"{{2.data.paymentLinkProcessId}}\"}",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "notes": []
+  }
+}

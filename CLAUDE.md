@@ -106,7 +106,9 @@ its unsigned notify trusted only through the reports API, refunds made in Tranzi
 (`morning-gateway.ts`, `docs/payments/MORNING-PAY.md`, `RSWIM_MORNING_PAY_LIVE=1`) and Invoice4U (`invoice4u.ts`,
 `docs/payments/INVOICE4U.md`, `RSWIM_INVOICE4U_LIVE=1`) take card and Bit, each callback trusted only through the
 business's own document or clearing log; Invoice4U also takes standing orders (a card saved on the family's customer
-there, trusted through `GetCustomerById`, charged monthly with `ChargeWithToken`); iCount waits for its payment-page docs.
+there, trusted through `GetCustomerById`, charged monthly with `ChargeWithToken`); iCount waits for its payment-page docs. Grow through Make (`grow-make.ts`, `docs/payments/GROW-MAKE.md`, `RSWIM_GROW_MAKE_LIVE=1`) serves a Grow business
+without API codes: its own Make scenario (our template `apps/web/public/make/grow-aqua.blueprint.json`) opens a
+Grow payment link per checkout, Grow's callback comes straight to us; card only, refunds in Grow.
 
 WhatsApp goes through the business's own connection (its number on Meta's Cloud API, or its GHL sub-account once the
 owner turned that on; both below), or to an in-memory fake with `RSWIM_MESSAGING_FAKE=1` (a phone containing 0000000
