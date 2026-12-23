@@ -67,8 +67,13 @@ describe('Claude cost', () => {
 
   it('a cheaper level takes less of the allowance; everything else is a whole action', () => {
     expect(aiActionTenths('parent_bot', 'claude-haiku-5-5')).toBe(1);
-    expect(aiActionTenths('copilot', 'claude-sonnet-5-5')).toBe(5);
-    expect(aiActionTenths('copilot', 'claude-opus-5-5')).toBe(10);
+    expect(aiActionTenths('parent_bot', 'claude-sonnet-5-5')).toBe(5);
+    expect(aiActionTenths('parent_bot', 'claude-opus-5-5')).toBe(10);
+    // A question to the owner's assistant costs about three bot answers, and takes three times as much.
+    expect(aiActionTenths('copilot', 'claude-haiku-5-5')).toBe(3);
+    expect(aiActionTenths('copilot', 'claude-sonnet-5-5')).toBe(15);
+    expect(aiActionTenths('copilot', 'claude-opus-5-5')).toBe(30);
+    expect(aiActionTenths('copilot', 'claude-haiku-5-5,claude-opus-5-5')).toBe(30);
     // Several models in one piece of work, or a model the levels do not know.
     expect(aiActionTenths('parent_bot', 'claude-haiku-5-5,claude-opus-5-5')).toBe(10);
     // Sorting a message runs on the small model and still counts as one action.

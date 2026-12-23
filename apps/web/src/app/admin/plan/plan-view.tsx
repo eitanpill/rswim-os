@@ -191,7 +191,12 @@ export async function PlanView({
                   );
                 })}
                 {p.features.map((f) => (
-                  <li key={f}>✓ {tEnum(`planFeature.${f}`)}</li>
+                  <li key={f}>
+                    ✓ {tEnum(`planFeature.${f}`)}
+                    {f === 'copilot' && p.copilotMonthlyQuestions !== null
+                      ? ` (${tEnum('planCopilotQuestions', { count: p.copilotMonthlyQuestions })})`
+                      : null}
+                  </li>
                 ))}
                 <li>
                   {p.aiMonthlyActions === null

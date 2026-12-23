@@ -73,14 +73,28 @@ export class ClaudeCopilotModel implements CopilotModel {
   private readonly client: Anthropic;
   private readonly model: string;
   private readonly maxTurns: number;
+  private readonly cache: boolean;
 
+  /**
+   * `cache` (prompt caching): the tools and the system prompt are kept by Anthropic for five minutes, and each turn's
+   * conversation too, so the next turn of the same question (and the next question of the day) reads them at a tenth
+   * of the price. Writing costs a quarter more once, so it pays off for work that usually takes several turns, like
+   * the owner's assistant.
+   */
   constructor(
-    opts: { apiKey?: string; model?: string; client?: Anthropic; maxTurns?: number } = {},
+    opts: {
+      apiKey?: string;
+      model?: string;
+      client?: Anthropic;
+      maxTurns?: number;
+      cache?: boolean;
+    } = {},
   ) {
     this.client = opts.client ?? new Anthropic({ apiKey: opts.apiKey });
     this.model = opts.model ?? aiModelFor('copilot', AI_DEFAULT_LEVEL);
     this.name = `claude:${this.model}`;
     this.maxTurns = opts.maxTurns ?? 8;
+    this.cache = opts.cache ?? false;
   }
 
   async run(input: CopilotRunInput): Promise<CopilotRunResult> {
@@ -91,7 +105,20 @@ export class ClaudeCopilotModel implements CopilotModel {
         model: this.model,
         max_tokens: 16000,
         thinking: { type: 'adaptive' },
-        system: input.system,
+        ...(this.cache
+          ? {
+              // The tools and the system prompt are the same for every question of the school's day; the
+              // top-level marker then caches the conversation up to its last block, turn after turn.
+              system: [
+                {
+                  type: 'text' as const,
+                  text: input.system,
+                  cache_control: { type: 'ephemeral' as const },
+                },
+              ],
+              cache_control: { type: 'ephemeral' as const },
+            }
+          : { system: input.system }),
         tools: input.tools,
         messages,
       });

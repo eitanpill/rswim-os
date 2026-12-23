@@ -112,4 +112,30 @@ describe('ClaudeCopilotModel', () => {
     expect(out.trace).toHaveLength(2);
     expect(new ClaudeCopilotModel({ apiKey: 'k', model: 'm' }).name).toBe('claude:m');
   });
+
+  it('with caching, marks the tools and system prompt and the conversation for Anthropic to keep', async () => {
+    const { calls, client } = scripted([
+      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'כן' }] },
+      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'כן' }] },
+    ]);
+    await new ClaudeCopilotModel({ client, cache: true }).run({
+      system: 'sys',
+      prompt: 'x',
+      tools,
+      callTool: async () => null,
+    });
+    expect(calls[0]).toMatchObject({
+      system: [{ type: 'text', text: 'sys', cache_control: { type: 'ephemeral' } }],
+      cache_control: { type: 'ephemeral' },
+    });
+    // Without it (the default) the request is as before.
+    await new ClaudeCopilotModel({ client }).run({
+      system: 'sys',
+      prompt: 'x',
+      tools,
+      callTool: async () => null,
+    });
+    expect(calls[1]).toMatchObject({ system: 'sys' });
+    expect(calls[1]).not.toHaveProperty('cache_control');
+  });
 });

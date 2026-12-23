@@ -8,7 +8,7 @@ import {
   AI_LEVELED_FEATURES,
   AI_LEVELS,
   AI_LEVEL_MODEL,
-  AI_LEVEL_TENTHS,
+  AI_FEATURE_LEVEL_TENTHS,
   AI_WARN_PERCENT,
   aiCostMicros,
   type AiFeature,
@@ -16,7 +16,7 @@ import {
 } from '@rswim/contracts';
 import { schema, sql, type Tx } from '@rswim/db';
 import { DomainError } from '@rswim/domain-core';
-import { aiBudget, type AiBudget } from './policies';
+import { aiBudget, copilotBudget, type AiBudget, type CopilotBudget } from './policies';
 
 const MONTH_START = sql`(date_trunc('month', now() at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem')`;
 
@@ -25,9 +25,12 @@ const MONTH_START = sql`(date_trunc('month', now() at time zone 'Asia/Jerusalem'
  * `@rswim/contracts` (leveled work on a cheaper model takes less; everything else is a whole action).
  */
 const TENTHS = sql.raw(
-  `case when feature in (${AI_LEVELED_FEATURES.map((f) => `'${f}'`).join(', ')}) then case model ${AI_LEVELS.map(
-    (l) => `when '${AI_LEVEL_MODEL[l]}' then ${AI_LEVEL_TENTHS[l]}`,
-  ).join(' ')} else 10 end else 10 end`,
+  `case ${AI_LEVELED_FEATURES.map(
+    (f) =>
+      `when feature = '${f}' then case model ${AI_LEVELS.map(
+        (l) => `when '${AI_LEVEL_MODEL[l]}' then ${AI_FEATURE_LEVEL_TENTHS[f][l]}`,
+      ).join(' ')} else ${AI_FEATURE_LEVEL_TENTHS[f].smart} end`,
+  ).join(' ')} else 10 end`,
 );
 
 /** The school's plan cap (null: none) and how many AI actions it used since the 1st (part actions round up). */
@@ -69,6 +72,39 @@ export async function aiAllowed(tx: Tx): Promise<boolean> {
 /** Throws `platform.errors.aiCap` when this month's allowance is used up. */
 export async function assertAiAllowed(tx: Tx): Promise<void> {
   if (!(await aiAllowed(tx))) throw new DomainError('platform.errors.aiCap');
+}
+
+/**
+ * The owner's assistant against its plan's own monthly limit (plans.copilot_monthly_questions and _micros): each
+ * question that called Claude is one row of `ai_usage` with feature `copilot`, counted with what it cost since the 1st.
+ */
+export async function copilotAllowance(tx: Tx): Promise<CopilotBudget> {
+  const r = await tx.execute<{
+    questions: number | null;
+    micros: string | number | null;
+    asked: string | number;
+    spent: string | number;
+  }>(
+    sql`select p.copilot_monthly_questions questions, p.copilot_monthly_micros micros, u.asked, u.spent
+        from (select count(*) asked, coalesce(sum(cost_micros), 0) spent from ai_usage
+              where feature = 'copilot' and created_at >= ${MONTH_START}) u
+        left join (select p.* from org_subscriptions s join plans p on p.code = s.plan_code limit 1) p on true`,
+  );
+  const row = r.rows[0];
+  return copilotBudget(
+    {
+      questions: row?.questions ?? null,
+      micros: row?.micros === null || row?.micros === undefined ? null : Number(row.micros),
+    },
+    { asked: Number(row?.asked ?? 0), micros: Number(row?.spent ?? 0) },
+    AI_WARN_PERCENT,
+  );
+}
+
+/** Throws `platform.errors.copilotCap` when this month's questions to the owner's assistant are used up. */
+export async function assertCopilotAllowed(tx: Tx): Promise<void> {
+  if ((await copilotAllowance(tx)).state === 'over')
+    throw new DomainError('platform.errors.copilotCap');
 }
 
 /** Records what one piece of AI work used (one row; nothing when Claude was not called). Returns its cost. */

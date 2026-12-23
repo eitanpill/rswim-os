@@ -49,7 +49,10 @@ export type AiLevel = z.infer<typeof AiLevel>;
 export const AI_DEFAULT_LEVEL: AiLevel = 'balanced';
 
 /** The features the owner's level decides. */
-export const AI_LEVELED_FEATURES: readonly AiFeature[] = ['copilot', 'parent_bot'];
+export const AI_LEVELED_FEATURES = [
+  'copilot',
+  'parent_bot',
+] as const satisfies readonly AiFeature[];
 
 export const AI_LEVEL_MODEL: Record<AiLevel, string> = {
   frugal: 'claude-haiku-5-5',
@@ -58,24 +61,39 @@ export const AI_LEVEL_MODEL: Record<AiLevel, string> = {
 };
 
 /**
- * What one piece of leveled work takes from the monthly allowance, in tenths of an AI action. The plans' allowances
- * were sized for the strong model, so it stays a whole action and the cheaper levels stretch the same allowance.
+ * What one piece of leveled work takes from the monthly allowance, in tenths of an AI action, per feature and level.
+ * The plans' allowances were sized for a bot answer on the strong model, so that stays a whole action and the cheaper
+ * levels stretch the same allowance. A question to the owner's assistant reads more and runs several turns: it costs
+ * about three bot answers (cost check 2026-12-23, docs/saas/DECISIONS.md), so it takes three times as much, and no
+ * action costs the platform more than the plans were priced for, whatever the mix.
  */
-export const AI_LEVEL_TENTHS: Record<AiLevel, number> = { frugal: 1, balanced: 5, smart: 10 };
+export const AI_FEATURE_LEVEL_TENTHS: Record<
+  (typeof AI_LEVELED_FEATURES)[number],
+  Record<AiLevel, number>
+> = {
+  parent_bot: { frugal: 1, balanced: 5, smart: 10 },
+  copilot: { frugal: 3, balanced: 15, smart: 30 },
+};
+
+/** A bot answer's tenths per level (what the owner's level card shows). */
+export const AI_LEVEL_TENTHS: Record<AiLevel, number> = AI_FEATURE_LEVEL_TENTHS.parent_bot;
+
+const isLeveled = (f: AiFeature): f is (typeof AI_LEVELED_FEATURES)[number] =>
+  (AI_LEVELED_FEATURES as readonly AiFeature[]).includes(f);
 
 /** The model a feature runs on at the owner's level. */
 export function aiModelFor(feature: AiFeature, level: AiLevel): string {
-  return AI_LEVELED_FEATURES.includes(feature) ? AI_LEVEL_MODEL[level] : AI_MODEL_FOR[feature];
+  return isLeveled(feature) ? AI_LEVEL_MODEL[level] : AI_MODEL_FOR[feature];
 }
 
 /**
- * Tenths of an AI action for one recorded piece of work. Work outside the leveled features, and a model the levels do
- * not know (or several models in one piece of work), counts as a whole action.
+ * Tenths of an AI action for one recorded piece of work. Work outside the leveled features counts as a whole action;
+ * leveled work on a model the levels do not know (or several models in one piece of work) counts as on the strong one.
  */
 export function aiActionTenths(feature: AiFeature, model: string): number {
-  if (!AI_LEVELED_FEATURES.includes(feature)) return 10;
-  const level = AI_LEVELS.find((l) => AI_LEVEL_MODEL[l] === model);
-  return level ? AI_LEVEL_TENTHS[level] : 10;
+  if (!isLeveled(feature)) return 10;
+  const level = AI_LEVELS.find((l) => AI_LEVEL_MODEL[l] === model) ?? 'smart';
+  return AI_FEATURE_LEVEL_TENTHS[feature][level];
 }
 
 /**

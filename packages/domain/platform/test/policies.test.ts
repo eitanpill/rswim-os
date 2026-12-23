@@ -3,6 +3,7 @@ import { BRAND_HUE_KEYS, DEFAULT_ORG_RULES } from '@rswim/contracts';
 import { contrast, over, parseColor, type Rgb } from '@rswim/ui/contrast';
 import {
   aiBudget,
+  copilotBudget,
   billingPeriod,
   brandPalette,
   catalogProblems,
@@ -448,6 +449,49 @@ describe('aiBudget', () => {
     expect(aiBudget(300, 240, 80)).toMatchObject({ state: 'warn', percent: 80 });
     expect(aiBudget(300, 300, 80)).toMatchObject({ state: 'over', percent: 100 });
     expect(aiBudget(0, 0, 80)).toMatchObject({ state: 'over', cap: 0 });
+  });
+});
+
+describe('copilotBudget', () => {
+  const q = (questions: number | null, micros: number | null) => ({ questions, micros });
+  it('has no limit of its own when the plan sets neither', () => {
+    expect(copilotBudget(q(null, null), { asked: 900, micros: 9e9 }, 80)).toEqual({
+      state: 'unlimited',
+      asked: 900,
+      questions: null,
+      left: null,
+      byCost: false,
+    });
+  });
+  it('counts the questions left, warns from the warn share and stops at the number', () => {
+    expect(copilotBudget(q(150, null), { asked: 30, micros: 0 }, 80)).toMatchObject({
+      state: 'ok',
+      left: 120,
+    });
+    expect(copilotBudget(q(150, null), { asked: 120, micros: 0 }, 80)).toMatchObject({
+      state: 'warn',
+      left: 30,
+    });
+    expect(copilotBudget(q(150, null), { asked: 150, micros: 0 }, 80)).toMatchObject({
+      state: 'over',
+      left: 0,
+      byCost: false,
+    });
+  });
+  it('stops when the questions cost what the plan allows, even with questions left', () => {
+    expect(copilotBudget(q(150, 10_000_000), { asked: 10, micros: 8_500_000 }, 80)).toMatchObject({
+      state: 'warn',
+      left: 140,
+    });
+    expect(copilotBudget(q(150, 10_000_000), { asked: 10, micros: 10_000_000 }, 80)).toMatchObject({
+      state: 'over',
+      left: 0,
+      byCost: true,
+    });
+    expect(copilotBudget(q(null, 10_000_000), { asked: 3, micros: 100 }, 80)).toMatchObject({
+      state: 'ok',
+      left: null,
+    });
   });
 });
 
