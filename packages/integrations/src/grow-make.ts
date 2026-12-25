@@ -153,16 +153,17 @@ export class GrowMakeGateway implements PaymentGateway {
     if (req.method === 'standing_order')
       throw new GrowMakeError('link', 'method_not_offered', 'standing order');
     if (req.amount <= 0) throw new GrowMakeError('link', 'zero_amount', 'nothing to charge');
+    // Without a mobile we know (the owner's test payment, a payer with no phone) the page is opened empty and the
+    // payer fills in name and phone on Grow's page: Grow refuses a half-valid pair but accepts empty fields.
     const phone = growPhone(req.customer.phoneE164);
-    if (!phone) throw new GrowMakeError('link', 'phone_required', 'phone required');
     const notify = new URL(req.notifyUrl);
     notify.searchParams.set('ref', req.reference);
     const link = await this.ask({
       title: plain(req.description).slice(0, 100) || 'תשלום',
       sum: growSum(req.amount),
-      fullName: growFullName(req.customer.name),
-      phone,
-      email: req.customer.email ?? '',
+      fullName: phone ? growFullName(req.customer.name) : '',
+      phone: phone ?? '',
+      email: phone ? (req.customer.email ?? '') : '',
       reference: req.reference,
       method: req.method,
       notifyUrl: notify.toString(),

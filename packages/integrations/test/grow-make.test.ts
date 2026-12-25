@@ -91,16 +91,23 @@ describe('Grow through Make', () => {
     expect(new URL(String(body.notifyUrl)).searchParams.get('ref')).toBe(REF);
   });
 
-  it('refuses standing orders, nothing due and a missing phone before calling Make', async () => {
+  it('opens an empty page for a payer without a mobile, for Grow to ask', async () => {
+    const { calls, fetchFn } = stub(() => Response.json({ url: 'https://pay.grow.link/x' }));
+    const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: fetchFn });
+    await g.createCheckout(
+      ctx,
+      checkout({ customer: { name: 'בדיקה 3', email: 'o@example.test' } }),
+    );
+    expect(calls[0]!.body).toMatchObject({ fullName: '', phone: '', email: '' });
+  });
+
+  it('refuses standing orders and nothing due before calling Make', async () => {
     const { calls, fetchFn } = stub(() => Response.json({ url: 'https://pay.grow.link/x' }));
     const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: fetchFn });
     await expect(g.createCheckout(ctx, checkout({ method: 'standing_order' }))).rejects.toThrow(
       /standing/,
     );
     await expect(g.createCheckout(ctx, checkout({ amount: agorot(0) }))).rejects.toThrow(/nothing/);
-    await expect(g.createCheckout(ctx, checkout({ customer: { name: 'דנה' } }))).rejects.toThrow(
-      /phone/,
-    );
     expect(calls).toHaveLength(0);
   });
 
