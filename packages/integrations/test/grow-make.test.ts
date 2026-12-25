@@ -52,6 +52,7 @@ const paidBody = (over: Record<string, string> = {}) =>
     'data[transactionId]': '421100',
     'data[transactionToken]': '29d52adf037112121ea99be5c3ce90b9',
     'data[paymentLinkProcessId]': '12128',
+    'data[paymentLinkProcessToken]': 'e3cb3dfdaec0ba033705446cff1d0279',
     'data[fullName]': 'דנה',
     ...over,
   }).toString();
@@ -86,6 +87,8 @@ describe('Grow through Make', () => {
       email: 'd@example.test',
       reference: REF,
       method: 'card',
+      action: 'link',
+      transactionTypes: [1, 13, 14],
       successUrl: 'https://app.test/pay/t?back=1',
     });
     expect(new URL(String(body.notifyUrl)).searchParams.get('ref')).toBe(REF);
@@ -139,8 +142,55 @@ describe('Grow through Make', () => {
     expect(await ok.testConnection()).toEqual({ ok: true });
   });
 
-  it('reads a paid link from Grow with our reference from the notify address', async () => {
-    const g = new GrowMakeGateway({ makeUrl: HOOK });
+  /** Grow's answer for the link, as the verify arm passes it on. */
+  const linkInfo = (
+    tx: Record<string, unknown> = {},
+    fields: unknown = { cField1: REF, cField2: 'card' },
+  ) => ({
+    status: '1',
+    error: '',
+    data: {
+      paymentLinkProcessId: '12128',
+      paymentLinkTransactions: [
+        {
+          processId: '39439281',
+          customField: fields,
+          transactions: [
+            {
+              transactionId: '421100',
+              transactionToken: '29d52adf037112121ea99be5c3ce90b9',
+              statusCode: '2',
+              sum: '380.5',
+              transactionTypeId: '1',
+              fullName: 'דנה',
+              payerPhone: '0541234567',
+              asmachta: '0012345',
+              ...tx,
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  /** A scenario stub that answers each arm by the request's action. */
+  function scenario(answers: Record<string, () => Response>) {
+    const calls: Record<string, unknown>[] = [];
+    const fetchFn = (async (_u: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      calls.push(body);
+      const a = answers[String(body.action)];
+      return a ? a() : new Response('Scenario failed to complete.', { status: 400 });
+    }) as typeof fetch;
+    return { calls, fetchFn };
+  }
+
+  it('settles only what Grow reports for the link, and acknowledges it', async () => {
+    const s = scenario({
+      verify: () => Response.json(linkInfo()),
+      approve: () => Response.json({ status: '1', error: '' }),
+    });
+    const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: s.fetchFn });
     const e = await g.readWebhook(paidBody(), headersWith(`?ref=${REF}`));
     expect(e).toMatchObject({
       eventId: 'grow:421100',
@@ -150,10 +200,56 @@ describe('Grow through Make', () => {
       amountAgorot: 38_050,
       externalPaymentId: '421100:29d52adf037112121ea99be5c3ce90b9',
     });
+    expect(s.calls[0]).toEqual({
+      action: 'verify',
+      paymentLinkProcessId: '12128',
+      paymentLinkProcessToken: 'e3cb3dfdaec0ba033705446cff1d0279',
+    });
+    expect(s.calls[1]).toMatchObject({
+      action: 'approve',
+      transactionId: '421100',
+      transactionToken: '29d52adf037112121ea99be5c3ce90b9',
+      asmachta: '0012345',
+    });
+  });
+
+  it('reads Bit from the page, and custom fields given as a list', async () => {
+    const s = scenario({
+      verify: () =>
+        Response.json(linkInfo({ transactionTypeId: '6' }, [{ cField1: REF }, { cField2: 'bit' }])),
+      approve: () => new Response('Scenario failed to complete.', { status: 400 }),
+    });
+    const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: s.fetchFn });
+    expect(await g.readWebhook(paidBody(), headersWith(`?ref=${REF}`))).toMatchObject({
+      method: 'bit',
+    });
+  });
+
+  it('refuses what Grow does not confirm', async () => {
+    const cases: Record<string, unknown>[] = [
+      linkInfo({ statusCode: '3' }),
+      linkInfo({ sum: '1' }),
+      linkInfo({ transactionId: '999' }),
+      linkInfo({}, { cField1: '00000000-0000-4000-8000-000000000000' }),
+      { status: '0', error: 'not found' },
+    ];
+    for (const answer of cases) {
+      const s = scenario({ verify: () => Response.json(answer) });
+      const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: s.fetchFn });
+      expect(await g.readWebhook(paidBody(), headersWith(`?ref=${REF}`))).toBeNull();
+      expect(s.calls.map((c) => c.action)).toEqual(['verify']);
+    }
+  });
+
+  it('lets the callback be retried while Make does not answer', async () => {
+    const s = scenario({});
+    const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: s.fetchFn });
+    await expect(g.readWebhook(paidBody(), headersWith(`?ref=${REF}`))).rejects.toThrow();
   });
 
   it('ignores callbacks without our reference, unpaid ones and mismatched custom fields', async () => {
-    const g = new GrowMakeGateway({ makeUrl: HOOK });
+    const s = scenario({ verify: () => Response.json(linkInfo()) });
+    const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: s.fetchFn });
     expect(await g.readWebhook(paidBody(), headersWith(''))).toBeNull();
     expect(await g.readWebhook(paidBody(), headersWith('?ref=nope'))).toBeNull();
     expect(
@@ -169,17 +265,52 @@ describe('Grow through Make', () => {
       await g.readWebhook(paidBody({ 'data[transactionId]': 'x' }), headersWith(`?ref=${REF}`)),
     ).toBeNull();
     expect(
+      await g.readWebhook(
+        paidBody({ 'data[paymentLinkProcessToken]': '' }),
+        headersWith(`?ref=${REF}`),
+      ),
+    ).toBeNull();
+    expect(
       await g.readWebhook(paidBody({ 'data[sum]': '0' }), headersWith(`?ref=${REF}`)),
     ).toBeNull();
+    expect(s.calls).toHaveLength(0);
   });
 
-  it('charges no saved card and refunds only in Grow', async () => {
+  it('refunds through the scenario, and says why Grow refused', async () => {
+    const ok = scenario({
+      refund: () => Response.json({ status: '1', error: '', data: { transactionId: '421200' } }),
+    });
+    const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: ok.fetchFn });
+    expect(
+      await g.refund(ctx, {
+        externalPaymentId: '421100:29d52adf037112121ea99be5c3ce90b9',
+        amount: agorot(100),
+      }),
+    ).toEqual({ externalRefundId: '421200' });
+    expect(ok.calls[0]).toEqual({
+      action: 'refund',
+      transactionId: '421100',
+      transactionToken: '29d52adf037112121ea99be5c3ce90b9',
+      sum: 1,
+    });
+    const no = scenario({
+      refund: () => Response.json({ status: '0', error: '722 - העסקה בוטלה' }),
+    });
+    await expect(
+      new GrowMakeGateway({ makeUrl: HOOK }, { fetch: no.fetchFn }).refund(ctx, {
+        externalPaymentId: '421100:29d52adf037112121ea99be5c3ce90b9',
+        amount: agorot(100),
+      }),
+    ).rejects.toThrow(/722/);
+    await expect(g.refund(ctx, { externalPaymentId: 'x', amount: agorot(100) })).rejects.toThrow();
+  });
+
+  it('charges no saved card', async () => {
     const g = new GrowMakeGateway({ makeUrl: HOOK });
     expect(await g.chargeStandingOrder(ctx)).toMatchObject({
       status: 'failed',
       failureReason: 'grow_make_no_standing_orders',
     });
-    await expect(g.refund()).rejects.toThrow(/refund in Grow/);
   });
 
   it('runs only with its live switch or in the owner test mode', () => {

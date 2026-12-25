@@ -148,8 +148,8 @@ export const PAYMENT_GATEWAYS: Record<PaymentGatewayKind, GatewaySpec> = {
     name: 'Grow + Make',
     // The address of the business's Make webhook (our template): whoever holds it opens links in its Grow.
     fields: [{ key: 'makeUrl', secret: true, pattern: MAKE_HOOK_URL }],
-    // One-time links only: Make cannot charge a saved card or change a direct debit's sum.
-    methods: ['card'],
+    // One-time links only (card with Apple Pay and Google Pay, or Bit): Make cannot charge a saved card.
+    methods: ['card', 'bit'],
     live: false,
     testMode: false,
   },

@@ -108,7 +108,8 @@ its unsigned notify trusted only through the reports API, refunds made in Tranzi
 business's own document or clearing log; Invoice4U also takes standing orders (a card saved on the family's customer
 there, trusted through `GetCustomerById`, charged monthly with `ChargeWithToken`); iCount waits for its payment-page docs. Grow through Make (`grow-make.ts`, `docs/payments/GROW-MAKE.md`, `RSWIM_GROW_MAKE_LIVE=1`) serves a Grow business
 without API codes: its own Make scenario (our template `apps/web/public/make/grow-aqua.blueprint.json`) opens a
-Grow payment link per checkout, Grow's callback comes straight to us; card only, refunds in Grow.
+Grow payment link per checkout (card with Apple and Google Pay, or Bit), Grow's callback comes straight to us and is
+settled only once Grow, asked through the same scenario (`action` verify), reports it paid; refunds go through it too.
 
 WhatsApp goes through the business's own connection (its number on Meta's Cloud API, or its GHL sub-account once the
 owner turned that on; both below), or to an in-memory fake with `RSWIM_MESSAGING_FAKE=1` (a phone containing 0000000

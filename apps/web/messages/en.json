@@ -6529,15 +6529,15 @@
         ]
       },
       "grow_make": {
-        "blurb": "Grow through Make: for a business with a Grow account but no API codes. Make signs in to the existing account with the business number, phone and an SMS code, and opens a payment link there for each charge. Card only; refunds are made in Grow.",
+        "blurb": "Grow through Make: for a business with a Grow account but no API codes. Make signs in to the existing account with the business number, phone and an SMS code, and opens a payment link there for each charge. Card (with Apple Pay and Google Pay) and Bit. Each payment is checked with Grow before it is recorded, and refunds are made from here.",
         "steps": [
           "Open a free account on make.com (if you have none).",
           "Download our template with the button below. In Make: Scenarios → Create a new scenario → the three dots → Import Blueprint, and pick the file.",
           "Click the first module (Webhook) → Create a webhook → Save, and copy the address it made (it starts with https://hook.).",
-          "Click the Grow module → Create a connection → Grow, and sign in with the business number, the mobile on the Grow account and the SMS code. A VAT-exempt business picks VAT Exempt on the product.",
+          "Click one of the Grow modules → Create a connection → Grow, and sign in (pick the same connection in the other Grow modules) with the business number, the mobile on the Grow account and the SMS code. A VAT-exempt business picks VAT Exempt on the product.",
           "Save the scenario and turn it ON, so it runs as soon as a request arrives.",
-          "Here: click \"Connect\", paste the webhook address and tick \"test mode\". The test payment is a real ₪1, refunded inside Grow.",
-          "Your existing standing orders in Grow do not change. A new standing order through Make is not supported yet."
+          "Here: click \"Connect\", paste the webhook address and tick \"test mode\". The test payment is a real ₪1, refunded from here with one click.",
+          "Your existing standing orders in Grow do not change. A new standing order through Make is not supported yet. Connected with the earlier template? Import the new one and paste its new address here."
         ]
       },
       "fake": {

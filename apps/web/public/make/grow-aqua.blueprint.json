@@ -1,5 +1,5 @@
 {
-  "name": "Aqua Swim · Grow payment links",
+  "name": "Aqua Swim · Grow",
   "flow": [
     {
       "id": 1,
@@ -18,71 +18,508 @@
     },
     {
       "id": 2,
-      "module": "grow:CreatePaymentLink",
+      "module": "builtin:BasicRouter",
       "version": 1,
-      "parameters": {},
-      "mapper": {
-        "title": "{{1.title}}",
-        "isActive": 1,
-        "paymentLinkType": 2,
-        "sendingMode": 3,
-        "chargeType": 1,
-        "successUrl": "{{1.successUrl}}",
-        "notifyUrl": "{{1.notifyUrl}}",
-        "products": {
-          "data": [
-            {
-              "name": "{{1.title}}",
-              "price": "{{1.sum}}",
-              "quantity": "1",
-              "vatType": 1
-            }
-          ]
-        },
-        "customText": {},
-        "paymentTypes": {
-          "type": "payments",
-          "maxOrCustom": "custom",
-          "paymentsPaymentNum": "1"
-        },
-        "cField1": "{{1.reference}}",
-        "cField2": "{{1.method}}",
-        "pageFieldSettings": {
-          "fullName": "{{1.fullName}}",
-          "phone": "{{1.phone}}",
-          "email": "{{1.email}}",
-          "invoiceName": 0,
-          "invoiceLicenseNumber": 0
-        }
-      },
+      "mapper": null,
       "metadata": {
         "designer": {
           "x": 300,
           "y": 0
         }
-      }
-    },
-    {
-      "id": 3,
-      "module": "gateway:WebhookRespond",
-      "version": 1,
-      "parameters": {},
-      "mapper": {
-        "status": "200",
-        "body": "{\"url\":\"{{2.data.url}}\",\"paymentLinkProcessId\":\"{{2.data.paymentLinkProcessId}}\"}",
-        "headers": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ]
       },
-      "metadata": {
-        "designer": {
-          "x": 600,
-          "y": 0
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "grow:CreatePaymentLink",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "link",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.action}}",
+                      "o": "text:equal",
+                      "b": "link"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{1.action}}",
+                      "o": "notexist"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "title": "{{1.title}}",
+                "isActive": 1,
+                "paymentLinkType": 2,
+                "sendingMode": 3,
+                "chargeType": 1,
+                "successUrl": "{{1.successUrl}}",
+                "notifyUrl": "{{1.notifyUrl}}",
+                "products": {
+                  "data": [
+                    {
+                      "name": "{{1.title}}",
+                      "price": "{{1.sum}}",
+                      "quantity": "1",
+                      "vatType": 1
+                    }
+                  ]
+                },
+                "customText": {},
+                "paymentTypes": {
+                  "type": "payments",
+                  "maxOrCustom": "custom",
+                  "paymentsPaymentNum": "1"
+                },
+                "cField1": "{{1.reference}}",
+                "cField2": "{{1.method}}",
+                "pageFieldSettings": {
+                  "fullName": "{{1.fullName}}",
+                  "phone": "{{1.phone}}",
+                  "email": "{{1.email}}",
+                  "invoiceName": 0,
+                  "invoiceLicenseNumber": 0
+                },
+                "transactionType": "{{1.transactionTypes}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 0
+                }
+              },
+              "onerror": [
+                {
+                  "id": 16,
+                  "module": "gateway:WebhookRespond",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "status": "200",
+                    "body": "{\"error\":\"{{replace(error.message; \"\"\"\"; \"'\")}}\"}",
+                    "headers": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ]
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 600,
+                      "y": 150
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "{\"url\":\"{{3.data.url}}\",\"paymentLinkProcessId\":\"{{3.data.paymentLinkProcessId}}\",\"paymentLinkProcessToken\":\"{{3.data.paymentLinkProcessToken}}\"}",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 5,
+              "module": "grow:CreatePaymentLink",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "subscribe",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.action}}",
+                      "o": "text:equal",
+                      "b": "subscribe"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "title": "{{1.title}}",
+                "isActive": 1,
+                "paymentLinkType": 2,
+                "sendingMode": 3,
+                "chargeType": 1,
+                "successUrl": "{{1.successUrl}}",
+                "notifyUrl": "{{1.notifyUrl}}",
+                "products": {
+                  "data": [
+                    {
+                      "name": "{{1.title}}",
+                      "price": "{{1.sum}}",
+                      "quantity": "1",
+                      "vatType": 1
+                    }
+                  ]
+                },
+                "customText": {},
+                "paymentTypes": {
+                  "type": "directDebit",
+                  "maxOrCustom": "custom",
+                  "directDebitPaymentNum": "{{1.months}}"
+                },
+                "cField1": "{{1.reference}}",
+                "cField2": "{{1.method}}",
+                "pageFieldSettings": {
+                  "fullName": "{{1.fullName}}",
+                  "phone": "{{1.phone}}",
+                  "email": "{{1.email}}",
+                  "invoiceName": 0,
+                  "invoiceLicenseNumber": 0
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 300
+                }
+              },
+              "onerror": [
+                {
+                  "id": 17,
+                  "module": "gateway:WebhookRespond",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "status": "200",
+                    "body": "{\"error\":\"{{replace(error.message; \"\"\"\"; \"'\")}}\"}",
+                    "headers": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ]
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 600,
+                      "y": 450
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "{\"url\":\"{{5.data.url}}\",\"paymentLinkProcessId\":\"{{5.data.paymentLinkProcessId}}\",\"paymentLinkProcessToken\":\"{{5.data.paymentLinkProcessToken}}\"}",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 300
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 7,
+              "module": "grow:getPaymentLinkInfo",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "verify",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.action}}",
+                      "o": "text:equal",
+                      "b": "verify"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "paymentLinkProcessId": "{{1.paymentLinkProcessId}}",
+                "paymentLinkProcessToken": "{{1.paymentLinkProcessToken}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 600
+                }
+              },
+              "onerror": [
+                {
+                  "id": 18,
+                  "module": "gateway:WebhookRespond",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "status": "200",
+                    "body": "{\"status\":\"0\",\"error\":\"{{replace(error.message; \"\"\"\"; \"'\")}}\"}",
+                    "headers": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ]
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 600,
+                      "y": 750
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "object": "{{7.data}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 600
+                }
+              }
+            },
+            {
+              "id": 9,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "{\"status\":\"{{7.status}}\",\"error\":\"{{replace(7.err; \"\"\"\"; \"'\")}}\",\"data\":{{ifempty(8.json; \"null\")}}}",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": 600
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 10,
+              "module": "grow:refundTransaction",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "refund",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.action}}",
+                      "o": "text:equal",
+                      "b": "refund"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "transactionId": "{{1.transactionId}}",
+                "transactionToken": "{{1.transactionToken}}",
+                "refundSum": "{{1.sum}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 900
+                }
+              },
+              "onerror": [
+                {
+                  "id": 19,
+                  "module": "gateway:WebhookRespond",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "status": "200",
+                    "body": "{\"status\":\"0\",\"error\":\"{{replace(error.message; \"\"\"\"; \"'\")}}\"}",
+                    "headers": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ]
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 600,
+                      "y": 1050
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "object": "{{10.data}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 900
+                }
+              }
+            },
+            {
+              "id": 12,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "{\"status\":\"{{10.status}}\",\"error\":\"{{replace(10.err; \"\"\"\"; \"'\")}}\",\"data\":{{ifempty(11.json; \"null\")}}}",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": 900
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 13,
+              "module": "grow:approveTransaction",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "approve",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.action}}",
+                      "o": "text:equal",
+                      "b": "approve"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "transactionId": "{{1.transactionId}}",
+                "transactionToken": "{{1.transactionToken}}",
+                "fullName": "{{1.fullName}}",
+                "payerPhone": "{{1.payerPhone}}",
+                "asmachta": "{{1.asmachta}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 1200
+                }
+              },
+              "onerror": [
+                {
+                  "id": 20,
+                  "module": "gateway:WebhookRespond",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "status": "200",
+                    "body": "{\"status\":\"0\",\"error\":\"{{replace(error.message; \"\"\"\"; \"'\")}}\"}",
+                    "headers": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ]
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 600,
+                      "y": 1350
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 15,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "{\"status\":\"{{13.status}}\",\"error\":\"{{replace(13.err; \"\"\"\"; \"'\")}}\"}",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 1200
+                }
+              }
+            }
+          ]
         }
-      }
+      ]
     }
   ],
   "metadata": {
