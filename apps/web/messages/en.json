@@ -859,10 +859,10 @@
       "pastDue": "The last subscription charge failed. Update the payment method before office access is suspended.",
       "toPlan": "Plan details",
       "trial": "Your trial runs until {date}.",
-      "trialNoCard": "Your trial runs until {date}. To continue after it, add a card.",
-      "addCard": "Add a card",
+      "trialNoCard": "Your trial runs until {date}. To continue after it, complete the payment for your plan.",
+      "addCard": "Pay for the plan",
       "cancelling": "The subscription was cancelled and ends on {date}.",
-      "trialNoCardShort": "To keep going after it, add a card.",
+      "trialNoCardShort": "To keep going after it, complete the payment for your plan.",
       "lockedInApp": "Access to the office screens is paused for now.",
       "openStandingOrder": "Set up a standing order",
       "trialNoStandingOrderShort": "At its end you will get a standing-order link.",
@@ -1019,7 +1019,7 @@
       "heroTitle": "Let's open your business",
       "heroSubtitle": "Two minutes of details and you're in.",
       "popular": "Most popular",
-      "steps": ["Account", "Business", "Card and go"]
+      "steps": ["Account", "Business", "Plan and payment"]
     },
     "console": {
       "title": "Schools",
@@ -1242,14 +1242,14 @@
     "billing": {
       "card": {
         "title": "Payment method",
-        "none": "No card saved yet",
-        "saved": "Card ending in {last4}",
-        "add": "Add a card",
-        "replace": "Replace card",
-        "savedToast": "Card saved",
-        "failedToast": "The card was not saved. Try again or use another card.",
-        "notConfigured": "Saving a card is not open in this environment yet",
-        "safe": "Card details are kept by the payment processor only, never by us."
+        "none": "Payment for the plan is not set up yet",
+        "saved": "Payment set up, card ending in {last4}",
+        "add": "Pay for the plan",
+        "replace": "Change payment method",
+        "savedToast": "Payment set up. Your monthly subscription is ready.",
+        "failedToast": "The payment was not set up. Try again or use another card.",
+        "notConfigured": "Paying for a plan is not open in this environment yet",
+        "safe": "You pay on the payment processor's secure page. Card details are never kept by us."
       },
       "change": {
         "title": "Change plan",
@@ -1281,15 +1281,18 @@
       "document": "Invoice {number}",
       "from": "from {date}",
       "setup": {
-        "title": "A card for after the trial",
-        "body": "The one-month trial is free. The card is kept by the payment processor and not charged now.",
+        "title": "Choose a plan and pay",
+        "body": "The first month is free. You pay now on the secure page, and charges start only when the free month ends.",
         "when": "The first charge is on {date}, for the rest of that month, then on the 1st of every month.",
         "cancelAnytime": "Cancel any time on the plan screen, at no cost until the trial ends.",
-        "submit": "Save card",
+        "submit": "Pay for the plan",
         "later": "Later",
-        "savedTitle": "Card saved",
+        "savedTitle": "Your subscription is ready",
         "continue": "Continue setting up",
-        "heroSubtitle": "Last step. The card is saved now and not charged before the trial ends."
+        "heroSubtitle": "Last step: pay for your plan. The first month is free.",
+        "plan": "Your plan: {plan}, a monthly subscription of",
+        "perMonth": "a month.",
+        "changePlan": "Change plan"
       },
       "sandbox": {
         "title": "Card page (demo)",
@@ -1357,8 +1360,8 @@
       "cancel": "Changed your mind? Cancel in one click on the plan screen before then and pay nothing.",
       "daysLeft": "{days, plural, one {One free day left.} other {# free days left.}}",
       "reminderTitle": "Reminder: {days, plural, one {today is the last day of your trial.} other {your trial ends in # days.}}",
-      "reminderCharge": "On {date} we charge your card ",
-      "reminderNoCard": "From {date} a card is needed to keep going.",
+      "reminderCharge": "On {date} the monthly charge starts:",
+      "reminderNoCard": "To keep going from {date}, complete the payment for your plan.",
       "changeOrCancel": "Change plan or cancel",
       "reminderStandingOrder": "The trial ends on {date}. A standing-order link then appears here, and the first charge is on the 1st after it."
     },
