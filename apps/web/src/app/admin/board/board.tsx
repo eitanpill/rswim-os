@@ -227,7 +227,7 @@ function MemberChip({
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
         <Avatar name={m.firstName} size="sm" className="me-1" />
-        <span className="font-semibold">
+        <span className="font-medium">
           {m.firstName} {m.lastName}
         </span>
         {age ? <span className="text-xs text-ink-muted">{age}</span> : null}
