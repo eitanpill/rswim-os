@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { mySubscription, standingOrderState, trialTimeline } from '@rswim/domain-platform';
-import { Card } from '@rswim/ui';
+import { Card, Money } from '@rswim/ui';
 import { AppShell } from '@/components/app-shell';
 import { AquaHero, SignupSteps } from '@/components/aqua-hero';
 import { ActionForm, SubmitButton } from '@/components/form';
@@ -13,6 +13,7 @@ import { dmy, todayIL } from '@/lib/options';
 import { startCardAction } from '../actions';
 import { StandingOrderBox } from '../manage';
 import { icons } from '@/components/icons';
+import { agorot } from '@rswim/money';
 
 /**
  * Sign-up's last step: the owner saves the card the subscription is paid with after the trial (not charged now).
@@ -26,6 +27,7 @@ export default async function CardStepPage({
   const session = await getSession();
   if (!session?.orgId) redirect('/');
   const next = session.vertical === 'freediving' ? '/dive/setup' : '/admin/onboarding';
+  const planHref = session.vertical === 'freediving' ? '/dive/plan' : '/admin/plan';
   if (session.role !== 'owner') redirect(next);
   const { card } = await searchParams;
   const t = await getTranslations('platform.billing');
@@ -111,6 +113,13 @@ export default async function CardStepPage({
                   {t('card.failedToast')}
                 </p>
               ) : null}
+              <p data-testid="card-step-plan">
+                {t('setup.plan', { plan: locale === 'en' ? s.plan.nameEn : s.plan.nameHe })}{' '}
+                <Money agorot={agorot(s.plan.priceAgorot)} locale={locale} /> {t('setup.perMonth')}{' '}
+                <Link href={planHref} className="text-sm underline">
+                  {t('setup.changePlan')}
+                </Link>
+              </p>
               <p>{t('setup.body')}</p>
               {timeline ? (
                 <TrialPromise
