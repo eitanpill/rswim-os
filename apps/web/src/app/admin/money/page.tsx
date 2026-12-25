@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { debtsDashboard, familiesToCheck, familiesWithTwoMandates } from '@rswim/domain-billing';
-import { Badge, Card, cn, EmptyState, PageHeader } from '@rswim/ui';
+import { Avatar, Badge, Card, cn, EmptyState, PageHeader } from '@rswim/ui';
 import { ActionButton, ActionForm, Field, SubmitButton } from '@/components/form';
 import { money } from '@/lib/billing';
 import { withSession } from '@/lib/db';
@@ -41,7 +41,9 @@ export default async function MoneyPage() {
       <div className="flex flex-col gap-4">
         <Card data-testid="debt-totals">
           <p className="text-sm text-ink-muted">{t('total')}</p>
-          <p className="text-3xl font-semibold">{fmt(totals.balance)}</p>
+          <p className="text-4xl font-extrabold tracking-tight tabular-nums">
+            {fmt(totals.balance)}
+          </p>
           {Number(totals.balance) > 0 ? (
             <div aria-hidden className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-line/60">
               {BUCKETS.map((b) =>
@@ -63,7 +65,10 @@ export default async function MoneyPage() {
               >
                 <span
                   aria-hidden
-                  className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', BUCKET_COLOR[b])}
+                  className={cn(
+                    'mt-1.5 size-2.5 shrink-0 rounded-full shadow-[0_0_8px_currentColor]',
+                    BUCKET_COLOR[b],
+                  )}
                 />
                 <div>
                   <dt className="text-xs text-ink-muted">{t(b)}</dt>
@@ -120,7 +125,7 @@ export default async function MoneyPage() {
           </p>
         ) : null}
         {unpaid > 0 ? (
-          <Card data-testid="send-all-links" className="flex flex-col gap-2">
+          <Card data-testid="send-all-links" className="glow-tile flex flex-col gap-2">
             <ActionButton
               action={sendAllDebtLinksAction}
               confirm={t('sendAllConfirm', { n: unpaid })}
@@ -139,17 +144,28 @@ export default async function MoneyPage() {
               {rows.map((r) => (
                 <li
                   key={r.householdId}
-                  className="rounded-2xl border border-line/70 bg-surface/50 p-3"
+                  className="lift rounded-2xl border border-line/70 bg-surface/50 p-3"
                   data-testid="debt-row"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <Avatar
+                      name={
+                        r.name
+                          .replace(/\(.*?\)/g, '')
+                          .trim()
+                          .split(' ')
+                          .at(-1) ?? r.name
+                      }
+                    />
                     <Link
                       href={`/admin/families/${r.householdId}`}
-                      className="font-medium text-brand-ink underline"
+                      className="min-w-0 flex-1 truncate font-semibold hover:underline"
                     >
                       {r.name}
                     </Link>
-                    <span className="font-semibold">{fmt(r.balance)}</span>
+                    <span className="text-xl font-extrabold text-warn-ink tabular-nums">
+                      {fmt(r.balance)}
+                    </span>
                   </div>
                   {r.mandate !== 'active' ? (
                     <div className="mt-2">
