@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { listInbox } from '@rswim/domain-comms';
-import { Badge, Card, EmptyState, PageHeader, cn } from '@rswim/ui';
+import { Avatar, Badge, Card, EmptyState, PageHeader, cn } from '@rswim/ui';
 import { ActionButton, ActionForm, SubmitButton, TextareaField } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
@@ -42,8 +42,8 @@ export default async function InboxPage({
             href={s === 'open' ? '/admin/messages' : '/admin/messages?show=closed'}
             aria-current={s === status ? 'page' : undefined}
             className={cn(
-              'min-h-tap rounded-xl px-3 py-2',
-              s === status && 'bg-brand-50 font-semibold',
+              'min-h-tap rounded-full border border-line px-4 py-2',
+              s === status && 'border-brand-500 bg-brand-50 font-semibold text-brand-ink',
             )}
           >
             {t(`inbox.${s}`)}
@@ -74,7 +74,8 @@ export default async function InboxPage({
               <li key={m.id} data-testid="inbox-item" data-intent={m.intent}>
                 <Card className={cn(m.status === 'needs_human' && 'border-warn')}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold">{who}</p>
+                    <Avatar name={who} size="sm" />
+                    <p className="font-bold">{who}</p>
                     <span className="text-sm text-ink-muted">{when(m.receivedAt)}</span>
                     <Badge tone={m.status === 'needs_human' ? 'warn' : 'neutral'}>
                       {label('inboundIntent', m.intent)}
@@ -84,7 +85,10 @@ export default async function InboxPage({
                     </span>
                     {m.status !== 'new' ? <Badge>{label('inboundStatus', m.status)}</Badge> : null}
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap rounded-xl bg-surface p-3" dir="auto">
+                  <p
+                    className="mt-2 w-fit max-w-full whitespace-pre-wrap rounded-2xl rounded-ss-md border border-brand-500/30 bg-brand-50 px-4 py-3"
+                    dir="auto"
+                  >
                     {m.body}
                   </p>
                   {m.bot &&
@@ -104,10 +108,7 @@ export default async function InboxPage({
                     </p>
                   ) : null}
                   {action ? (
-                    <div
-                      className="mt-3 rounded-2xl border border-line/70 bg-surface/50 p-3"
-                      data-testid="triage-action"
-                    >
+                    <div className="glow-tile mt-3 rounded-2xl p-3" data-testid="triage-action">
                       <p className="font-medium">{label('triageActionKind', action.kind)}</p>
                       {lessons.length > 0 ? (
                         <ul className="mt-1 text-sm">

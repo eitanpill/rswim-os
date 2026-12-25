@@ -86,18 +86,17 @@ export default async function FamiliesPage({
           />
         </Card>
       ) : (
-        <Card className="p-0">
-          <p className="border-b border-line/70 px-4 py-2.5 text-sm text-ink-muted">
-            {t('count', { n: total })}
-          </p>
-          <ul className="divide-y divide-line/70 md:grid md:grid-cols-2 md:divide-y-0">
+        <>
+          <p className="mb-2 text-sm text-ink-muted">{t('count', { n: total })}</p>
+          <ul className="stagger grid gap-2 md:grid-cols-2">
             {rows.map((h) => (
-              <li key={h.id} className="md:border-b md:border-line/70 md:odd:border-e">
+              <li key={h.id}>
                 <Link
                   href={`/admin/families/${h.id}`}
-                  className="flex min-h-tap items-center gap-3 px-4 py-3 hover:bg-brand-50/60"
+                  className="lift flex min-h-tap items-center gap-3 rounded-2xl border border-line/70 bg-surface-raised px-4 py-3 shadow-[var(--shadow-soft)] hover:border-brand-500/60"
                 >
                   <Avatar
+                    size="lg"
                     name={
                       h.displayName
                         .replace(/\(.*?\)/g, '')
@@ -107,13 +106,26 @@ export default async function FamiliesPage({
                     }
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{h.displayName}</p>
+                    <p className="font-bold">{h.displayName}</p>
                     <p className="truncate text-sm text-ink-muted">
                       {h.guardians.map((g) => g.firstName).join(', ')}
-                      {h.students.length
-                        ? ` · ${t('children', { names: h.students.map((s) => s.firstName).join(', ') })}`
-                        : ''}
                     </p>
+                    {h.students.length ? (
+                      <p className="mt-1 flex flex-wrap gap-1">
+                        <span className="sr-only">
+                          {t('children', { names: h.students.map((s) => s.firstName).join(', ') })}
+                        </span>
+                        {h.students.map((s) => (
+                          <span
+                            key={s.id}
+                            aria-hidden
+                            className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-ink"
+                          >
+                            {s.firstName}
+                          </span>
+                        ))}
+                      </p>
+                    ) : null}
                   </div>
                   <span aria-hidden className="text-ink-muted ltr:-scale-x-100 [&_svg]:size-5">
                     {icons.chevron}
@@ -122,7 +134,7 @@ export default async function FamiliesPage({
               </li>
             ))}
           </ul>
-        </Card>
+        </>
       )}
       <Pager
         path="/admin/families"
