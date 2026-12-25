@@ -209,7 +209,7 @@ function referenceOf(
 }
 
 /** Grow's `customField` on a process (its shape is not documented: an array or an object of cFieldN). */
-function customFieldsOf(v: unknown): Record<string, unknown> {
+export function customFieldsOf(v: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const walk = (x: unknown) => {
     if (Array.isArray(x)) x.forEach(walk);
