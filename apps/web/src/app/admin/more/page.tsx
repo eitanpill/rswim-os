@@ -254,7 +254,7 @@ function Section({
     <section aria-labelledby={`more-${section.key}`}>
       <h2
         id={`more-${section.key}`}
-        className="mb-2 text-sm font-semibold tracking-wide text-ink-muted"
+        className="mb-2 flex items-center gap-2 text-sm font-bold tracking-wide text-ink-muted before:h-4 before:w-1 before:rounded-full before:bg-brand-500 before:content-['']"
       >
         {t(`sections.${section.key}`)}
       </h2>
@@ -264,12 +264,12 @@ function Section({
             {/* On a phone a tile is one row, icon and name (about half the height); the hint joins from sm up. */}
             <Link
               href={HREF[k]}
-              className="lift flex h-full min-h-tap items-center gap-2 rounded-2xl border border-line/70 bg-surface-raised p-2 shadow-[var(--shadow-soft)] hover:border-brand-500 sm:flex-col sm:items-start sm:gap-1 sm:p-3"
+              className="glow-tile lift flex h-full min-h-tap items-center gap-2 rounded-2xl p-2 hover:border-brand-500 sm:flex-col sm:items-start sm:gap-1 sm:p-3"
               data-testid={`more-${k}`}
             >
               <span
                 aria-hidden
-                className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink sm:size-10 [&_svg]:size-5 sm:[&_svg]:size-[22px]"
+                className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink shadow-[0_0_14px_oklch(from_var(--color-brand-500)_l_c_h/0.45)] sm:size-10 [&_svg]:size-5 sm:[&_svg]:size-[22px]"
               >
                 {ICON[k]}
               </span>

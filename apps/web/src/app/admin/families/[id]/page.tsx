@@ -6,7 +6,7 @@ import { formsDueFor, submissionsOfHousehold } from '@rswim/domain-enrollment';
 import { getHousehold } from '@rswim/domain-people';
 import { listPrograms } from '@rswim/domain-settings';
 import { listStaff } from '@rswim/domain-staff';
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from '@rswim/ui';
+import { Avatar, Badge, Card, CardTitle, EmptyState, PageHeader } from '@rswim/ui';
 import { ActionButton, ActionForm, SelectField, SubmitButton } from '@/components/form';
 import { FormsDue } from '@/components/forms-due';
 import { dateTimeIL } from '@/lib/attendance';
@@ -90,18 +90,26 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
     <>
       <PageHeader icon={icons.families} title={household.displayName} />
       <div className="flex flex-col gap-4">
-        <Card data-testid="family-quick">
-          {contact ? (
-            <p className="text-sm text-ink-muted">
-              {t('quick.contact', { name: `${contact.firstName} ${contact.lastName}`.trim() })}
-            </p>
-          ) : null}
+        <Card data-testid="family-quick" className="glow-tile">
+          <div className="flex items-center gap-3">
+            <Avatar name={household.displayName} size="lg" />
+            <div className="min-w-0">
+              <p className="text-sm text-ink-muted">
+                {t('children', { names: students.map((s) => s.firstName).join(', ') })}
+              </p>
+              {contact ? (
+                <p className="font-semibold">
+                  {t('quick.contact', { name: `${contact.firstName} ${contact.lastName}`.trim() })}
+                </p>
+              ) : null}
+            </div>
+          </div>
           <div className="mt-2 flex flex-wrap gap-2">
             {digits ? (
               <>
                 <Link
                   href={`/admin/messages/chats/${digits}`}
-                  className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white"
+                  className="glow-button inline-flex min-h-11 items-center rounded-xl px-5 text-sm font-bold"
                   data-testid="family-whatsapp"
                 >
                   {t('quick.whatsapp')}
@@ -121,7 +129,9 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
             <span
               className={
-                money.balance > 0 ? 'font-semibold text-danger-ink' : 'font-semibold text-ok-ink'
+                money.balance > 0
+                  ? 'text-xl font-extrabold text-danger-ink'
+                  : 'text-lg font-bold text-ok-ink'
               }
             >
               {money.balance > 0
@@ -215,18 +225,25 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
               return (
                 <li
                   key={s.id}
-                  className="rounded-2xl border border-line/70 bg-surface/50 p-3"
+                  className="lift rounded-2xl border border-line/70 bg-surface/50 p-3"
                   data-testid="student-row"
                 >
-                  <p className="font-medium">
-                    {s.firstName} {s.lastName}
-                    {a ? <span className="text-ink-muted"> · {ageText(a)}</span> : null}
-                  </p>
-                  <p className="text-sm text-ink-muted">
-                    {[levels.find((l) => l.value === s.levelId)?.name, s.school, s.grade]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={s.firstName} />
+                    <div className="min-w-0">
+                      <p className="font-bold">
+                        {s.firstName} {s.lastName}
+                        {a ? (
+                          <span className="font-normal text-ink-muted"> · {ageText(a)}</span>
+                        ) : null}
+                      </p>
+                      <p className="text-sm text-ink-muted">
+                        {[levels.find((l) => l.value === s.levelId)?.name, s.school, s.grade]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                  </div>
                   {flags.length ? (
                     <div className="mt-1 flex flex-wrap gap-1">
                       {flags.map((f) => (

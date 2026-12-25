@@ -8,7 +8,7 @@ import {
   type LeadStage,
 } from '@rswim/contracts';
 import { leadSources, listLeads, monthSteps, type LeadRow } from '@rswim/domain-crm';
-import { Badge, buttonVariants, Card, CardTitle, EmptyState, PageHeader } from '@rswim/ui';
+import { Avatar, Badge, buttonVariants, Card, CardTitle, EmptyState, PageHeader } from '@rswim/ui';
 import {
   ActionButton,
   ActionForm,
@@ -60,7 +60,8 @@ export default async function LeadsPage({
       <div className="flex flex-col gap-4">
         {waiting > 0 ? (
           <p
-            className="rounded-xl bg-[color-mix(in_oklch,var(--color-warn)_12%,transparent)] px-3 py-2 text-sm font-medium"
+            className="glow-tile rounded-2xl px-4 py-3 text-base font-bold"
+            data-urgent=""
             data-testid="leads-waiting"
           >
             {t('waiting', { n: waiting })}
@@ -291,21 +292,24 @@ function LeadCard({
   const next = NEXT[l.stage];
   return (
     <li
-      className="flex flex-col gap-1.5 rounded-xl bg-surface p-3 ring-1 ring-line/60"
+      className="lift flex flex-col gap-1.5 rounded-2xl bg-surface p-3 ring-1 ring-brand-500/30"
       data-testid="lead"
     >
       <div className="flex items-start justify-between gap-2">
-        <Link
-          href={`/admin/leads/${l.id}`}
-          className="font-semibold underline-offset-2 hover:underline"
-          data-testid="lead-open"
-        >
-          {l.name ?? (
-            <span dir="ltr" className="tabular-nums">
-              {l.phone ? displayPhoneIL(l.phone) : ''}
-            </span>
-          )}
-        </Link>
+        <span className="flex min-w-0 items-center gap-2">
+          <Avatar name={l.name ?? ''} size="sm" />
+          <Link
+            href={`/admin/leads/${l.id}`}
+            className="font-semibold underline-offset-2 hover:underline"
+            data-testid="lead-open"
+          >
+            {l.name ?? (
+              <span dir="ltr" className="tabular-nums">
+                {l.phone ? displayPhoneIL(l.phone) : ''}
+              </span>
+            )}
+          </Link>
+        </span>
         <LeadAge at={l.lastMessageAt ?? l.createdAt} attention={l.attention} />
       </div>
       <p className="text-xs text-ink-muted">
@@ -313,7 +317,11 @@ function LeadCard({
         {l.interest ? ` · ${l.interest}` : ''}
         {l.messageCount > 1 ? ` · ${t('messages', { n: l.messageCount })}` : ''}
       </p>
-      {l.lastMessage ? <p className="line-clamp-2 text-sm">“{l.lastMessage}”</p> : null}
+      {l.lastMessage ? (
+        <p className="line-clamp-2 w-fit rounded-2xl rounded-ss-md border border-brand-500/30 bg-brand-50 px-3 py-2 text-sm">
+          {l.lastMessage}
+        </p>
+      ) : null}
       {l.attention ? (
         <p className="text-xs font-medium text-warn-ink">{t(`attention.${l.attention}`)}</p>
       ) : null}
