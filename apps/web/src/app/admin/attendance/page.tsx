@@ -59,10 +59,18 @@ export default async function AttendancePage({
                 <li key={s.id}>
                   <Link
                     href={`/admin/attendance/${s.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 lift rounded-2xl border border-line/70 bg-surface-raised p-3 shadow-[var(--shadow-soft)] hover:border-brand-500"
+                    className="glow-tile lift flex flex-wrap items-center justify-between gap-2 rounded-2xl p-3 hover:border-brand-500"
                     data-testid="day-session"
                   >
-                    <span className="font-medium">{s.groupName}</span>
+                    <span className="flex items-center gap-3">
+                      <span
+                        dir="ltr"
+                        className="text-xl font-extrabold text-brand-ink tabular-nums"
+                      >
+                        {clockIL(s.startsAt)}
+                      </span>
+                      <span className="font-bold">{s.groupName}</span>
+                    </span>
                     <span className="flex items-center gap-2 text-sm text-ink-muted">
                       {venueName.get(s.venueId ?? '') ?? ''} ·{' '}
                       <span dir="ltr">

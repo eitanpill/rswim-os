@@ -138,6 +138,27 @@ html:has(.deep) body {
   background: oklch(16% 0.035 245);
 }
 /* A glowing number tile (the home's "waiting for you" tiles). */
+/* The kit inside the deep theme: cards catch a line of light, icon bubbles glow, the main button shines and
+   quick-fact tiles light up in their tone. Only screens under .deep (the office) change. */
+.deep [data-card] {
+  border-top-color: oklch(from var(--color-brand-500) l c h / 0.45);
+  backdrop-filter: blur(6px);
+}
+.deep [data-glow-icon] {
+  box-shadow: 0 0 16px oklch(from var(--color-brand-500) l c h / 0.45);
+}
+.deep .btn-primary {
+  background: linear-gradient(135deg, var(--color-brand-600), var(--color-brand-700));
+  box-shadow: 0 8px 22px -8px oklch(from var(--color-brand-500) l c h / 0.8);
+}
+.deep [data-stat='brand'] {
+  background: oklch(from var(--color-brand-500) l c h / 0.14);
+  border-color: oklch(from var(--color-brand-500) l c h / 0.4);
+}
+.deep [data-stat] .stat-value {
+  font-size: 1.875rem;
+  font-weight: 800;
+}
 .glow-tile {
   background: oklch(from var(--color-brand-500) l c h / 0.14);
   border: 1px solid oklch(from var(--color-brand-500) l c h / 0.4);

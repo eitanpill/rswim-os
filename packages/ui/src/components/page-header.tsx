@@ -13,12 +13,13 @@ export function PageHeader({
   icon?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex items-start justify-between gap-3">
-      <div className="min-w-0">
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-[min(100%,16rem)] flex-1">
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
           {icon ? (
             <span
               aria-hidden
+              data-glow-icon=""
               className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-50 text-xl text-brand-ink [&_svg]:size-[22px]"
             >
               {icon}
@@ -30,7 +31,7 @@ export function PageHeader({
             inside a paragraph is invalid HTML that React answers by drawing the whole page again in the browser. */}
         {subtitle ? <div className="mt-1 text-ink-muted">{subtitle}</div> : null}
       </div>
-      {actions ? <div className="flex shrink-0 gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
   );
 }

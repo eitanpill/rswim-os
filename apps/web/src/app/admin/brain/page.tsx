@@ -79,17 +79,17 @@ export default async function BrainPage() {
         title={t('title')}
         subtitle={t('subtitle')}
         actions={
-          <span className="flex flex-wrap gap-3">
+          <span className="flex flex-wrap gap-2">
             <Link
               href="/admin/brain/memory"
-              className="text-sm text-brand-ink underline"
+              className="inline-flex min-h-11 items-center rounded-full border border-brand-500/40 bg-brand-50 px-3 text-sm font-semibold text-brand-ink"
               data-testid="brain-memory-link"
             >
               {t('memory.link')}
             </Link>
             <Link
               href="/admin/brain/forecast"
-              className="text-sm text-brand-ink underline"
+              className="inline-flex min-h-11 items-center rounded-full border border-brand-500/40 bg-brand-50 px-3 text-sm font-semibold text-brand-ink"
               data-testid="brain-forecast-link"
             >
               {t('forecast.link')}
@@ -97,20 +97,27 @@ export default async function BrainPage() {
             {data.chat ? (
               <Link
                 href="/admin/copilot"
-                className="text-sm font-semibold text-brand-ink underline"
+                className="inline-flex min-h-11 items-center rounded-full border border-brand-500/40 bg-brand-50 px-3 text-sm font-semibold text-brand-ink"
                 data-testid="brain-chat-link"
               >
                 {t('chatLink')}
               </Link>
             ) : null}
-            <Link href="/admin/brain/journal" className="text-sm text-brand-ink underline">
+            <Link
+              href="/admin/brain/journal"
+              className="inline-flex min-h-11 items-center rounded-full border border-brand-500/40 bg-brand-50 px-3 text-sm font-semibold text-brand-ink"
+            >
               {t('journal.link')}
             </Link>
           </span>
         }
       />
       <div className="flex flex-col gap-4">
-        <Card data-testid="brain-status" data-paused={settings.paused ? 'yes' : 'no'}>
+        <Card
+          data-testid="brain-status"
+          data-paused={settings.paused ? 'yes' : 'no'}
+          className={settings.paused ? undefined : 'glow-tile'}
+        >
           <CardTitle
             aside={
               <ActionButton

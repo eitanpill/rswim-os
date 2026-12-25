@@ -4,6 +4,7 @@ import { cn } from '../cn';
 export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return (
     <section
+      data-card=""
       className={cn(
         'rounded-card border border-line/70 bg-surface-raised p-4 shadow-[var(--shadow-soft)]',
         className,
@@ -29,6 +30,7 @@ export function CardTitle({
         {icon ? (
           <span
             aria-hidden
+            data-glow-icon=""
             className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-base text-brand-ink [&_svg]:size-[18px]"
           >
             {icon}

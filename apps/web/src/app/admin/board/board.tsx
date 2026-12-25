@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition, type DragEvent } from 'react';
 import type { BoardGroup } from '@rswim/domain-scheduling';
-import { Badge, Button, Card, cn } from '@rswim/ui';
+import { Avatar, Badge, Button, Card, cn } from '@rswim/ui';
 import { confirmMoveAction, previewMoveAction, type MovePreview } from './actions';
 
 type Member = BoardGroup['members'][number];
@@ -84,7 +84,10 @@ export function Board({
 
       {days.map((day) => (
         <section key={day} aria-labelledby={`day-${day}`}>
-          <h2 id={`day-${day}`} className="mb-2 text-lg font-semibold">
+          <h2
+            id={`day-${day}`}
+            className="mb-2 flex items-center gap-2 text-lg font-bold before:h-5 before:w-1 before:rounded-full before:bg-brand-500 before:content-['']"
+          >
             {tw(String(day))}
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -109,9 +112,12 @@ export function Board({
                 >
                   <header className="mb-2 flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-semibold">{g.name}</h3>
+                      <h3 className="font-bold">{g.name}</h3>
                       <p className="text-sm text-ink-muted">
-                        <span dir="ltr">{g.startsAt}</span> ·{' '}
+                        <span dir="ltr" className="font-extrabold text-brand-ink">
+                          {g.startsAt}
+                        </span>{' '}
+                        ·{' '}
                         {t('lanes', {
                           lanes: g.laneIds.map((id) => laneLabels[id] ?? '?').join(', '),
                         })}
@@ -140,6 +146,14 @@ export function Board({
                       {g.pendingChange ? <Badge tone="warn">{t('changePending')}</Badge> : null}
                     </div>
                   </header>
+                  <div aria-hidden className="mb-3 h-1.5 overflow-hidden rounded-full bg-line/60">
+                    <div
+                      className="glow-bar h-full rounded-full"
+                      style={{
+                        width: `${Math.min(100, Math.round((g.members.length / Math.max(1, g.capacity)) * 100))}%`,
+                      }}
+                    />
+                  </div>
                   {g.members.length === 0 ? (
                     <p className="text-sm text-ink-muted">{t('empty')}</p>
                   ) : (
@@ -208,10 +222,11 @@ function MemberChip({
         );
         e.dataTransfer.effectAllowed = 'move';
       }}
-      className="flex cursor-grab items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2 active:cursor-grabbing"
+      className="lift flex cursor-grab items-center justify-between gap-2 rounded-2xl border border-brand-500/25 bg-surface px-3 py-2 active:cursor-grabbing"
       data-testid={`member-${m.firstName} ${m.lastName}`}
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+        <Avatar name={m.firstName} size="sm" className="me-1" />
         <span className="font-medium">
           {m.firstName} {m.lastName}
         </span>
