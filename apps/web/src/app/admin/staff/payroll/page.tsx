@@ -3,6 +3,7 @@ import { ADJUSTMENT_KINDS, PAY_ROUTINGS } from '@rswim/contracts';
 import {
   getPayrollRunByPeriod,
   listAdjustments,
+  rateBoard,
   sickBalances,
   type RunLine,
 } from '@rswim/domain-payroll';
@@ -21,6 +22,7 @@ import {
   recordSickDayAction,
 } from '../ops-actions';
 import { PeriodPicker, StaffOpsTabs } from '../ops-tabs';
+import { RateBoard } from './rate-board';
 import { icons } from '@/components/icons';
 
 /**
@@ -37,14 +39,15 @@ export default async function PayrollPage({
   const label = await enumLabel();
   const fmt = await money();
   const explain = await explainer();
-  const { run, adjustments, staff, sick } = await withSession(async (tx) => {
-    const [run, adjustments, staff, sick] = await Promise.all([
+  const { run, adjustments, staff, sick, rates } = await withSession(async (tx) => {
+    const [run, adjustments, staff, sick, rates] = await Promise.all([
       getPayrollRunByPeriod(tx, period),
       listAdjustments(tx, period),
       listStaff(tx),
       sickBalances(tx),
+      rateBoard(tx, period, todayIL()),
     ]);
-    return { run, adjustments, staff, sick };
+    return { run, adjustments, staff, sick, rates };
   });
   const active = staff.filter((s) => s.status === 'active');
   const staffOptions = active.map((s) => ({ value: s.id, label: `${s.firstName} ${s.lastName}` }));
@@ -59,6 +62,7 @@ export default async function PayrollPage({
       <StaffOpsTabs active="payroll" period={period} />
       <PeriodPicker period={period} />
       <div className="flex flex-col gap-4">
+        <RateBoard rows={rates} period={period} />
         <Card data-testid="payroll-run">
           <CardTitle
             aside={

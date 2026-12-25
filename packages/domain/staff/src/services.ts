@@ -269,6 +269,73 @@ export async function addPayRule(
     .values({ ...input, staffMemberId: staffId, organizationId: ctx.orgId, createdBy: ctx.userId });
 }
 
+/** The one rate an owner sets for an instructor from the payroll screen: per hour (by the lesson's minutes) or per lesson. */
+export const BaseRateInput = z.object({
+  staffMemberId: z.uuid(),
+  basis: z.enum(['per_hour', 'per_session']),
+  amountAgorot: z.int().min(1),
+  effectiveFrom: requiredDate(),
+});
+
+/** Freelancers are paid by transfer, employees and hybrids on the payslip. */
+export const routingForEmployment = (employmentType: string) =>
+  employmentType.startsWith('freelancer') ? 'transfer' : 'payslip';
+
+/**
+ * Sets an instructor's general rate (any program, any place) from a date. The general rate open on that date ends
+ * there, whatever its basis; one that starts on the same date is corrected in place, so a typo is fixed by saving
+ * again. Rates for a program or a place stay as they are.
+ */
+export async function setBaseRate(
+  tx: Tx,
+  ctx: ServiceContext,
+  input: z.infer<typeof BaseRateInput>,
+) {
+  const [staff] = await tx
+    .select({ employmentType: staffMembers.employmentType })
+    .from(staffMembers)
+    .where(eq(staffMembers.id, input.staffMemberId));
+  if (!staff) throw new DomainError('common.errors.notFound');
+  const routing = routingForEmployment(staff.employmentType);
+  const general = (
+    await tx.select().from(payRules).where(eq(payRules.staffMemberId, input.staffMemberId))
+  ).filter((r) => r.programId === null && r.venueId === null);
+  if (general.some((r) => r.effectiveFrom > input.effectiveFrom && r.effectiveTo === null)) {
+    throw new DomainError('settings.errors.laterRateExists');
+  }
+  const same = general.find((r) => r.effectiveFrom === input.effectiveFrom);
+  if (same) {
+    await tx
+      .update(payRules)
+      .set({ basis: input.basis, amountAgorot: input.amountAgorot, routing })
+      .where(eq(payRules.id, same.id));
+    return;
+  }
+  for (const r of general) {
+    if (
+      r.effectiveFrom < input.effectiveFrom &&
+      (r.effectiveTo === null || r.effectiveTo > input.effectiveFrom)
+    ) {
+      await tx
+        .update(payRules)
+        .set({ effectiveTo: input.effectiveFrom })
+        .where(eq(payRules.id, r.id));
+    }
+  }
+  await tx.insert(payRules).values({
+    staffMemberId: input.staffMemberId,
+    organizationId: ctx.orgId,
+    basis: input.basis,
+    amountAgorot: input.amountAgorot,
+    programId: null,
+    venueId: null,
+    routing,
+    travelAllowanceAgorot: 0,
+    effectiveFrom: input.effectiveFrom,
+    createdBy: ctx.userId,
+  });
+}
+
 export const hashInviteToken = (token: string) =>
   createHash('sha256').update(token, 'utf8').digest('hex');
 
