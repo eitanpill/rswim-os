@@ -19,6 +19,7 @@ export function StatTile({
 }) {
   return (
     <div
+      data-stat={tone}
       className={cn(
         'rounded-2xl border p-3',
         tone === 'brand' && 'border-brand-100 bg-brand-50/60',
@@ -36,7 +37,7 @@ export function StatTile({
         ) : null}
         {label}
       </p>
-      <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
+      <p className="stat-value mt-1 text-2xl font-bold tabular-nums">{value}</p>
       {hint ? <p className="mt-0.5 text-xs text-ink-muted">{hint}</p> : null}
     </div>
   );
