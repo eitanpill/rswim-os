@@ -79,7 +79,9 @@ export default async function CommandCenter() {
       href: '/admin/money',
       icon: icons.money,
       title: t('rowDebts', { n: debts.rows.length, sum: fmt(debts.totals.balance) }),
-      hint: t('rowDebtsHint'),
+      n: debts.rows.length,
+      label: t('tileDebts', { n: debts.rows.length }),
+      hint: fmt(debts.totals.balance),
       act: t('actCollect'),
       urgent: true,
     },
@@ -88,6 +90,8 @@ export default async function CommandCenter() {
       href: '/admin/messages',
       icon: icons.chat,
       title: t('rowInbox', { n: inbox }),
+      n: inbox,
+      label: t('tileInbox', { n: inbox }),
       hint: t('rowInboxHint'),
       act: t('actReply'),
       urgent: true,
@@ -97,6 +101,8 @@ export default async function CommandCenter() {
       href: '/admin/staff/substitutes',
       icon: icons.user,
       title: t('rowGaps', { n: uncovered.length }),
+      n: uncovered.length,
+      label: t('tileGaps', { n: uncovered.length }),
       hint: t('rowGapsHint', {
         when: `${dmy(soonest.date)} ${soonest.starts} · ${soonest.groupName}`,
       }),
@@ -108,6 +114,8 @@ export default async function CommandCenter() {
       href: '/admin/leads',
       icon: icons.userPlus,
       title: t('rowLeads', { n: leads.waiting }),
+      n: leads.waiting,
+      label: t('tileLeads', { n: leads.waiting }),
       hint: t('rowLeadsHint'),
       act: t('actLeads'),
       urgent: false,
@@ -117,6 +125,8 @@ export default async function CommandCenter() {
       href: '#home-brain-waiting',
       icon: icons.bot,
       title: t('rowBrain', { n: waiting.length }),
+      n: waiting.length,
+      label: t('tileBrain', { n: waiting.length }),
       hint: t('rowBrainHint'),
       act: t('actApprove'),
       urgent: false,
@@ -128,11 +138,25 @@ export default async function CommandCenter() {
       <PageHeader title={t('title')} subtitle={<TodayLine />} />
       <SupportVisitNotice />
       <div className="grid gap-4 md:grid-cols-2" data-testid="home-grid">
-        <Card className="md:col-span-2" data-testid="home-waiting">
-          <p className="mb-1 text-sm text-ink-muted">{hello}</p>
-          <CardTitle>{t('waitingTitle')}</CardTitle>
+        {/* "Deep water" hero (Pit 2026-12-25): one headline with how many things wait, then a glowing tile per kind,
+            each with its number, what it is and the one action that handles it. */}
+        <section className="md:col-span-2" data-testid="home-waiting">
+          <p className="text-ink-muted">{hello}</p>
+          <h2 className="mt-1 text-3xl leading-tight font-extrabold tracking-tight md:text-4xl">
+            {rows.length === 0 ? (
+              t('waitingAll')
+            ) : (
+              <>
+                {t('waitingLead')}{' '}
+                <span className="text-brand-ink">
+                  {t('waitingCount', { n: rows.reduce((sum, r) => sum + r.n, 0) })}
+                </span>{' '}
+                {t('waitingTail')}
+              </>
+            )}
+          </h2>
           {rows.length === 0 ? (
-            <div className="flex items-center gap-4 py-2" data-testid="home-all-clear">
+            <div className="mt-3 flex items-center gap-4" data-testid="home-all-clear">
               {/* Generated illustration (kie, 2026-11-30): water-themed, so it suits any school's brand hue. */}
               <img
                 src="/illustrations/swim-kid.webp"
@@ -141,36 +165,40 @@ export default async function CommandCenter() {
                 height={106}
                 className="bob shrink-0"
               />
-              <div>
-                <p className="font-medium">{t('waitingAll')}</p>
-                <p className="text-sm text-ink-muted">{t('waitingAllHint')}</p>
-              </div>
+              <p className="text-ink-muted">{t('waitingAllHint')}</p>
             </div>
           ) : (
-            <ul className="flex flex-col">
+            <ul className="stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {rows.map((r) => (
-                <li key={r.key} className="border-t border-line first:border-t-0">
+                <li key={r.key}>
                   <Link
                     href={r.href}
                     data-testid={`home-${r.key}`}
-                    className="flex min-h-14 items-center gap-3 py-2 hover:bg-brand-50/50"
+                    aria-label={`${r.title}: ${r.act}`}
+                    data-urgent={r.urgent ? '' : undefined}
+                    className="glow-tile lift flex h-full min-h-32 flex-col gap-1 rounded-2xl p-3"
                   >
-                    <span
-                      className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-ink"
-                      aria-hidden
-                    >
-                      {r.icon}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2 font-medium">
-                        {r.title}
-                        {r.urgent ? (
-                          <span className="size-2 rounded-full bg-danger" aria-hidden />
-                        ) : null}
+                    <span className="flex items-center justify-between">
+                      <span className="text-brand-ink [&_svg]:size-6" aria-hidden>
+                        {r.icon}
                       </span>
-                      <span className="block text-sm text-ink-muted">{r.hint}</span>
+                      {r.urgent ? (
+                        <span
+                          className="size-2.5 rounded-full bg-warn shadow-[0_0_10px_var(--color-warn)]"
+                          aria-hidden
+                        />
+                      ) : null}
                     </span>
-                    <span className="shrink-0 rounded-xl bg-brand-600 px-3 py-2 text-sm font-semibold text-white">
+                    <span className="text-3xl font-extrabold tabular-nums" aria-hidden>
+                      {r.n}
+                    </span>
+                    <span className="font-semibold leading-snug" aria-hidden>
+                      {r.label}
+                    </span>
+                    <span className="line-clamp-2 text-xs text-ink-muted" aria-hidden>
+                      {r.hint}
+                    </span>
+                    <span className="mt-auto pt-1 text-sm font-bold text-brand-ink" aria-hidden>
                       {r.act}
                     </span>
                   </Link>
@@ -178,7 +206,7 @@ export default async function CommandCenter() {
               ))}
             </ul>
           )}
-        </Card>
+        </section>
 
         <Card data-testid="home-today">
           <CardTitle
@@ -202,8 +230,10 @@ export default async function CommandCenter() {
                     className="flex min-h-tap items-center gap-3"
                     data-testid="home-lesson"
                   >
-                    <time className="w-12 shrink-0 font-bold tabular-nums">{l.time}</time>
-                    <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2 rounded-xl bg-brand-50/60 px-3 py-2 hover:bg-brand-100">
+                    <time className="w-12 shrink-0 font-extrabold text-brand-ink tabular-nums">
+                      {l.time}
+                    </time>
+                    <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2 rounded-xl bg-brand-50/60 px-3 py-2.5 hover:bg-brand-100">
                       <span className="truncate">{l.group}</span>
                       <span className="shrink-0 text-sm text-ink-muted">
                         {t('lessonChildren', { n: l.children })}
@@ -231,7 +261,7 @@ export default async function CommandCenter() {
                   aria-valuemin={0}
                   aria-valuemax={100}
                 >
-                  <div className="h-full rounded-full bg-ok" style={{ width: `${share}%` }} />
+                  <div className="glow-bar h-full rounded-full" style={{ width: `${share}%` }} />
                 </div>
                 <p className="mt-1 text-sm text-ink-muted">
                   {t('moneyOf')} <Money agorot={agorot(expected)} /> {t('moneyExpected')}
