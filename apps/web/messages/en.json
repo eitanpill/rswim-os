@@ -263,7 +263,15 @@
       "rowDebtsHint": "Send a payment link on WhatsApp straight from the list",
       "rowGaps": "{n, plural, one {One lesson has no instructor} other {# lessons have no instructor}} this week",
       "rowGapsHint": "Soonest: {when}",
-      "openAttendance": "Attendance"
+      "openAttendance": "Attendance",
+      "waitingLead": "You have",
+      "waitingCount": "{n, plural, one {one thing} other {# things}}",
+      "waitingTail": "waiting for you",
+      "tileDebts": "{n, plural, one {family owes} other {families owe}}",
+      "tileInbox": "{n, plural, one {WhatsApp message} other {WhatsApp messages}}",
+      "tileGaps": "{n, plural, one {lesson with no instructor} other {lessons with no instructor}}",
+      "tileLeads": "{n, plural, one {new lead} other {new leads}}",
+      "tileBrain": "{n, plural, one {bot approval} other {bot approvals}}"
     },
     "more": {
       "title": "More",

@@ -263,7 +263,15 @@
       "rowDebtsHint": "קישור תשלום בוואטסאפ ישר מהרשימה",
       "rowGaps": "{n, plural, one {שיעור אחד בלי מדריך/ה} other {# שיעורים בלי מדריך/ה}} השבוע",
       "rowGapsHint": "הכי קרוב: {when}",
-      "openAttendance": "לנוכחות"
+      "openAttendance": "לנוכחות",
+      "waitingLead": "יש לך",
+      "waitingCount": "{n, plural, one {דבר אחד} other {# דברים}}",
+      "waitingTail": "שמחכים לך",
+      "tileDebts": "{n, plural, one {משפחה חייבת} other {משפחות חייבות}}",
+      "tileInbox": "{n, plural, one {הודעת וואטסאפ} other {הודעות וואטסאפ}}",
+      "tileGaps": "{n, plural, one {שיעור בלי מדריך/ה} other {שיעורים בלי מדריך/ה}}",
+      "tileLeads": "{n, plural, one {פנייה חדשה} other {פניות חדשות}}",
+      "tileBrain": "{n, plural, one {אישור לבוט} other {אישורים לבוט}}"
     },
     "more": {
       "title": "עוד",

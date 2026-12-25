@@ -26,12 +26,15 @@ export async function AppShell({
   surface,
   nav,
   backHome = false,
+  theme,
   children,
 }: {
   session: Session;
   surface: string;
   nav: NavSpec[];
   backHome?: boolean;
+  /** `deep`: the always-dark "deep water" look (the office, Pit 2026-12-25). */
+  theme?: 'deep';
   children: ReactNode;
 }) {
   const t = await getTranslations('common');
@@ -42,8 +45,9 @@ export async function AppShell({
   const home = homePath(session);
   return (
     <div
-      className="flex min-h-dvh flex-col"
+      className={cn('flex min-h-dvh flex-col', theme === 'deep' && 'deep')}
       data-surface={surface}
+      data-theme={theme}
       data-brand={brand.hue ?? undefined}
       style={brandPalette(brand.hue)}
     >

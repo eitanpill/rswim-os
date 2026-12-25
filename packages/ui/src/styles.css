@@ -95,6 +95,70 @@
   color-scheme: dark;
 }
 
+/*
+ * "Deep water" (Pit 2026-12-25, option A of the bolder-look canvas): the office's surface is always dark, deep navy
+ * with a glow in the school's own brand hue, and cards like frosted glass. Setting color-scheme: dark makes every
+ * light-dark() token (brand tints, -ink text) take its dark shade, so the screens' existing dark-mode contrast holds.
+ */
+.deep {
+  --surface: oklch(16% 0.035 245);
+  --surface-raised: oklch(22% 0.04 240 / 0.78);
+  --ink: oklch(96% 0.01 230);
+  --ink-muted: oklch(76% 0.03 230);
+  --line: oklch(36% 0.04 235 / 0.8);
+  /* The theme's colour names were resolved on :root, so they are pointed at this theme's values again here. */
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --shadow-soft: 0 1px 0 oklch(100% 0 0 / 0.05) inset, 0 12px 32px -16px oklch(5% 0.03 250 / 0.7);
+  --shadow-pop:
+    0 0 0 1px oklch(from var(--color-brand-500) l c h / 0.5),
+    0 18px 40px -14px oklch(from var(--color-brand-500) l c h / 0.45);
+  color-scheme: dark;
+  color: var(--ink);
+  background:
+    radial-gradient(
+      120% 55% at 85% -5%,
+      oklch(from var(--color-brand-600) l c h / 0.55),
+      transparent 60%
+    ),
+    radial-gradient(
+      90% 45% at 0% 100%,
+      oklch(from var(--color-brand-700) l c h / 0.25),
+      transparent 65%
+    ),
+    var(--surface);
+  background-attachment: fixed;
+}
+/* Overscroll and the safe areas stay dark too. */
+html:has(.deep),
+html:has(.deep) body {
+  background: oklch(16% 0.035 245);
+}
+/* A glowing number tile (the home's "waiting for you" tiles). */
+.glow-tile {
+  background: oklch(from var(--color-brand-500) l c h / 0.14);
+  border: 1px solid oklch(from var(--color-brand-500) l c h / 0.4);
+}
+.glow-tile[data-urgent] {
+  background: oklch(from var(--color-warn) l c h / 0.12);
+  border-color: oklch(from var(--color-warn) l c h / 0.45);
+}
+.glow-bar {
+  background: linear-gradient(90deg, var(--color-brand-500), var(--color-mint));
+  box-shadow: 0 0 12px oklch(from var(--color-mint) l c h / 0.6);
+}
+.glow-button {
+  background: linear-gradient(
+    135deg,
+    var(--color-mint),
+    oklch(from var(--color-brand-500) 76% c h)
+  );
+  color: var(--color-on-bright);
+}
+
 body {
   background: var(--surface);
   color: var(--ink);

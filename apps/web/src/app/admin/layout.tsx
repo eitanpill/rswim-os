@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   // suspended office sees a plain notice instead of the plan page.
   const app = await inNativeApp();
   return (
-    <AppShell session={session} surface="admin" nav={await adminNav()}>
+    <AppShell session={session} surface="admin" nav={await adminNav()} theme="deep">
       {app ? null : account.status === 'past_due' ? (
         <p
           role="alert"
