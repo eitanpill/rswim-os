@@ -17,6 +17,7 @@ import {
   testWhatsAppAction,
 } from './actions';
 import { GhlBridgeSection } from './ghl-bridge';
+import { metaErrorKey } from './meta-error';
 import { WhatsAppSignupButton } from './signup-button';
 import { SIGNUP_LABELS, type SignupLabels } from './signup-labels';
 
@@ -126,12 +127,18 @@ export async function WhatsAppConnection({
               </span>
             </CardTitle>
             {connection.lastError ? (
-              <p
+              <div
                 className="mb-3 rounded-xl bg-warn/10 px-3 py-2 text-sm"
                 data-testid="whatsapp-error"
               >
-                {t('lastError')} <span dir="ltr">{connection.lastError}</span>
-              </p>
+                {t('lastError')} {t(`metaError.${metaErrorKey(connection.lastError)}`)}
+                <details className="mt-1 text-xs text-ink-muted">
+                  <summary className="cursor-pointer">{t('metaError.details')}</summary>
+                  <span dir="ltr" className="break-all">
+                    {connection.lastError}
+                  </span>
+                </details>
+              </div>
             ) : null}
             <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               {bySignup ? (

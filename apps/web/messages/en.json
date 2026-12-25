@@ -7696,6 +7696,21 @@
       "metaError": "Meta returned an error in the connection window. Try again, and contact us if it repeats.",
       "noNumber": "Meta did not tell us which number was chosen. Try again and pick a number to the end.",
       "sdkFailed": "Meta's window could not open. Check that pop-ups are not blocked and try again."
+    },
+    "metaError": {
+      "displayName": "Meta has not approved the number's display name yet, and it can't send until then. WhatsApp Manager shows the status on the number's page; approval usually takes one to three days.",
+      "notAllowedRecipient": "A Meta test number only sends to phones added to its recipient list at Meta.",
+      "windowClosed": "More than 24 hours passed since the customer's last message, so only an approved template can be sent.",
+      "undeliverable": "The message didn't reach the recipient. The number may not be on WhatsApp.",
+      "payment": "The WhatsApp account at Meta has no valid payment method. Add one in WhatsApp Manager.",
+      "locked": "Meta restricted the business's WhatsApp account. Business Support Home shows why.",
+      "tooMany": "Too many messages in a short time. We'll try again in a few minutes.",
+      "templateMissing": "The message's template isn't approved at Meta yet, or its name or language doesn't match.",
+      "templatePaused": "Meta paused the message's template because of recipients' feedback.",
+      "notRegistered": "The number isn't fully set up at Meta. Press \"Check connection\".",
+      "tokenExpired": "Meta's permission expired. Connect the number again.",
+      "other": "Meta refused to send the message.",
+      "details": "Details for support"
     }
   },
   "lodging": {
