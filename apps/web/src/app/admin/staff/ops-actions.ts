@@ -20,12 +20,14 @@ import {
 } from '@rswim/domain-scheduling';
 import {
   ApplicantInput,
+  BaseRateInput,
+  setBaseRate,
   ApplicantStageInput,
   createApplicant,
   updateApplicantStage,
 } from '@rswim/domain-staff';
 import type { FormState } from '@/lib/form-state';
-import { runForm } from '@/lib/forms';
+import { runForm, shekelFields } from '@/lib/forms';
 
 const Id = z.object({ id: z.uuid() });
 const PAYROLL = '/admin/staff/payroll';
@@ -47,6 +49,16 @@ export async function approvePayrollAction(_: FormState, fd: FormData) {
     revalidate: PAYROLL,
     success: 'staffops.payroll.approvedOk',
   });
+}
+
+export async function setBaseRateAction(_: FormState, fd: FormData) {
+  return runForm(
+    fd,
+    BaseRateInput,
+    (tx, ctx, input) => setBaseRate(tx, ctx, input),
+    { revalidate: PAYROLL, success: 'staffops.payroll.rates.saved' },
+    shekelFields('amountAgorot'),
+  );
 }
 
 export async function addAdjustmentAction(_: FormState, fd: FormData) {

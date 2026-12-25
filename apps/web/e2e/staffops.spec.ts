@@ -106,3 +106,18 @@ test('the instructor keeps their own profile: details, groups, certifications an
   await row.getByRole('button', { name: 'מחיקה' }).click();
   await expect(row).toHaveCount(0);
 });
+
+test('the owner sets an instructor rate per hour from the payroll screen', async ({ page }) => {
+  await page.goto('/dev/login?as=owner');
+  await page.goto('/admin/staff/payroll');
+  const row = page.getByTestId('rate-row').filter({ hasText: 'אסף' });
+  await expect(row.getByTestId('rate-month')).toContainText('ברוטו');
+  const form = row.getByTestId('set-rate');
+  if (!(await form.isVisible())) await row.locator('summary').click();
+  await form.getByLabel('סכום (₪)').fill('80');
+  await form.getByLabel('לפי').selectOption('per_hour');
+  await form.getByRole('button', { name: 'שמירה' }).click();
+  await expect(form.getByRole('status')).toBeVisible();
+  await expect(row.getByTestId('rate-current')).toContainText('80');
+  await expect(row.getByTestId('rate-current')).toContainText('לשעה');
+});

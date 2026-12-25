@@ -2262,6 +2262,7 @@
       "code": "Code may only use lowercase latin letters, digits and dashes",
       "ageRange": "Max age is below min age",
       "duplicateStart": "A version already starts on that date",
+      "laterRateExists": "A later rate already exists. Change it on the instructor's card",
       "versionLocked": "This version is in effect and can't change. Create a new version from a date.",
       "emptyPriceList": "Can't publish an empty price list",
       "packageSessions": "A package needs a number of sessions"
@@ -3979,7 +3980,27 @@
       "date": "Date",
       "halfDays": "Half days",
       "sickBalance": "Balance: {days} days",
-      "travel": "Travel"
+      "travel": "Travel",
+      "rates": {
+        "title": "What each instructor gets",
+        "hint": "Enter an amount and choose per hour or per lesson. Per hour: by the length of the lessons held (3 lessons of 45 min are 2.25 hours). Per lesson: the amount for each lesson held. Gross pay is calculated from it.",
+        "missing": "{n, plural, one {One instructor without a rate} other {# instructors without a rate}}",
+        "noStaff": "No active instructors yet",
+        "none": "No rate yet",
+        "month": "This month so far: {lessons, plural, one {one lesson} other {# lessons}} · {hours} hours · {gross} gross",
+        "special": "{n, plural, one {one special rate for a program or place} other {# special rates for a program or place}} on the instructor's card",
+        "unpriced": "{n, plural, one {One lesson is not counted} other {# lessons are not counted}}: they had no rate on their date",
+        "set": "Set a rate",
+        "change": "Change the rate",
+        "amount": "Amount (₪)",
+        "basis": "Per",
+        "perHour": "Per hour",
+        "perSession": "Per lesson",
+        "from": "Effective from",
+        "fromHint": "From {date} so this month's lessons count too",
+        "save": "Save",
+        "saved": "Rate saved"
+      }
     },
     "timesheets": {
       "title": "Timesheets",
