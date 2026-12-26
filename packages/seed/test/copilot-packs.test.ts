@@ -1,6 +1,6 @@
 /**
  * Packs bought on their own (Pit 2026-12-26): any school's owner buys more assistant questions (growth, 100 for ₪49)
- * or more AI actions (every plan, 1,000 for ₪149) and pays once on the payment page, saved card or not. A pack
+ * or more AI actions (every plan, 1,000 for ₪199) and pays once on the payment page, saved card or not. A pack
  * waits unpaid until the processor's verified callback; only then does it add to the month. The worker issues its
  * receipt. Run on the fake demo school.
  */
@@ -73,7 +73,7 @@ describe('packs bought on their own, paid at once', () => {
     expect(await as('owner', (tx) => packOffer(tx, 'actions'))).toEqual({
       buy: true,
       amount: 1000,
-      priceAgorot: 14900,
+      priceAgorot: 19900,
     });
     expect(await as('admin', (tx) => packOffer(tx, 'actions'))).toEqual({
       buy: false,
@@ -129,7 +129,7 @@ describe('packs bought on their own, paid at once', () => {
     expect(cap).toBeGreaterThan(0);
     const pack = await buy('actions');
     expect((await as('owner', (tx) => aiAllowance(tx))).cap).toBe(cap);
-    expect(await paid(pack.id, 14900)).toBe('paid');
+    expect(await paid(pack.id, 19900)).toBe('paid');
     expect((await as('owner', (tx) => aiAllowance(tx))).cap).toBe(cap + 1000);
   });
 
@@ -218,7 +218,7 @@ describe('packs bought on their own, paid at once', () => {
     const ids = await system((tx) => packsWithoutDocument(tx));
     expect(ids).toHaveLength(2);
     for (const id of ids) await system((tx) => issuePackDocument(tx, owner, id, docs));
-    expect(docs.issued.map((d) => d.lines[0]?.amount).sort()).toEqual([14900, 4900]);
+    expect(docs.issued.map((d) => d.lines[0]?.amount).sort()).toEqual([19900, 4900]);
     expect(docs.issued[0]?.lines[0]?.description).toMatch(/נוספ/);
     expect(await system((tx) => packsWithoutDocument(tx))).toEqual([]);
     // Again: no second receipt.

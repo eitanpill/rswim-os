@@ -264,7 +264,7 @@ three times a bot answer (`AI_FEATURE_LEVEL_TENTHS`), and the assistant has its 
 (`plans.copilot_monthly_questions` and `copilot_monthly_micros`, a cost ceiling; `copilotAllowance`): growth 300
 questions and at most $30, Pro none. More is sold in packs paid at once (Pit 2026-12-26, `packs.ts` in `@rswim/domain-platform`, table `copilot_packs` with
 `kind`): questions on `/admin/copilot` (`plans.copilot_pack_*`, growth 100 questions and $10 more for ₪49) and AI
-actions beside the meter (`plans.ai_pack_*`, every plan 1,000 for ₪149), each three a month. Any owner may buy, saved
+actions beside the meter (`plans.ai_pack_*`, every plan 1,000 for ₪199), each three a month. Any owner may buy, saved
 card or not (`mayBuyPack`; not while suspended or cancelled, nor a school with its own database): "buy" opens a
 pending pack that `app.copilot_pack_fill` fills from the plan, the owner pays on the platform's one-time payment page
 (`CardVault.createPurchase`: Cardcom `ChargeOnly`, or `/billing/buy/<id>/sandbox`), and only the verified callback

@@ -20,7 +20,7 @@ export const PLAN_CATALOG = [
     copilotQuestions: null,
     copilotMicros: null,
     copilotPack: null,
-    aiPack: { actions: 1000, priceAgorot: 14900, max: 3 },
+    aiPack: { actions: 1000, priceAgorot: 19900, max: 3 },
     aiActions: 300,
     trialAiActions: 300,
     trialDays: 30,
@@ -39,7 +39,7 @@ export const PLAN_CATALOG = [
     // 100 more questions for ₪49 (at most 3 a month), up to $10 more of cost each (Pit 2026-12-23).
     copilotPack: { questions: 100, micros: 10_000_000, priceAgorot: 4900, max: 3 },
     // 1,000 more AI actions for ₪149, paid at once (Pit 2026-12-26); at most about ₪150 of Claude on the smart level.
-    aiPack: { actions: 1000, priceAgorot: 14900, max: 3 },
+    aiPack: { actions: 1000, priceAgorot: 19900, max: 3 },
     aiActions: 2000,
     trialAiActions: 300,
     trialDays: 30,
@@ -56,7 +56,7 @@ export const PLAN_CATALOG = [
     copilotQuestions: null,
     copilotMicros: null,
     copilotPack: null,
-    aiPack: { actions: 1000, priceAgorot: 14900, max: 3 },
+    aiPack: { actions: 1000, priceAgorot: 19900, max: 3 },
     aiActions: 3000,
     trialAiActions: 300,
     trialDays: 30,
