@@ -1,24 +1,26 @@
 /**
- * More questions for the owner's assistant (Pit 2026-12-23: 100 questions for ₪49, on the next monthly invoice), on
- * the fake demo school moved to the growth plan. Only a school we charge by its saved card may buy; the database
- * fills the pack from the plan and refuses the rest; next month's invoice carries the price.
+ * Packs bought on their own (Pit 2026-12-26): any school's owner buys more assistant questions (growth, 100 for ₪49)
+ * or more AI actions (every plan, 1,000 for ₪199) and pays once on the payment page, saved card or not. A pack
+ * waits unpaid until the processor's verified callback; only then does it add to the month. The worker issues its
+ * receipt. Run on the fake demo school.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asUser, sql, type Tx } from '@rswim/db';
+import { ingestPurchase } from '@rswim/domain-platform/card-intake';
 import { DEMO_ORG, PERSONAS } from '@rswim/db/personas';
 import { withOrg } from '@rswim/db/service';
 import { createTestDatabase, type TestDatabase } from '@rswim/db/testing';
 import { toDomainError, type ServiceContext } from '@rswim/domain-core';
 import {
-  billingPeriod,
-  billSchool,
-  buyCopilotPack,
+  aiAllowance,
   copilotAllowance,
-  copilotPackOffer,
-  issuePlatformDocument,
+  issuePackDocument,
+  packOffer,
+  packsWithoutDocument,
+  startPack,
 } from '@rswim/domain-platform';
-import { FakeInvoicingProvider, FakePaymentProvider } from '@rswim/integrations';
+import { FakeInvoicingProvider, type PurchaseEvent } from '@rswim/integrations';
 import { seedDemo } from '../src/demo';
 
 let t: TestDatabase;
@@ -32,167 +34,195 @@ const code = async (p: Promise<unknown>) =>
     () => null,
     (e: unknown) => toDomainError(e)?.code ?? 'db',
   );
-/** A pack written straight to the table as the owner, past the service: the database must still decide. */
-const rawInsert = (who: keyof typeof PERSONAS, price = 1) =>
-  as(who, (tx) =>
-    tx.execute(
-      sql`insert into copilot_packs (organization_id, period, questions, price_agorot, bought_by)
-          values (${DEMO_ORG.id}, '2000-01-01', 100000, ${price}, ${PERSONAS[who].userId})`,
-    ),
-  );
 const sub = (set: string) =>
   q(`update org_subscriptions set ${set} where organization_id = $1`, [DEMO_ORG.id]);
-
-let period = '';
-let next = '';
+const paid = (
+  reference: string,
+  amountAgorot: number,
+  type: PurchaseEvent['type'] = 'purchase.paid',
+) =>
+  ingestPurchase(t.db, {
+    eventId: randomUUID(),
+    type,
+    reference,
+    amountAgorot,
+    externalPaymentId: `fake-${reference.slice(0, 8)}`,
+    occurredAt: new Date().toISOString(),
+  });
+const buy = (kind: 'questions' | 'actions') => as('owner', (tx) => startPack(tx, owner, kind));
 
 beforeAll(async () => {
   t = await createTestDatabase();
   await seedDemo(t.pool, { masterKey: randomBytes(32) });
-  // The demo school pays for growth by its saved card, with no Morning standing order and no manual billing.
-  await q(`update plans set standing_order_url = null`);
+  // A growth school on a free trial with no saved card at all: it may still buy.
   await sub(
-    `plan_code = 'growth', status = 'active', mandate_id = 'fake-mandate-demo', cancels_on = null, extras = '{}'`,
+    `plan_code = 'growth', status = 'trialing', mandate_id = null, cancels_on = null, extras = '{}'`,
   );
-  const [r] = await q(
-    `select to_char(date_trunc('month', now() at time zone 'Asia/Jerusalem'), 'YYYY-MM-DD') period,
-            to_char(date_trunc('month', now() at time zone 'Asia/Jerusalem') + interval '1 month', 'YYYY-MM-DD') next`,
-  );
-  period = r.period;
-  next = r.next;
-  await q(`delete from platform_invoices where organization_id = $1 and period >= $2`, [
-    DEMO_ORG.id,
-    next,
-  ]);
 }, 240_000);
 afterAll(async () => {
   await t.drop();
 });
 
-describe("packs of questions for the owner's assistant", () => {
-  it('growth offers 100 questions for ₪49, to the owner alone', async () => {
-    expect(await as('owner', (tx) => copilotPackOffer(tx))).toEqual({
+describe('packs bought on their own, paid at once', () => {
+  it('offers both packs to the owner alone, with no saved card, on a trial', async () => {
+    expect(await as('owner', (tx) => packOffer(tx, 'questions'))).toEqual({
       buy: true,
-      questions: 100,
+      amount: 100,
       priceAgorot: 4900,
     });
-    expect(await as('admin', (tx) => copilotPackOffer(tx))).toEqual({
+    expect(await as('owner', (tx) => packOffer(tx, 'actions'))).toEqual({
+      buy: true,
+      amount: 1000,
+      priceAgorot: 19900,
+    });
+    expect(await as('admin', (tx) => packOffer(tx, 'actions'))).toEqual({
       buy: false,
       reason: 'owner',
     });
     expect(
       await code(
-        as('admin', (tx) => buyCopilotPack(tx, { ...owner, userId: PERSONAS.admin.userId })),
+        as('admin', (tx) =>
+          startPack(tx, { ...owner, userId: PERSONAS.admin.userId }, 'questions'),
+        ),
       ),
-    ).toBe('platform.errors.copilotPack.owner');
-    // Past the service, the table refuses anyone but the owner.
-    expect(await code(rawInsert('admin'))).not.toBeNull();
+    ).toBe('platform.errors.pack.owner');
   });
 
-  it('a pack adds its questions and cost to this month at once', async () => {
-    expect(await as('owner', (tx) => copilotAllowance(tx))).toMatchObject({
-      questions: 300,
-      left: 300,
-    });
-    expect(await as('owner', (tx) => buyCopilotPack(tx, owner))).toEqual({
-      questions: 100,
-      priceAgorot: 4900,
-    });
+  it('a started pack waits unpaid and adds nothing until the processor confirms it', async () => {
+    const before = await as('owner', (tx) => copilotAllowance(tx));
+    expect(before).toMatchObject({ questions: 300, left: 300 });
+    const pack = await buy('questions');
+    expect(pack).toMatchObject({ kind: 'questions', amount: 100, priceAgorot: 4900 });
+    const [row] = await q(`select status, paid_at from copilot_packs where id = $1`, [pack.id]);
+    expect(row).toEqual({ status: 'pending', paid_at: null });
+    expect((await as('owner', (tx) => copilotAllowance(tx))).questions).toBe(300);
+
+    expect(await paid(pack.id, 4900)).toBe('paid');
     expect(await as('owner', (tx) => copilotAllowance(tx))).toMatchObject({
       questions: 400,
       left: 400,
-      state: 'ok',
     });
-    const [pack] = await q(
-      `select to_char(period, 'YYYY-MM-DD') period, micros, invoice_id from copilot_packs`,
-    );
-    expect(pack).toMatchObject({ period, invoice_id: null });
-    expect(Number(pack.micros)).toBe(10_000_000);
+    // The same callback again changes nothing.
+    expect(await paid(pack.id, 4900)).toBe('done');
+    expect((await as('owner', (tx) => copilotAllowance(tx))).questions).toBe(400);
   });
 
-  it('the database fills a pack from the plan, whatever was sent', async () => {
-    await rawInsert('owner', 1);
-    const rows = await q(
-      `select questions, price_agorot, to_char(period, 'YYYY-MM-DD') period from copilot_packs order by created_at`,
-    );
-    expect(rows[1]).toEqual({ questions: 100, price_agorot: 4900, period });
+  it('a wrong amount or a declined payment leaves the pack unpaid', async () => {
+    const short = await buy('questions');
+    expect(await paid(short.id, 100)).toBe('mismatch');
+    const declined = await buy('questions');
+    expect(await paid(declined.id, 4900, 'purchase.failed')).toBe('failed');
+    expect(
+      await q(`select status, failure from copilot_packs where id = any($1) order by created_at`, [
+        [short.id, declined.id],
+      ]),
+    ).toEqual([
+      { status: 'failed', failure: 'amount 100' },
+      { status: 'failed', failure: 'declined' },
+    ]);
+    expect((await as('owner', (tx) => copilotAllowance(tx))).questions).toBe(400);
+    expect(await paid(randomUUID(), 4900)).toBe('unknown');
   });
 
-  it('at most three a month', async () => {
-    await as('owner', (tx) => buyCopilotPack(tx, owner));
-    expect(await as('owner', (tx) => copilotPackOffer(tx))).toEqual({ buy: false, reason: 'max' });
-    expect(await code(as('owner', (tx) => buyCopilotPack(tx, owner)))).toBe(
-      'platform.errors.copilotPack.max',
-    );
-    expect(await code(rawInsert('owner'))).not.toBeNull();
-    expect((await as('owner', (tx) => copilotAllowance(tx))).questions).toBe(600);
+  it('the AI actions pack raises the month cap once paid', async () => {
+    const cap = (await as('owner', (tx) => aiAllowance(tx))).cap ?? 0;
+    expect(cap).toBeGreaterThan(0);
+    const pack = await buy('actions');
+    expect((await as('owner', (tx) => aiAllowance(tx))).cap).toBe(cap);
+    expect(await paid(pack.id, 19900)).toBe('paid');
+    expect((await as('owner', (tx) => aiAllowance(tx))).cap).toBe(cap + 1000);
   });
 
-  it('nobody we cannot charge by card may buy: standing order, paying by hand, trial, leaving, no card', async () => {
+  it('at most three a month, counting a page opened in the last hour', async () => {
+    // One question pack paid; two more opened now (pending) make three.
+    await buy('questions');
+    await buy('questions');
+    expect(await as('owner', (tx) => packOffer(tx, 'questions'))).toEqual({
+      buy: false,
+      reason: 'max',
+    });
+    expect(await code(buy('questions'))).toBe('platform.errors.pack.max');
+    // A page left open for over an hour no longer holds a place.
     await q(
-      `delete from copilot_packs where invoice_id is null and created_at = (select max(created_at) from copilot_packs)`,
+      `update copilot_packs set created_at = now() - interval '2 hours' where status = 'pending' and kind = 'questions'`,
     );
-    const refused = async () => {
-      expect(await as('owner', (tx) => copilotPackOffer(tx))).toEqual({
+    expect(await as('owner', (tx) => packOffer(tx, 'questions'))).toMatchObject({ buy: true });
+  });
+
+  it('the database fills a pack from the plan and keeps it unpaid, whatever was sent', async () => {
+    await as('owner', (tx) =>
+      tx.execute(
+        sql`insert into copilot_packs (organization_id, kind, period, questions, price_agorot, bought_by, status, paid_at, paid_agorot)
+            values (${DEMO_ORG.id}, 'questions', '2000-01-01', 100000, 1, ${PERSONAS.owner.userId}, 'paid', now(), 1)`,
+      ),
+    ).then(
+      () => null,
+      () => null,
+    );
+    const [last] = await q(
+      `select questions, price_agorot, status from copilot_packs order by created_at desc limit 1`,
+    );
+    expect(last).toEqual({ questions: 100, price_agorot: 4900, status: 'pending' });
+    // The owner can't mark her own pack paid.
+    const id = (
+      await q(
+        `select id from copilot_packs where status = 'pending' order by created_at desc limit 1`,
+      )
+    )[0].id as string;
+    expect(
+      await code(
+        as('owner', (tx) =>
+          tx.execute(
+            sql`update copilot_packs set status = 'paid', paid_at = now(), paid_agorot = 4900 where id = ${id}`,
+          ),
+        ),
+      ),
+    ).not.toBeNull();
+    // An admin may not insert a pack at all.
+    expect(
+      await code(
+        as('admin', (tx) =>
+          tx.execute(
+            sql`insert into copilot_packs (organization_id, kind, period, questions, price_agorot, bought_by)
+                values (${DEMO_ORG.id}, 'questions', '2000-01-01', 1, 1, ${PERSONAS.admin.userId})`,
+          ),
+        ),
+      ),
+    ).not.toBeNull();
+  });
+
+  it('a suspended or cancelled school may not buy', async () => {
+    for (const status of ['suspended', 'cancelled']) {
+      await sub(`status = '${status}'`);
+      expect(await as('owner', (tx) => packOffer(tx, 'actions'))).toEqual({
         buy: false,
-        reason: 'notCharged',
+        reason: 'closed',
       });
-      expect(await code(rawInsert('owner'))).not.toBeNull();
-    };
-    await q(
-      `update plans set standing_order_url = 'https://example.test/so' where code = 'growth'`,
-    );
-    await refused();
-    await q(`update plans set standing_order_url = null`);
-    for (const [set, undo] of [
-      [`extras = '{manual_billing}'`, `extras = '{}'`],
-      [`status = 'trialing'`, `status = 'active'`],
-      [`status = 'past_due'`, `status = 'active'`],
-      [`cancels_on = current_date + 3`, `cancels_on = null`],
-      [`mandate_id = null`, `mandate_id = 'fake-mandate-demo'`],
-    ] as const) {
-      await sub(set);
-      await refused();
-      await sub(undo);
+      expect(await code(buy('actions'))).not.toBeNull();
     }
-    expect(await as('owner', (tx) => copilotPackOffer(tx))).toMatchObject({ buy: true });
+    await sub(`status = 'trialing'`);
   });
 
-  it("next month's invoice carries the packs, charged with the plan, with a line of their own", async () => {
-    const payments = new FakePaymentProvider();
-    const docs = new FakeInvoicingProvider();
-    expect(billingPeriod(next)).toBe(next);
-    // This month's invoice does not take the packs bought in it.
-    await q(`delete from platform_invoices where organization_id = $1 and period = $2`, [
-      DEMO_ORG.id,
-      period,
-    ]);
-    await system((tx) => billSchool(tx, owner, period, null, period));
-    const [now] = await q(
-      `select amount_agorot, packs_agorot from platform_invoices where period = $1`,
-      [period],
-    );
-    expect(now).toEqual({ amount_agorot: 39900, packs_agorot: 0 });
+  it('a plan without a questions pack offers none', async () => {
+    await sub(`plan_code = 'starter'`);
+    expect(await as('owner', (tx) => packOffer(tx, 'questions'))).toEqual({
+      buy: false,
+      reason: 'none',
+    });
+    expect(await as('owner', (tx) => packOffer(tx, 'actions'))).toMatchObject({ buy: true });
+    await sub(`plan_code = 'growth'`);
+  });
 
-    const out = await system((tx) =>
-      billSchool(tx, { orgId: DEMO_ORG.id, userId: null }, next, payments, next, {
-        invoicing: docs,
-      }),
-    );
-    expect(out).toMatchObject({ billed: true, status: 'paid' });
-    const [inv] = await q(
-      `select id, amount_agorot, packs_agorot from platform_invoices where period = $1`,
-      [next],
-    );
-    expect(inv).toMatchObject({ amount_agorot: 39900 + 2 * 4900, packs_agorot: 9800 });
-    expect(payments.calls.at(-1)).toMatchObject({ req: { amount: 49700 } });
-    expect(await q(`select invoice_id from copilot_packs`)).toEqual([
-      { invoice_id: inv.id },
-      { invoice_id: inv.id },
-    ]);
-    expect(docs.issued[0]?.lines.map((l) => l.amount)).toEqual([39900, 9800]);
-    // Billing the month again adds nothing; the packs are on one invoice only.
-    await system((tx) => issuePlatformDocument(tx, owner, inv.id, docs));
-    expect(docs.issued).toHaveLength(1);
+  it('each paid pack gets one receipt', async () => {
+    const docs = new FakeInvoicingProvider();
+    const ids = await system((tx) => packsWithoutDocument(tx));
+    expect(ids).toHaveLength(2);
+    for (const id of ids) await system((tx) => issuePackDocument(tx, owner, id, docs));
+    expect(docs.issued.map((d) => d.lines[0]?.amount).sort()).toEqual([19900, 4900]);
+    expect(docs.issued[0]?.lines[0]?.description).toMatch(/נוספ/);
+    expect(await system((tx) => packsWithoutDocument(tx))).toEqual([]);
+    // Again: no second receipt.
+    for (const id of ids) await system((tx) => issuePackDocument(tx, owner, id, docs));
+    expect(docs.issued).toHaveLength(2);
   });
 });

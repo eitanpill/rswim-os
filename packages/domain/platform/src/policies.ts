@@ -218,24 +218,6 @@ export function invoiceFor(
   };
 }
 
-/**
- * The month's invoice with the assistant's packs bought before it (not yet on an invoice): added to the plan's price,
- * or billed alone when the plan bills nothing this month (the school left at the end of the month the packs were
- * bought in), so a pack is never given for free.
- */
-export function withPacksDue(
-  due: ReturnType<typeof invoiceFor>,
-  packsAgorot: number,
-  planCode: string,
-  period: string,
-):
-  | { bill: true; amountAgorot: number; packsAgorot: number; planCode: string; coversFrom: string }
-  | { bill: false; reason: string } {
-  if (due.bill) return { ...due, amountAgorot: due.amountAgorot + packsAgorot, packsAgorot };
-  if (packsAgorot === 0) return due;
-  return { bill: true, amountAgorot: packsAgorot, packsAgorot, planCode, coversFrom: period };
-}
-
 /** Whether a declined invoice is due for another attempt today (the plan says how often and how many times). */
 export function retryDue(
   invoice: { status: string; attempts: number; lastAttemptOn: string | null },
@@ -525,46 +507,49 @@ export function copilotBudget(
 
 // ─── More questions for the assistant ───────────────────────────────────────
 
-export interface CopilotPackFacts {
-  /** The plan's pack: its questions and price; null = the plan offers none. */
-  pack: { questions: number; priceAgorot: number; max: number } | null;
+export const PACK_KINDS = ['questions', 'actions'] as const;
+export type PackKind = (typeof PACK_KINDS)[number];
+
+export interface PackFacts {
+  /** What the plan's pack of this kind gives (questions or AI actions), its price and how many a month; null = none. */
+  pack: { amount: number; priceAgorot: number; max: number } | null;
   owner: boolean;
   status: SubscriptionStatus | null;
-  cancelsOn: string | null;
-  mandateId: string | null;
-  /** The school pays by hand (`manual_billing`). */
-  manualBilling: boolean;
-  /** The plan is paid by a fixed standing order in Morning (`plans.standing_order_url`). */
-  standingOrder: boolean;
-  /** Packs already bought this month. */
+  /** The school's data lives in its own database (its limits are read there, the packs here). */
+  ownDatabase: boolean;
+  /** Packs of this kind paid this month, or on the payment page in the last hour. */
   boughtThisMonth: number;
 }
 
-export type CopilotPackDecision =
-  | { buy: true; questions: number; priceAgorot: number }
-  | { buy: false; reason: 'none' | 'owner' | 'notCharged' | 'max' };
+export type PackDecision =
+  | { buy: true; amount: number; priceAgorot: number }
+  | { buy: false; reason: 'none' | 'owner' | 'closed' | 'max' };
 
 /**
- * Whether the owner may buy one more pack of questions for her assistant now (Pit 2026-12-23: 100 questions for ₪49
- * on the next monthly invoice). Only a school we charge ourselves by its saved card may: a Morning standing order
- * charges a fixed sum and a school that pays by hand pays what it is told, so neither could pay for a pack. A trial,
- * a school behind on payment or one leaving at the end of the month has no next invoice to carry it.
+ * Whether the owner may buy one more pack now (Pit 2026-12-26: any school buys what it wants, paid once by card on
+ * the payment page, with or without a saved card). It is paid before it counts, so nothing waits on an invoice: only
+ * a school still served, on the platform's database, under the plan's packs a month.
  */
-export function mayBuyCopilotPack(f: CopilotPackFacts): CopilotPackDecision {
+export function mayBuyPack(f: PackFacts): PackDecision {
   if (!f.pack) return { buy: false, reason: 'none' };
   if (!f.owner) return { buy: false, reason: 'owner' };
-  const charged =
-    f.status === 'active' &&
-    f.cancelsOn === null &&
-    f.mandateId !== null &&
-    !f.manualBilling &&
-    !f.standingOrder;
-  if (!charged) return { buy: false, reason: 'notCharged' };
+  if (f.status === null || f.status === 'suspended' || f.status === 'cancelled' || f.ownDatabase)
+    return { buy: false, reason: 'closed' };
   if (f.boughtThisMonth >= f.pack.max) return { buy: false, reason: 'max' };
-  return { buy: true, questions: f.pack.questions, priceAgorot: f.pack.priceAgorot };
+  return { buy: true, amount: f.pack.amount, priceAgorot: f.pack.priceAgorot };
 }
 
-/** A month's limits with the packs bought this month added (a limit the plan does not set stays unset). */
+/** A pack is paid when the processor confirmed exactly its price; anything else leaves it unpaid. */
+export function packPaymentOutcome(
+  pack: { status: string; priceAgorot: number },
+  event: { paid: boolean; amountAgorot: number },
+): 'paid' | 'failed' | 'mismatch' | 'done' {
+  if (pack.status !== 'pending') return 'done';
+  if (!event.paid) return 'failed';
+  return event.amountAgorot === pack.priceAgorot ? 'paid' : 'mismatch';
+}
+
+/** A month's limits with the packs paid this month added (a limit the plan does not set stays unset). */
 export function withPacks(
   limits: { questions: number | null; micros: number | null },
   packs: { questions: number; micros: number },

@@ -70,13 +70,17 @@ export const plans = pgTable(
     copilotMonthlyQuestions: integer('copilot_monthly_questions'),
     copilotMonthlyMicros: bigint('copilot_monthly_micros', { mode: 'number' }),
     /**
-     * The pack of more questions the owner may buy when the month's run out (migration 0124): its questions, the cost
-     * it adds to the month's ceiling (micro-USD), its price and how many a month. null questions = no packs.
+     * The pack of more questions the owner may buy when the month's run out (migrations 0124, 0126): its questions,
+     * the cost it adds to the month's ceiling (micro-USD), its price (paid at once) and how many a month. null = none.
      */
     copilotPackQuestions: integer('copilot_pack_questions'),
     copilotPackMicros: bigint('copilot_pack_micros', { mode: 'number' }),
     copilotPackPriceAgorot: integer('copilot_pack_price_agorot'),
     copilotPackMax: smallint('copilot_pack_max'),
+    /** More AI actions for the month, bought and paid at once (migration 0126). null actions = none. */
+    aiPackActions: integer('ai_pack_actions'),
+    aiPackPriceAgorot: integer('ai_pack_price_agorot'),
+    aiPackMax: smallint('ai_pack_max'),
     /**
      * The plan's standing-order link in Morning (its fixed monthly price), set by a platform admin. While it is set the
      * owner opens her standing order there instead of saving a card (migration 0113).
@@ -96,6 +100,12 @@ export const plans = pgTable(
       'plans_copilot_pack_check',
       sql.raw(
         '(copilot_pack_questions is null) = (copilot_pack_price_agorot is null) and coalesce(copilot_pack_questions, 1) > 0 and coalesce(copilot_pack_micros, 0) >= 0 and coalesce(copilot_pack_price_agorot, 1) > 0 and coalesce(copilot_pack_max, 1) > 0',
+      ),
+    ),
+    check(
+      'plans_ai_pack_check',
+      sql.raw(
+        '(ai_pack_actions is null) = (ai_pack_price_agorot is null) and coalesce(ai_pack_actions, 1) > 0 and coalesce(ai_pack_price_agorot, 1) > 0 and coalesce(ai_pack_max, 1) > 0',
       ),
     ),
     check('plans_trial_reminder_days_check', sql`${t.trialReminderDays} >= 0`),
@@ -360,30 +370,60 @@ export const directoryMemberships = pgTable(
  * A pack of more questions for the owner's assistant (migration 0124): bought by the owner for the month (`period`, its
  * 1st), it raises that month's limit, and the next month's invoice charges it (`invoiceId`). Never deleted.
  */
+/**
+ * The packs a school bought on their own (migrations 0124, 0126): more questions for the owner's assistant or more AI
+ * actions for the month, each paid at once on the platform's payment page. The database fills a pack from the plan;
+ * it counts for its month only once the processor confirmed the payment (`status = 'paid'`).
+ */
 export const copilotPacks = pgTable(
   'copilot_packs',
   {
     id: id(),
     organizationId: orgId().references(() => organizations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().default('questions'),
     period: date('period').notNull(),
-    questions: integer('questions').notNull(),
+    questions: integer('questions'),
+    actions: integer('actions'),
     micros: bigint('micros', { mode: 'number' }),
     priceAgorot: integer('price_agorot').notNull(),
     boughtBy: uuid('bought_by').notNull(),
+    status: text('status').notNull().default('pending'),
+    /** The processor's payment page, and its payment once confirmed. */
+    externalId: text('external_id'),
+    paymentId: text('payment_id'),
+    paidAgorot: integer('paid_agorot'),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    failure: text('failure'),
+    /** The receipt for the payment (the platform's Morning). */
+    documentNumber: text('document_number'),
+    documentUrl: text('document_url'),
     invoiceId: uuid('invoice_id'),
     createdAt: createdAt(),
   },
   (t) => [
     unique('copilot_packs_org_id').on(t.organizationId, t.id),
     index('copilot_packs_period').on(t.organizationId, t.period),
+    index('copilot_packs_paid')
+      .on(t.organizationId, t.kind, t.period)
+      .where(sql`status = 'paid'`),
     foreignKey({
       name: 'copilot_packs_invoice_fk',
       columns: [t.organizationId, t.invoiceId],
       foreignColumns: [platformInvoices.organizationId, platformInvoices.id],
     }),
+    check('copilot_packs_kind_check', sql.raw(`kind in ('questions', 'actions')`)),
+    check('copilot_packs_status_check', sql.raw(`status in ('pending', 'paid', 'failed')`)),
     check(
       'copilot_packs_amounts_check',
-      sql.raw('questions > 0 and price_agorot > 0 and coalesce(micros, 0) >= 0'),
+      sql.raw(
+        "price_agorot > 0 and coalesce(micros, 0) >= 0 and case kind when 'questions' then questions > 0 and actions is null else actions > 0 and questions is null end",
+      ),
+    ),
+    check(
+      'copilot_packs_paid_check',
+      sql.raw(
+        "(status = 'paid') = (paid_at is not null) and (status <> 'paid' or paid_agorot = price_agorot)",
+      ),
     ),
   ],
 );

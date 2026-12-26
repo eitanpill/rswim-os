@@ -118,7 +118,7 @@ export async function ConnectionsView({ vertical }: { vertical: 'swim' | 'dive' 
         ))}
       </ul>
       <AiLevelCard />
-      <AiMeter />
+      <AiMeter back={vertical === 'dive' ? '/dive/connections' : '/admin/connections'} />
     </div>
   );
 }

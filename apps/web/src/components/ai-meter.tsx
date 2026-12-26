@@ -1,20 +1,24 @@
 import { getTranslations } from 'next-intl/server';
 import { AI_FEATURES } from '@rswim/contracts';
-import { aiAllowance, aiUsageByFeature } from '@rswim/domain-platform';
+import { aiAllowance, aiUsageByFeature, packOffer } from '@rswim/domain-platform';
+import { agorot, formatILS } from '@rswim/money';
 import { Badge, Card, CardTitle } from '@rswim/ui';
+import { BuyPack } from '@/components/buy-pack';
 import { withSession } from '@/lib/db';
 
 const TONE = { unlimited: 'neutral', ok: 'ok', warn: 'warn', over: 'danger' } as const;
 
 /**
  * This month's AI actions against the plan's allowance (SaaS stage 6), with what each feature used. Shown to the owner
- * on the plan page, the brain page and the connections screen.
+ * on the plan page, the brain page and the connections screen, with "buy more" where the plan sells a pack of AI
+ * actions (paid at once; `back` is where the payment page returns).
  */
-export async function AiMeter() {
+export async function AiMeter({ back = '/admin/connections' }: { back?: string } = {}) {
   const t = await getTranslations('platform.ai');
-  const { budget, byFeature } = await withSession(async (tx) => ({
+  const { budget, byFeature, pack } = await withSession(async (tx) => ({
     budget: await aiAllowance(tx),
     byFeature: await aiUsageByFeature(tx),
+    pack: await packOffer(tx, 'actions'),
   }));
   const used = AI_FEATURES.filter((f) => byFeature[f].actions > 0);
   return (
@@ -62,6 +66,16 @@ export async function AiMeter() {
       ) : (
         <p className="mt-2 text-sm text-ink-muted">{t('nothingYet')}</p>
       )}
+      {pack.buy && budget.cap !== null ? (
+        <div className="mt-3">
+          <BuyPack
+            kind="actions"
+            amount={pack.amount}
+            price={formatILS(agorot(pack.priceAgorot))}
+            back={back}
+          />
+        </div>
+      ) : null}
       <p className="mt-3 text-xs text-ink-muted">{t('hint')}</p>
     </Card>
   );
