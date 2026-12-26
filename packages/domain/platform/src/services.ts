@@ -678,6 +678,7 @@ export async function issuePlatformDocument(
         },
       ],
       paymentMethod: 'credit_card',
+      ...(inv.externalPaymentId ? { paymentReference: inv.externalPaymentId } : {}),
     },
   );
   await tx

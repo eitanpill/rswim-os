@@ -33,7 +33,13 @@ import type {
   GatewayEvent,
   PaymentGateway,
 } from './gateways';
-import type { ChargeResult, PaymentLinkRequest, ProviderContext } from './index';
+import type {
+  ChargeResult,
+  FiscalLine,
+  InvoicingProvider,
+  PaymentLinkRequest,
+  ProviderContext,
+} from './index';
 
 export const CARDCOM_BASE_URL = 'https://secure.cardcom.solutions';
 
@@ -636,5 +642,123 @@ export class CardcomPlatformProvider extends CardcomGateway {
       },
       opts,
     );
+  }
+}
+
+// ─── The platform's own documents ───────────────────────────────────────────
+
+const CreateDocumentResponse = z.object({
+  ResponseCode: z.number(),
+  Description: z.string().nullish(),
+  DocumentType: z.union([z.string(), z.number()]).nullish(),
+  DocumentNumber: z.union([z.string(), z.number()]).nullish(),
+  DocumentUrl: z.string().nullish(),
+});
+const CreateDocumentUrlResponse = z.object({
+  ResponseCode: z.number(),
+  Description: z.string().nullish(),
+  DocUrl: z.string().nullish(),
+});
+
+/** Cardcom's answer when the terminal has no documents module. */
+export const CARDCOM_NO_DOCUMENTS_MODULE = 601;
+
+/**
+ * The platform's tax invoice-receipt (חשבונית מס קבלה) for a school's subscription or assistant pack, issued by the
+ * same Cardcom terminal that charged the card (`Documents/CreateDocument`, the terminal needs Cardcom's documents
+ * module). The card deal is attached as the document's payment (`DealNumbers`), and Cardcom answers a repeat with the
+ * same deal and type with the first document, so a retry never issues a second one. A payment Cardcom did not take
+ * (one marked paid by hand) has no deal to attach: it is refused, and its document is issued outside the app.
+ */
+export class CardcomInvoicing implements InvoicingProvider {
+  readonly client: CardcomClient;
+
+  constructor(creds: CardcomCredentials, opts: CardcomOptions = {}) {
+    this.client = new CardcomClient(creds, opts);
+  }
+
+  async issueInvoiceReceipt(
+    _ctx: ProviderContext,
+    req: {
+      client: { name: string; nationalId?: string; email?: string };
+      lines: FiscalLine[];
+      paymentMethod: string;
+      notes?: string;
+      paymentReference?: string;
+    },
+  ) {
+    const deal = Number(req.paymentReference);
+    if (!req.paymentReference || !Number.isInteger(deal) || deal <= 0)
+      throw new CardcomError('Documents/CreateDocument', null, 'no Cardcom deal to attach');
+    const { apiName, apiPassword } = this.client.creds;
+    const r = await this.client.post(
+      'Documents/CreateDocument',
+      {
+        ApiName: apiName,
+        ApiPassword: apiPassword,
+        Document: {
+          DocumentTypeToCreate: 'TaxInvoiceAndReceipt',
+          Name: req.client.name.slice(0, 50),
+          ...(req.client.nationalId ? { TaxId: req.client.nationalId } : {}),
+          ...(req.client.email ? { Email: req.client.email, IsSendByEmail: true } : {}),
+          // Sic: Cardcom spells it this way on this call.
+          Languge: 'he',
+          ISOCoinID: 1,
+          Products: req.lines.map((l) => ({
+            Description: l.description.slice(0, 250),
+            UnitCost: toShekels(l.amount),
+            Quantity: l.quantity,
+          })),
+        },
+        DealNumbers: [{ DealNumber: deal }],
+        IsSendSMS: false,
+      },
+      CreateDocumentResponse,
+    );
+    if (r.ResponseCode !== 0 || r.DocumentNumber == null)
+      throw new CardcomError(
+        'Documents/CreateDocument',
+        r.ResponseCode,
+        r.Description ?? 'no document',
+      );
+    const type = r.DocumentType ?? 'TaxInvoiceAndReceipt';
+    const number = String(r.DocumentNumber);
+    return {
+      documentId: `${type}:${number}`,
+      number,
+      pdfUrl: r.DocumentUrl ?? (await this.documentUrl(type, number)),
+    };
+  }
+
+  /** The document's link when CreateDocument did not give one (empty if Cardcom gives none either). */
+  private async documentUrl(type: string | number, number: string) {
+    try {
+      const r = await this.client.post(
+        'Documents/CreateDocumentUrl',
+        {
+          ApiName: this.client.creds.apiName,
+          ApiPassword: this.client.creds.apiPassword,
+          DocumentType: type,
+          DocumentNumber: Number(number),
+        },
+        CreateDocumentUrlResponse,
+      );
+      return r.ResponseCode === 0 && r.DocUrl ? r.DocUrl : '';
+    } catch {
+      return '';
+    }
+  }
+
+  /** The platform issues only invoice-receipts; a correction is made in Cardcom's own screens. */
+  async issueCreditNote(): Promise<never> {
+    throw new CardcomError('Documents/CreateDocument', null, 'credit notes are made in Cardcom');
+  }
+
+  async issueTaxInvoice(): Promise<never> {
+    throw new CardcomError('Documents/CreateDocument', null, 'not used by the platform');
+  }
+
+  async issueReceipt(): Promise<never> {
+    throw new CardcomError('Documents/CreateDocument', null, 'not used by the platform');
   }
 }

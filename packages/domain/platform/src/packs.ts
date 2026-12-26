@@ -185,6 +185,7 @@ export async function issuePackDocument(
         },
       ],
       paymentMethod: 'credit_card',
+      ...(pack.paymentId ? { paymentReference: pack.paymentId } : {}),
     },
   );
   await tx

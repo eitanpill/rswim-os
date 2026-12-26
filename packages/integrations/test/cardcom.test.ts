@@ -8,6 +8,7 @@ import {
   CardcomCardVault,
   CardcomError,
   CardcomGateway,
+  CardcomInvoicing,
   CardcomPlatformProvider,
   cardcomMandateId,
   cardcomNoneId,
@@ -645,5 +646,127 @@ describe('Cardcom as the platform terminal', () => {
       ApiName: 'platform-api',
       Amount: 199,
     });
+  });
+
+  it('issues the tax invoice-receipt on the deal it charged, once', async () => {
+    const f = fakeCardcom({
+      'Documents/CreateDocument': {
+        body: {
+          ResponseCode: 0,
+          DocumentType: 'TaxInvoiceAndReceipt',
+          DocumentNumber: 10021,
+          DocumentUrl: 'https://cardcom.test/doc/10021',
+        },
+      },
+    });
+    const docs = new CardcomInvoicing(platformCardcomCredentials(ENV)!, f);
+    const doc = await docs.issueInvoiceReceipt(
+      { organizationId: 'o', idempotencyKey: 'platform-doc:1' },
+      {
+        client: { name: 'בית ספר לדוגמה', nationalId: '000000018', email: 'owner@example.test' },
+        lines: [
+          { description: 'Aqua Swim: בסיסי 2027-01', amount: agorot(19900), quantity: 1 },
+          { description: 'Aqua Swim: שאלות נוספות לעוזר החכם', amount: agorot(4900), quantity: 1 },
+        ],
+        paymentMethod: 'credit_card',
+        paymentReference: '7',
+      },
+    );
+    expect(doc).toEqual({
+      documentId: 'TaxInvoiceAndReceipt:10021',
+      number: '10021',
+      pdfUrl: 'https://cardcom.test/doc/10021',
+    });
+    expect(f.calls[0]!.body).toMatchObject({
+      ApiName: 'platform-api',
+      DealNumbers: [{ DealNumber: 7 }],
+      IsSendSMS: false,
+      Document: {
+        DocumentTypeToCreate: 'TaxInvoiceAndReceipt',
+        Name: 'בית ספר לדוגמה',
+        TaxId: '000000018',
+        Email: 'owner@example.test',
+        IsSendByEmail: true,
+        ISOCoinID: 1,
+        Products: [
+          { UnitCost: 199, Quantity: 1 },
+          { UnitCost: 49, Quantity: 1 },
+        ],
+      },
+    });
+    expect(f.calls[0]!.body.ApiPassword).toBeTruthy();
+  });
+
+  it('asks for the link when the document came without one', async () => {
+    const f = fakeCardcom({
+      'Documents/CreateDocument': {
+        body: { ResponseCode: 0, DocumentType: 1, DocumentNumber: '55' },
+      },
+      'Documents/CreateDocumentUrl': {
+        body: { ResponseCode: 0, DocUrl: 'https://cardcom.test/d/55' },
+      },
+    });
+    const docs = new CardcomInvoicing(platformCardcomCredentials(ENV)!, f);
+    const doc = await docs.issueInvoiceReceipt(
+      { organizationId: 'o', idempotencyKey: 'platform-doc:2' },
+      {
+        client: { name: 'בית ספר' },
+        lines: [{ description: 'Aqua Swim', amount: agorot(39900), quantity: 1 }],
+        paymentMethod: 'credit_card',
+        paymentReference: '8',
+      },
+    );
+    expect(doc).toEqual({ documentId: '1:55', number: '55', pdfUrl: 'https://cardcom.test/d/55' });
+    expect(f.calls[1]!.body).toMatchObject({ DocumentType: 1, DocumentNumber: 55 });
+  });
+
+  it('refuses a payment Cardcom did not take and a terminal without documents', async () => {
+    const f = fakeCardcom({
+      'Documents/CreateDocument': { body: { ResponseCode: 601, Description: 'no module' } },
+    });
+    const docs = new CardcomInvoicing(platformCardcomCredentials(ENV)!, f);
+    const req = {
+      client: { name: 'בית ספר' },
+      lines: [{ description: 'Aqua Swim', amount: agorot(19900), quantity: 1 }],
+      paymentMethod: 'credit_card',
+    };
+    const ctx = { organizationId: 'o', idempotencyKey: 'platform-doc:3' };
+    await expect(
+      docs.issueInvoiceReceipt(ctx, { ...req, paymentReference: 'manual:2027-01-03' }),
+    ).rejects.toBeInstanceOf(CardcomError);
+    await expect(docs.issueInvoiceReceipt(ctx, req)).rejects.toBeInstanceOf(CardcomError);
+    expect(f.calls).toHaveLength(0);
+    await expect(
+      docs.issueInvoiceReceipt(ctx, { ...req, paymentReference: '9' }),
+    ).rejects.toMatchObject({ code: 601 });
+  });
+
+  it('leaves the link empty when Cardcom gives none, and makes no other kind of document', async () => {
+    const f = fakeCardcom({
+      'Documents/CreateDocument': [
+        { body: { ResponseCode: 0, DocumentNumber: 56 } },
+        { body: { ResponseCode: 0, DocumentNumber: 57 } },
+        { body: { ResponseCode: 7 } },
+      ],
+      'Documents/CreateDocumentUrl': [{ body: { ResponseCode: 1 } }, { status: 500, body: 'down' }],
+    });
+    const docs = new CardcomInvoicing(platformCardcomCredentials(ENV)!, f);
+    const ctx = { organizationId: 'o', idempotencyKey: 'platform-doc:4' };
+    const req = {
+      client: { name: 'בית ספר' },
+      lines: [{ description: 'Aqua Swim', amount: agorot(19900), quantity: 1 }],
+      paymentMethod: 'credit_card',
+      paymentReference: '10',
+    };
+    expect(await docs.issueInvoiceReceipt(ctx, req)).toEqual({
+      documentId: 'TaxInvoiceAndReceipt:56',
+      number: '56',
+      pdfUrl: '',
+    });
+    expect((await docs.issueInvoiceReceipt(ctx, req)).pdfUrl).toBe('');
+    await expect(docs.issueInvoiceReceipt(ctx, req)).rejects.toMatchObject({ code: 7 });
+    await expect(docs.issueCreditNote()).rejects.toBeInstanceOf(CardcomError);
+    await expect(docs.issueTaxInvoice()).rejects.toBeInstanceOf(CardcomError);
+    await expect(docs.issueReceipt()).rejects.toBeInstanceOf(CardcomError);
   });
 });
