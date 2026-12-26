@@ -79,6 +79,8 @@ export interface InvoicingProvider {
       lines: FiscalLine[];
       paymentMethod: string;
       notes?: string;
+      /** The processor's id of the payment the document receipts (a Cardcom deal number), when it has one. */
+      paymentReference?: string;
     },
   ): Promise<{ documentId: string; number: string; pdfUrl: string }>;
   issueCreditNote(

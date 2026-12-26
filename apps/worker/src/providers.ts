@@ -3,6 +3,7 @@ import { withOrg } from '@rswim/db/service';
 import { aiModelFor, type AiLevel } from '@rswim/contracts';
 import { FakeCopilotModel, FakeParentBotModel } from '@rswim/domain-copilot';
 import {
+  CardcomInvoicing,
   CardcomPlatformProvider,
   createGateway,
   createInvoicing,
@@ -143,14 +144,20 @@ export async function invoicingProvider(orgId: string): Promise<InvoicingProvide
 let platformDocs: InvoicingProvider | undefined;
 
 /**
- * The platform's own invoicing (Morning, the platform owner's account): tax invoice-receipts to schools for their
- * subscription. Separate from any school's invoicing.
- * - RSWIM_INVOICING_FAKE=1: an in-memory Morning.
- * - PLATFORM_MORNING_API_KEY_ID + PLATFORM_MORNING_API_KEY_SECRET with RSWIM_MORNING_LIVE=1: the platform's Morning.
+ * The platform's own invoicing: tax invoice-receipts to schools for their subscription and assistant packs. Separate
+ * from any school's invoicing.
+ * - RSWIM_INVOICING_FAKE=1: an in-memory provider.
+ * - PLATFORM_CARDCOM_* with the API password: the platform's Cardcom terminal issues the document on the deal it
+ *   charged (it needs Cardcom's documents module; PLATFORM_CARDCOM_DOCUMENTS=0 turns this off).
+ * - else PLATFORM_MORNING_API_KEY_ID + PLATFORM_MORNING_API_KEY_SECRET with RSWIM_MORNING_LIVE=1: the platform's Morning.
+ * Null otherwise: paid invoices wait for their document, and the daily run issues it once a provider exists.
  */
 export function platformInvoicing(): InvoicingProvider | null {
   if (process.env.RSWIM_INVOICING_FAKE === '1')
     return (platformDocs ??= new FakeInvoicingProvider());
+  const cardcom = platformCardcomCredentials();
+  if (cardcom?.apiPassword && process.env.PLATFORM_CARDCOM_DOCUMENTS !== '0')
+    return (platformDocs ??= new CardcomInvoicing(cardcom));
   const creds = platformMorningCredentials();
   if (!creds || !invoicingLive('morning')) return null;
   return (platformDocs ??= new MorningInvoicing(creds, {
