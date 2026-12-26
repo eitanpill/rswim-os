@@ -38,6 +38,32 @@ export const CardSetupEvent = z.object({
 });
 export type CardSetupEvent = z.infer<typeof CardSetupEvent>;
 
+/** A one-time purchase on the platform's payment page (a pack of questions or AI actions, Pit 2026-12-26). */
+export interface PurchaseRequest {
+  /** Our pack's id: the processor echoes it back in its callback. */
+  reference: string;
+  amountAgorot: number;
+  description: string;
+  customer: { name: string; email?: string };
+  successUrl: string;
+  cancelUrl: string;
+  notifyUrl: string;
+  /** Our own page that plays the processor in demo mode. */
+  sandboxUrl: string;
+}
+
+/** A purchase-page callback, after verification, in our words: what was charged for which pack. */
+export const PurchaseEvent = z.object({
+  eventId: z.string().min(1).max(200),
+  type: z.enum(['purchase.paid', 'purchase.failed']),
+  reference: z.uuid(),
+  amountAgorot: z.number().int().min(0),
+  externalPaymentId: z.string().max(200).optional(),
+  failureReason: z.string().max(200).optional(),
+  occurredAt: z.iso.datetime({ offset: true }),
+});
+export type PurchaseEvent = z.infer<typeof PurchaseEvent>;
+
 export interface CardVault {
   createCardSetup(
     ctx: ProviderContext,
@@ -45,6 +71,13 @@ export interface CardVault {
   ): Promise<{ redirectUrl: string; externalId: string }>;
   /** Verifies a callback came from the processor and reads it; null when it did not. */
   readCardWebhook(rawBody: string, headers: Headers): Promise<CardSetupEvent | null>;
+  /** A page that charges the amount once (nothing is saved). */
+  createPurchase(
+    ctx: ProviderContext,
+    req: PurchaseRequest,
+  ): Promise<{ redirectUrl: string; externalId: string }>;
+  /** Verifies a purchase callback came from the processor and reads it; null when it did not or is not final. */
+  readPurchaseWebhook(rawBody: string, headers: Headers): Promise<PurchaseEvent | null>;
 }
 
 export const CARD_SANDBOX_SIGNATURE_HEADER = 'x-rswim-card-signature';
@@ -64,8 +97,34 @@ export class SandboxCardVault implements CardVault {
     return { redirectUrl: url.toString(), externalId };
   }
 
+  async createPurchase(ctx: ProviderContext, req: PurchaseRequest) {
+    const externalId = `sbx_buy_${createHash('sha256').update(ctx.idempotencyKey).digest('hex').slice(0, 16)}`;
+    const url = new URL(req.sandboxUrl);
+    url.searchParams.set('x', externalId);
+    return { redirectUrl: url.toString(), externalId };
+  }
+
+  async readPurchaseWebhook(rawBody: string, headers: Headers): Promise<PurchaseEvent | null> {
+    const json = this.verified(rawBody, headers);
+    if (json === null) return null;
+    const parsed = PurchaseEvent.safeParse(json);
+    return parsed.success ? parsed.data : null;
+  }
+
+  private verified(rawBody: string, headers: Headers): unknown {
+    const sig = headers.get(CARD_SANDBOX_SIGNATURE_HEADER);
+    if (!sig || !/^[0-9a-f]{64}$/.test(sig)) return null;
+    const expected = Buffer.from(signCardEvent(rawBody, this.secret), 'hex');
+    if (!timingSafeEqual(expected, Buffer.from(sig, 'hex'))) return null;
+    try {
+      return JSON.parse(rawBody) as unknown;
+    } catch {
+      return null;
+    }
+  }
+
   /** What the demo card page sends when the owner approves or declines (signed with the vault's secret). */
-  signedEvent(event: CardSetupEvent): { body: string; headers: Headers } {
+  signedEvent(event: CardSetupEvent | PurchaseEvent): { body: string; headers: Headers } {
     const body = JSON.stringify(event);
     return {
       body,
@@ -74,16 +133,8 @@ export class SandboxCardVault implements CardVault {
   }
 
   async readCardWebhook(rawBody: string, headers: Headers): Promise<CardSetupEvent | null> {
-    const sig = headers.get(CARD_SANDBOX_SIGNATURE_HEADER);
-    if (!sig || !/^[0-9a-f]{64}$/.test(sig)) return null;
-    const expected = Buffer.from(signCardEvent(rawBody, this.secret), 'hex');
-    if (!timingSafeEqual(expected, Buffer.from(sig, 'hex'))) return null;
-    let json: unknown;
-    try {
-      json = JSON.parse(rawBody);
-    } catch {
-      return null;
-    }
+    const json = this.verified(rawBody, headers);
+    if (json === null) return null;
     const parsed = CardSetupEvent.safeParse(json);
     return parsed.success ? parsed.data : null;
   }

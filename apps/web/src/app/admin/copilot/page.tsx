@@ -7,7 +7,7 @@ import {
   undoable,
   type CopilotActionRow,
 } from '@rswim/domain-copilot';
-import { copilotAllowance, copilotPackOffer } from '@rswim/domain-platform';
+import { copilotAllowance, packOffer } from '@rswim/domain-platform';
 import { agorot, formatILS } from '@rswim/money';
 import { todayIL } from '@rswim/domain-scheduling';
 import { Badge, Card, EmptyState, PageHeader } from '@rswim/ui';
@@ -18,12 +18,12 @@ import { withSession } from '@/lib/db';
 import { dmy, enumLabel } from '@/lib/options';
 import {
   askCopilotAction,
-  buyCopilotPackAction,
   confirmCopilotActionAction,
   dismissCopilotActionAction,
   undoCopilotActionAction,
 } from './actions';
 import { icons } from '@/components/icons';
+import { BuyPack, PackReturn } from '@/components/buy-pack';
 
 const TONE = {
   proposed: 'warn',
@@ -38,7 +38,12 @@ const TONE = {
  * brain's gate, so an action runs at once only when the owner let that kind run alone (docs/AI-BRAIN.md), otherwise
  * it waits for the owner's tap. A confirmed move, slots or payment link can be undone here.
  */
-export default async function CopilotPage() {
+export default async function CopilotPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pack?: string }>;
+}) {
+  const paid = (await searchParams).pack;
   const t = await getTranslations('copilot');
   const label = await enumLabel();
   const explain = await explainer();
@@ -46,26 +51,18 @@ export default async function CopilotPage() {
     gate: await copilotAvailable(tx, copilotModel(await todayIL(tx), await aiLevel(tx))),
     exchanges: await listCopilot(tx),
     month: await copilotAllowance(tx),
-    pack: await copilotPackOffer(tx),
+    pack: await packOffer(tx, 'questions'),
   }));
   const te = await getTranslations('platform.errors');
-  // More questions only where the month has a number of questions and we charge the school by card ourselves.
+  // More questions where the month has a number of questions, paid at once on the payment page.
   const buy =
-    pack.buy && month.questions !== null && month.state !== 'ok' ? (
-      <div className="flex flex-col gap-1" data-testid="copilot-pack">
-        <ActionButton
-          action={buyCopilotPackAction}
-          variant="secondary"
-          showSuccess
-          confirm={t('packConfirm', {
-            questions: pack.questions,
-            price: formatILS(agorot(pack.priceAgorot)),
-          })}
-        >
-          {t('packBuy', { questions: pack.questions, price: formatILS(agorot(pack.priceAgorot)) })}
-        </ActionButton>
-        <span className="text-xs text-ink-muted">{t('packHint')}</span>
-      </div>
+    pack.buy && month.questions !== null ? (
+      <BuyPack
+        kind="questions"
+        amount={pack.amount}
+        price={formatILS(agorot(pack.priceAgorot))}
+        back="/admin/copilot"
+      />
     ) : null;
   const summary = (a: CopilotActionRow) => {
     const p = { ...a.summary.params };
@@ -86,6 +83,7 @@ export default async function CopilotPage() {
         }
       />
       <div className="flex flex-col gap-4">
+        <PackReturn result={paid} kind="questions" />
         {gate.ok && month.state === 'over' ? (
           <Card data-testid="copilot-cap">
             <p className="text-sm">{te('copilotCap')}</p>

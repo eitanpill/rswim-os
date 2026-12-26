@@ -44,7 +44,6 @@ import {
   featureEnabled,
   invoiceFor,
   normalizeHost,
-  withPacksDue,
   retryDue,
   onboardingChecklist,
   setupProgress,
@@ -566,23 +565,7 @@ export async function billSchool(
     if (opts.from && opts.from !== period && s.plan.standingOrderUrl) {
       return { billed: false, reason: 'standingOrderFromFirst' };
     }
-    // The assistant's packs bought before this month go on its invoice (Pit 2026-12-23, "בחשבונית הבאה").
-    const packs = await tx
-      .select({ id: schema.copilotPacks.id, price: schema.copilotPacks.priceAgorot })
-      .from(schema.copilotPacks)
-      .where(
-        and(
-          sql`${schema.copilotPacks.invoiceId} is null`,
-          sql`${schema.copilotPacks.period} < ${period}`,
-        ),
-      );
-    const packsAgorot = packs.reduce((n, p) => n + p.price, 0);
-    const due = withPacksDue(
-      invoiceFor(sub, planFacts(s.plan), period, opts.from),
-      packsAgorot,
-      s.plan.code,
-      period,
-    );
+    const due = invoiceFor(sub, planFacts(s.plan), period, opts.from);
     if (!due.bill) return { billed: false, reason: due.reason };
     [invoice] = await tx
       .insert(platformInvoices)
@@ -592,20 +575,8 @@ export async function billSchool(
         coversFrom: due.coversFrom,
         planCode: due.planCode,
         amountAgorot: due.amountAgorot,
-        packsAgorot: due.packsAgorot,
       })
       .returning();
-    if (packs.length) {
-      await tx
-        .update(schema.copilotPacks)
-        .set({ invoiceId: (invoice as { id: string }).id })
-        .where(
-          inArray(
-            schema.copilotPacks.id,
-            packs.map((p) => p.id),
-          ),
-        );
-    }
   }
   const inv = invoice as typeof platformInvoices.$inferSelect;
   if (inv.status === 'paid') {
@@ -698,26 +669,13 @@ export async function issuePlatformDocument(
         ...(s?.sub.billingEmail ? { email: s.sub.billingEmail } : {}),
       },
       lines: [
-        ...(inv.amountAgorot > inv.packsAgorot
-          ? [
-              {
-                description: `${PRODUCT.name}: ${s?.plan.nameHe ?? inv.planCode} ${month}${
-                  inv.coversFrom !== inv.period ? ` (${inv.coversFrom.slice(8, 10)}–)` : ''
-                }`,
-                amount: (inv.amountAgorot - inv.packsAgorot) as never,
-                quantity: 1,
-              },
-            ]
-          : []),
-        ...(inv.packsAgorot > 0
-          ? [
-              {
-                description: `${PRODUCT.name}: ${COPILOT_PACKS_LINE}`,
-                amount: inv.packsAgorot as never,
-                quantity: 1,
-              },
-            ]
-          : []),
+        {
+          description: `${PRODUCT.name}: ${s?.plan.nameHe ?? inv.planCode} ${month}${
+            inv.coversFrom !== inv.period ? ` (${inv.coversFrom.slice(8, 10)}–)` : ''
+          }`,
+          amount: inv.amountAgorot as never,
+          quantity: 1,
+        },
       ],
       paymentMethod: 'credit_card',
     },
@@ -728,9 +686,6 @@ export async function issuePlatformDocument(
     .where(eq(platformInvoices.id, inv.id));
   return doc.number;
 }
-
-/** The tax document's line for the assistant's packs (the document is in Hebrew, like the plan's own line). */
-const COPILOT_PACKS_LINE = 'שאלות נוספות לעוזר החכם';
 
 /** A payment stands even when the invoicing provider is down: its document is issued by a later daily run. */
 async function documentQuietly(

@@ -14,7 +14,9 @@ import {
   billingPeriod,
   billSchool,
   invoicesToRetry,
+  issuePackDocument,
   issuePlatformDocument,
+  packsWithoutDocument,
   paidWithoutDocument,
   pendingDomainIds,
   subscriptionDailyStep,
@@ -201,6 +203,14 @@ export const platformDaily = inngest.createFunction(
               await issuePlatformDocument(tx, ctx, id, opts.invoicing);
             } catch (e) {
               log.warn({ orgId, invoiceId: id, err: e }, 'platform tax document not issued yet');
+            }
+          }
+          // Packs paid on the payment page get their receipt too.
+          for (const id of await packsWithoutDocument(tx)) {
+            try {
+              await issuePackDocument(tx, ctx, id, opts.invoicing);
+            } catch (e) {
+              log.warn({ orgId, packId: id, err: e }, 'pack receipt not issued yet');
             }
           }
           return c;

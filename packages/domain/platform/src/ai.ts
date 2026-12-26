@@ -37,16 +37,24 @@ const TENTHS = sql.raw(
 
 /** The school's plan cap (null: none) and how many AI actions it used since the 1st (part actions round up). */
 export async function aiAllowance(tx: Tx): Promise<AiBudget> {
-  const r = await tx.execute<{ cap: number | null; used: string | number }>(
-    // On the free trial the smaller trial allowance holds (fix plan, item 4).
+  const r = await tx.execute<{
+    cap: number | null;
+    used: string | number;
+    packs: string | number;
+  }>(
+    // On the free trial the smaller trial allowance holds (fix plan, item 4). Packs of AI actions paid this month
+    // add to the cap (migration 0126).
     sql`select (select case when s.status = 'trialing' and p.ai_trial_actions is not null
                             then least(coalesce(p.ai_monthly_actions, p.ai_trial_actions), p.ai_trial_actions)
                             else p.ai_monthly_actions end
                 from org_subscriptions s join plans p on p.code = s.plan_code limit 1) cap,
-               (select ceil(coalesce(sum(${TENTHS}), 0) / 10.0) from ai_usage where created_at >= ${MONTH_START}) used`,
+               (select ceil(coalesce(sum(${TENTHS}), 0) / 10.0) from ai_usage where created_at >= ${MONTH_START}) used,
+               (select coalesce(sum(actions), 0) from copilot_packs
+                 where kind = 'actions' and status = 'paid' and period = ${THIS_PERIOD}) packs`,
   );
-  const row = r.rows[0] ?? { cap: null, used: 0 };
-  return aiBudget(row.cap, Number(row.used), AI_WARN_PERCENT);
+  const row = r.rows[0] ?? { cap: null, used: 0, packs: 0 };
+  const cap = row.cap === null ? null : row.cap + Number(row.packs);
+  return aiBudget(cap, Number(row.used), AI_WARN_PERCENT);
 }
 
 /** The month's AI actions and their cost (millionths of a dollar) by feature, for the usage meter. */
@@ -94,7 +102,7 @@ export async function copilotAllowance(tx: Tx): Promise<CopilotBudget> {
         from (select count(*) asked, coalesce(sum(cost_micros), 0) spent from ai_usage
               where feature = 'copilot' and created_at >= ${MONTH_START}) u
         cross join (select coalesce(sum(questions), 0) questions, coalesce(sum(micros), 0) micros from copilot_packs
-                    where period = ${THIS_PERIOD}) k
+                    where kind = 'questions' and status = 'paid' and period = ${THIS_PERIOD}) k
         left join (select p.* from org_subscriptions s join plans p on p.code = s.plan_code limit 1) p on true`,
   );
   const row = r.rows[0];

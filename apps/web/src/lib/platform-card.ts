@@ -1,6 +1,17 @@
 import 'server-only';
-import { noteCardSetupExternalId, openCardSetup } from '@rswim/domain-platform';
-import { platformCardVault, SandboxCardVault, type CardSetupEvent } from '@rswim/integrations';
+import {
+  noteCardSetupExternalId,
+  notePackPage,
+  openCardSetup,
+  startPack,
+  type PackKind,
+} from '@rswim/domain-platform';
+import {
+  platformCardVault,
+  SandboxCardVault,
+  type CardSetupEvent,
+  type PurchaseEvent,
+} from '@rswim/integrations';
 import { isDemoMode } from './auth/dev';
 import { withControlPlane } from './db';
 import { requestOrigin } from './payments';
@@ -59,6 +70,63 @@ export async function sandboxCardAnswer(setupId: string, approve: boolean, decli
   };
   const signed = vault.signedEvent(event);
   const res = await fetch(`${await requestOrigin()}/api/webhooks/platform-card`, {
+    method: 'POST',
+    body: signed.body,
+    headers: signed.headers,
+    cache: 'no-store',
+  });
+  return res.ok;
+}
+
+/** The page a pack is bought on: the processor's (or the demo's), for the description the owner reads there. */
+export async function startPackPurchase(
+  kind: PackKind,
+  description: (amount: number) => string,
+  back: string,
+): Promise<string | null> {
+  const vault = cardVault();
+  if (!vault) return null;
+  const origin = await requestOrigin();
+  return withControlPlane(async (tx, ctx, session) => {
+    const pack = await startPack(tx, ctx, kind);
+    const sep = back.includes('?') ? '&' : '?';
+    const page = await vault.createPurchase(
+      { organizationId: ctx.orgId, idempotencyKey: `pack:${pack.id}` },
+      {
+        reference: pack.id,
+        amountAgorot: pack.priceAgorot,
+        description: description(pack.amount),
+        customer: { name: session.orgName ?? session.displayName ?? '' },
+        successUrl: `${origin}${back}${sep}pack=paid`,
+        cancelUrl: `${origin}${back}${sep}pack=cancelled`,
+        notifyUrl: `${origin}/api/webhooks/platform-purchase`,
+        sandboxUrl: `${origin}/billing/buy/${pack.id}/sandbox?back=${encodeURIComponent(back)}`,
+      },
+    );
+    await notePackPage(tx, pack.id, page.externalId);
+    return page.redirectUrl;
+  });
+}
+
+/** The demo purchase page's answer: the signed callback a real processor would send, to the same route. */
+export async function sandboxPurchaseAnswer(
+  packId: string,
+  amountAgorot: number,
+  approve: boolean,
+) {
+  const vault = cardVault();
+  if (!(vault instanceof SandboxCardVault)) return false;
+  const event: PurchaseEvent = {
+    eventId: `sbx_buy_evt_${packId}`,
+    type: approve ? 'purchase.paid' : 'purchase.failed',
+    reference: packId,
+    amountAgorot: approve ? amountAgorot : 0,
+    externalPaymentId: `sbx_pay_${packId.slice(0, 8)}`,
+    ...(approve ? {} : { failureReason: 'card_declined' }),
+    occurredAt: new Date().toISOString(),
+  };
+  const signed = vault.signedEvent(event);
+  const res = await fetch(`${await requestOrigin()}/api/webhooks/platform-purchase`, {
     method: 'POST',
     body: signed.body,
     headers: signed.headers,
