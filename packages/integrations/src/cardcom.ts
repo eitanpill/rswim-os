@@ -19,7 +19,13 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { CheckoutMethod } from '@rswim/contracts';
 import { agorot, type Agorot } from '@rswim/money';
-import type { CardSetupEvent, CardSetupRequest, CardVault } from './cards';
+import type {
+  CardSetupEvent,
+  CardSetupRequest,
+  CardVault,
+  PurchaseEvent,
+  PurchaseRequest,
+} from './cards';
 import type {
   CheckoutRequest,
   CheckoutSession,
@@ -121,14 +127,17 @@ export const toShekels = (a: number) => Math.round(a) / 100;
 export const toAgorot = (shekels: number): Agorot => agorot(Math.round(shekels * 100));
 
 /** Our reference and the chosen method travel together in `ReturnValue` and come back in the result. */
-export function cardcomReturnValue(reference: string, method: CheckoutMethod | 'card_setup') {
+export function cardcomReturnValue(
+  reference: string,
+  method: CheckoutMethod | 'card_setup' | 'purchase',
+) {
   return `${reference}|${method}`;
 }
 
 const ReturnValue = z
   .string()
   .transform((s) => s.split('|'))
-  .pipe(z.tuple([z.uuid(), z.enum(['card', 'bit', 'standing_order', 'card_setup'])]));
+  .pipe(z.tuple([z.uuid(), z.enum(['card', 'bit', 'standing_order', 'card_setup', 'purchase'])]));
 
 /**
  * A saved card is the token plus its expiry, both needed to charge it later: we keep them as one mandate id,
@@ -419,7 +428,7 @@ export class CardcomGateway implements PaymentGateway {
 
   async readWebhook(rawBody: string): Promise<GatewayEvent | null> {
     const v = await this.client.verifiedResult(rawBody);
-    if (!v || v.method === 'card_setup') return null;
+    if (!v || v.method === 'card_setup' || v.method === 'purchase') return null;
     const { result } = v;
     if (PENDING_CODES.has(result.ResponseCode)) return null;
     const tran = result.TranzactionInfo;
@@ -546,6 +555,48 @@ export class CardcomCardVault implements CardVault {
     if (page.ResponseCode !== 0 || !page.LowProfileId || !page.Url)
       throw new CardcomError('LowProfile/Create', page.ResponseCode, `code ${page.ResponseCode}`);
     return { redirectUrl: page.Url, externalId: page.LowProfileId };
+  }
+
+  /** A page that charges a pack once on the platform's terminal (nothing is saved). */
+  async createPurchase(_ctx: ProviderContext, req: PurchaseRequest) {
+    const page = await this.client.createLowProfile({
+      operation: 'ChargeOnly',
+      returnValue: cardcomReturnValue(req.reference, 'purchase'),
+      amount: toShekels(req.amountAgorot),
+      productName: req.description,
+      successUrl: req.successUrl,
+      failedUrl: req.cancelUrl,
+      cancelUrl: req.cancelUrl,
+      webhookUrl: req.notifyUrl,
+      customer: { name: req.customer.name, email: req.customer.email },
+    });
+    if (page.ResponseCode !== 0 || !page.LowProfileId || !page.Url)
+      throw new CardcomError('LowProfile/Create', page.ResponseCode, `code ${page.ResponseCode}`);
+    return { redirectUrl: page.Url, externalId: page.LowProfileId };
+  }
+
+  /** The purchase as our own terminal answers it (Cardcom's callback is unsigned): the sum it charged, or why not. */
+  async readPurchaseWebhook(rawBody: string): Promise<PurchaseEvent | null> {
+    const v = await this.client.verifiedResult(rawBody);
+    if (!v || v.method !== 'purchase') return null;
+    const { result } = v;
+    if (PENDING_CODES.has(result.ResponseCode)) return null;
+    const tran = result.TranzactionInfo;
+    const base = {
+      eventId: `cardcom:${v.id}`,
+      reference: v.reference,
+      externalPaymentId: String(tran?.TranzactionId ?? result.TranzactionId ?? v.id),
+      occurredAt: new Date().toISOString(),
+    };
+    const code = result.ResponseCode !== 0 ? result.ResponseCode : (tran?.ResponseCode ?? 0);
+    if (code !== 0 || tran?.Amount == null)
+      return {
+        ...base,
+        type: 'purchase.failed',
+        amountAgorot: 0,
+        failureReason: `cardcom_${code}`,
+      };
+    return { ...base, type: 'purchase.paid', amountAgorot: toAgorot(tran.Amount) };
   }
 
   async readCardWebhook(rawBody: string): Promise<CardSetupEvent | null> {

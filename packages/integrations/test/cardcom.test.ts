@@ -556,6 +556,58 @@ describe('Cardcom as the platform terminal', () => {
     expect(await v.readCardWebhook(body)).toBeNull();
   });
 
+  it('sells a pack on a one-time payment page and trusts only what our terminal answers', async () => {
+    const f = fakeCardcom({
+      'LowProfile/Create': [{ body: created }],
+      'LowProfile/GetLpResult': [
+        {
+          body: lpResult({
+            ReturnValue: cardcomReturnValue(REF, 'purchase'),
+            TranzactionInfo: { ...lpResult().TranzactionInfo, Amount: 49 },
+          }),
+        },
+        {
+          body: lpResult({
+            ReturnValue: cardcomReturnValue(REF, 'purchase'),
+            TranzactionInfo: { ...lpResult().TranzactionInfo, ResponseCode: 33 },
+          }),
+        },
+        { body: lpResult() },
+      ],
+    });
+    const v = new CardcomCardVault(platformCardcomCredentials(ENV)!, f);
+    expect(
+      await v.createPurchase(ctx, {
+        reference: REF,
+        amountAgorot: 4900,
+        description: '100 שאלות נוספות',
+        customer: { name: 'בית ספר', email: 'owner@example.test' },
+        successUrl: 'https://a.test/admin/copilot?pack=paid',
+        cancelUrl: 'https://a.test/admin/copilot?pack=cancelled',
+        notifyUrl: 'https://a.test/api/webhooks/platform-purchase',
+        sandboxUrl: 'https://a.test/billing/buy/x/sandbox',
+      }),
+    ).toEqual({ redirectUrl: created.Url, externalId: LP });
+    expect(f.calls[0]!.body).toMatchObject({
+      Operation: 'ChargeOnly',
+      Amount: 49,
+      ReturnValue: `${REF}|purchase`,
+      WebHookUrl: 'https://a.test/api/webhooks/platform-purchase',
+    });
+    const body = JSON.stringify({ LowProfileId: LP });
+    expect(await v.readPurchaseWebhook(body)).toMatchObject({
+      type: 'purchase.paid',
+      reference: REF,
+      amountAgorot: 4900,
+    });
+    expect(await v.readPurchaseWebhook(body)).toMatchObject({
+      type: 'purchase.failed',
+      failureReason: 'cardcom_33',
+    });
+    // A customer's checkout is no purchase of ours.
+    expect(await v.readPurchaseWebhook(body)).toBeNull();
+  });
+
   it('charges a school on the platform terminal', async () => {
     const f = fakeCardcom({
       'Transactions/Transaction': { body: { ResponseCode: 0, TranzactionId: 7 } },

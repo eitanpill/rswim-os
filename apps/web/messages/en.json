@@ -858,6 +858,35 @@
     }
   },
   "platform": {
+    "packs": {
+      "questions": {
+        "buy": "Buy {amount} more questions for {price}",
+        "hint": "A one-time card payment. The questions are added right after payment and last until the end of the month.",
+        "product": "{amount} more questions for the smart assistant"
+      },
+      "actions": {
+        "buy": "Buy {amount} more AI actions for {price}",
+        "hint": "A one-time card payment. The actions are added right after payment and last until the end of the month.",
+        "product": "{amount} more AI actions"
+      },
+      "paid": {
+        "questions": "Payment received. The questions are added to this month in a moment, and the receipt goes to your email.",
+        "actions": "Payment received. The actions are added to this month in a moment, and the receipt goes to your email."
+      },
+      "cancelled": {
+        "questions": "The purchase was not completed and nothing was charged.",
+        "actions": "The purchase was not completed and nothing was charged."
+      },
+      "sandbox": {
+        "title": "Sample payment page",
+        "payee": "Payment to {product}",
+        "amount": "Amount: {price}",
+        "approve": "Approve the payment",
+        "decline": "Decline the payment",
+        "cancel": "Back without paying",
+        "note": "This is a sample page: no card is charged."
+      }
+    },
     "nav": {
       "console": "Platform console",
       "schools": "Schools",
@@ -1172,10 +1201,10 @@
       "billingName": "A name of 2 to 120 characters",
       "billingTaxId": "A number of 5 to 9 digits",
       "billingEmail": "Invalid email address",
-      "copilotPack": {
-        "none": "Your plan has no pack of extra questions",
-        "owner": "Only the owner can buy extra questions",
-        "notCharged": "Extra questions can be bought only when the subscription is charged to a card saved in the app",
+      "pack": {
+        "none": "Your plan has no such pack",
+        "owner": "Only the owner can buy packs",
+        "closed": "A pack can't be bought right now. If the subscription is suspended or cancelled, renew it first",
         "max": "You already bought the most packs allowed this month"
       },
       "copilotCap": "Your assistant's questions for this month are used up. They renew on the 1st, and the Pro plan has no such limit.",
@@ -4474,10 +4503,6 @@
     "subtitle": "Ask in Hebrew. The assistant checks and acts by the brain's settings: what it may do runs at once, everything else waits for your approval.",
     "prompt": "What should I do?",
     "promptHint": "E.g. \"Move Yoav to the Tuesday group\", \"Who owes us?\", \"Message Noa's parents: ...\"",
-    "packBuy": "{questions} more questions for {price}",
-    "packHint": "Added to next month's invoice. The questions are added now and last until the end of the month.",
-    "packConfirm": "Buy {questions} more questions for {price}? It is added to next month's invoice.",
-    "packBought": "{questions} questions added. {price} goes on the next invoice.",
     "left": "{left, plural, one {One question} other {# questions}} left of {questions} this month",
     "ask": "Send",
     "empty": "You haven't asked anything yet",

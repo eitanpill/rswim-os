@@ -167,7 +167,7 @@ export async function PlanView({
       </div>
       {owner ? (
         <div className="mt-4">
-          <AiMeter />
+          <AiMeter back={back} />
         </div>
       ) : null}
 

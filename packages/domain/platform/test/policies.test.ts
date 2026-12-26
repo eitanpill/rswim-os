@@ -4,9 +4,9 @@ import { contrast, over, parseColor, type Rgb } from '@rswim/ui/contrast';
 import {
   aiBudget,
   copilotBudget,
-  mayBuyCopilotPack,
+  mayBuyPack,
+  packPaymentOutcome,
   withPacks,
-  withPacksDue,
   billingPeriod,
   brandPalette,
   catalogProblems,
@@ -645,41 +645,39 @@ describe('setupProgress', () => {
   });
 });
 
-describe('packs of questions for the assistant', () => {
-  const charged = {
-    pack: { questions: 100, priceAgorot: 4900, max: 3 },
+describe('packs bought on their own', () => {
+  const open = {
+    pack: { amount: 100, priceAgorot: 4900, max: 3 },
     owner: true,
     status: 'active' as const,
-    cancelsOn: null,
-    mandateId: 'm-1',
-    manualBilling: false,
-    standingOrder: false,
+    ownDatabase: false,
     boughtThisMonth: 0,
   };
-  it('the owner of a school charged by its card buys up to the month’s packs', () => {
-    expect(mayBuyCopilotPack(charged)).toEqual({ buy: true, questions: 100, priceAgorot: 4900 });
-    expect(mayBuyCopilotPack({ ...charged, boughtThisMonth: 3 })).toEqual({
-      buy: false,
-      reason: 'max',
-    });
-    expect(mayBuyCopilotPack({ ...charged, pack: null })).toEqual({ buy: false, reason: 'none' });
-    expect(mayBuyCopilotPack({ ...charged, owner: false })).toEqual({
-      buy: false,
-      reason: 'owner',
-    });
+  it('the owner of a school still served buys up to the month’s packs, card or no card', () => {
+    expect(mayBuyPack(open)).toEqual({ buy: true, amount: 100, priceAgorot: 4900 });
+    expect(mayBuyPack({ ...open, status: 'trialing' })).toMatchObject({ buy: true });
+    expect(mayBuyPack({ ...open, status: 'past_due' })).toMatchObject({ buy: true });
+    expect(mayBuyPack({ ...open, boughtThisMonth: 3 })).toEqual({ buy: false, reason: 'max' });
+    expect(mayBuyPack({ ...open, pack: null })).toEqual({ buy: false, reason: 'none' });
+    expect(mayBuyPack({ ...open, owner: false })).toEqual({ buy: false, reason: 'owner' });
   });
-  it('nobody we cannot charge by card', () => {
+  it('not a school that is not served, or on its own database', () => {
     for (const f of [
-      { status: 'trialing' as const },
-      { status: 'past_due' as const },
+      { status: 'suspended' as const },
+      { status: 'cancelled' as const },
       { status: null },
-      { cancelsOn: '2027-01-31' },
-      { mandateId: null },
-      { manualBilling: true },
-      { standingOrder: true },
-    ]) {
-      expect(mayBuyCopilotPack({ ...charged, ...f })).toEqual({ buy: false, reason: 'notCharged' });
-    }
+      { ownDatabase: true },
+    ])
+      expect(mayBuyPack({ ...open, ...f })).toEqual({ buy: false, reason: 'closed' });
+  });
+  it('a pack is paid only when exactly its price was charged, once', () => {
+    const pending = { status: 'pending', priceAgorot: 4900 };
+    expect(packPaymentOutcome(pending, { paid: true, amountAgorot: 4900 })).toBe('paid');
+    expect(packPaymentOutcome(pending, { paid: true, amountAgorot: 100 })).toBe('mismatch');
+    expect(packPaymentOutcome(pending, { paid: false, amountAgorot: 0 })).toBe('failed');
+    expect(
+      packPaymentOutcome({ ...pending, status: 'paid' }, { paid: true, amountAgorot: 4900 }),
+    ).toBe('done');
   });
   it('a pack raises the limits the plan sets, and leaves an unset one unset', () => {
     expect(withPacks({ questions: 300, micros: 30 }, { questions: 200, micros: 20 })).toEqual({
@@ -689,28 +687,6 @@ describe('packs of questions for the assistant', () => {
     expect(withPacks({ questions: null, micros: null }, { questions: 100, micros: 10 })).toEqual({
       questions: null,
       micros: null,
-    });
-  });
-  it('the packs go on the next invoice, alone when the plan bills nothing', () => {
-    const due = {
-      bill: true as const,
-      amountAgorot: 39900,
-      planCode: 'growth',
-      coversFrom: '2027-01-01',
-    };
-    expect(withPacksDue(due, 4900, 'growth', '2027-01-01')).toEqual({
-      ...due,
-      amountAgorot: 44800,
-      packsAgorot: 4900,
-    });
-    const none = { bill: false as const, reason: 'cancelled' };
-    expect(withPacksDue(none, 0, 'growth', '2027-01-01')).toEqual(none);
-    expect(withPacksDue(none, 9800, 'growth', '2027-01-01')).toEqual({
-      bill: true,
-      amountAgorot: 9800,
-      packsAgorot: 9800,
-      planCode: 'growth',
-      coversFrom: '2027-01-01',
     });
   });
 });

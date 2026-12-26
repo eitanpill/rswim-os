@@ -138,7 +138,7 @@ export default async function BrainPage() {
               : t('activeHint', { alone: aloneToday, max: settings.maxAutoPerDay })}
           </p>
         </Card>
-        <AiMeter />
+        <AiMeter back="/admin/brain" />
 
         <Card data-testid="brain-waiting">
           <CardTitle>{t('waiting.title', { n: waiting.length })}</CardTitle>
