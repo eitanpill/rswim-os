@@ -558,7 +558,7 @@ describe('Cardcom as the platform terminal', () => {
 
   it('sells a pack on a one-time payment page and trusts only what our terminal answers', async () => {
     const f = fakeCardcom({
-      'LowProfile/Create': [{ body: created }],
+      'LowProfile/Create': [{ body: created }, { body: { ResponseCode: 1, Description: 'x' } }],
       'LowProfile/GetLpResult': [
         {
           body: lpResult({
@@ -573,21 +573,36 @@ describe('Cardcom as the platform terminal', () => {
           }),
         },
         { body: lpResult() },
+        // Still pending, refused at the top, and charged without a transaction to show for it.
+        {
+          body: lpResult({ ReturnValue: cardcomReturnValue(REF, 'purchase'), ResponseCode: 5117 }),
+        },
+        { body: lpResult({ ReturnValue: cardcomReturnValue(REF, 'purchase'), ResponseCode: 39 }) },
+        {
+          body: lpResult({
+            ReturnValue: cardcomReturnValue(REF, 'purchase'),
+            TranzactionInfo: null,
+            TranzactionId: null,
+          }),
+        },
       ],
     });
     const v = new CardcomCardVault(platformCardcomCredentials(ENV)!, f);
-    expect(
-      await v.createPurchase(ctx, {
-        reference: REF,
-        amountAgorot: 4900,
-        description: '100 שאלות נוספות',
-        customer: { name: 'בית ספר', email: 'owner@example.test' },
-        successUrl: 'https://a.test/admin/copilot?pack=paid',
-        cancelUrl: 'https://a.test/admin/copilot?pack=cancelled',
-        notifyUrl: 'https://a.test/api/webhooks/platform-purchase',
-        sandboxUrl: 'https://a.test/billing/buy/x/sandbox',
-      }),
-    ).toEqual({ redirectUrl: created.Url, externalId: LP });
+    const purchase = {
+      reference: REF,
+      amountAgorot: 4900,
+      description: '100 שאלות נוספות',
+      customer: { name: 'בית ספר', email: 'owner@example.test' },
+      successUrl: 'https://a.test/admin/copilot?pack=paid',
+      cancelUrl: 'https://a.test/admin/copilot?pack=cancelled',
+      notifyUrl: 'https://a.test/api/webhooks/platform-purchase',
+      sandboxUrl: 'https://a.test/billing/buy/x/sandbox',
+    };
+    expect(await v.createPurchase(ctx, purchase)).toEqual({
+      redirectUrl: created.Url,
+      externalId: LP,
+    });
+    await expect(v.createPurchase(ctx, purchase)).rejects.toThrow(CardcomError);
     expect(f.calls[0]!.body).toMatchObject({
       Operation: 'ChargeOnly',
       Amount: 49,
@@ -606,6 +621,12 @@ describe('Cardcom as the platform terminal', () => {
     });
     // A customer's checkout is no purchase of ours.
     expect(await v.readPurchaseWebhook(body)).toBeNull();
+    expect(await v.readPurchaseWebhook(body)).toBeNull();
+    expect(await v.readPurchaseWebhook(body)).toMatchObject({ failureReason: 'cardcom_39' });
+    expect(await v.readPurchaseWebhook(body)).toMatchObject({
+      type: 'purchase.failed',
+      failureReason: 'cardcom_0',
+    });
   });
 
   it('charges a school on the platform terminal', async () => {
