@@ -109,6 +109,10 @@ export async function settlePack(tx: Tx, event: PurchaseEvent) {
         paidAt: new Date(),
         paidAgorot: event.amountAgorot,
         paymentId: event.externalPaymentId ?? null,
+        // The terminal issued the tax document itself: none of ours follows.
+        ...(event.document
+          ? { documentNumber: event.document.number, documentUrl: event.document.pdfUrl }
+          : {}),
         // A pack counts for the month it was paid in.
         period: sql`${THIS_PERIOD}`,
       })

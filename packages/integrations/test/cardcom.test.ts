@@ -10,6 +10,7 @@ import {
   CardcomGateway,
   CardcomInvoicing,
   CardcomPlatformProvider,
+  cardcomDocument,
   cardcomMandateId,
   cardcomNoneId,
   cardcomReturnValue,
@@ -768,5 +769,55 @@ describe('Cardcom as the platform terminal', () => {
     await expect(docs.issueCreditNote()).rejects.toBeInstanceOf(CardcomError);
     await expect(docs.issueTaxInvoice()).rejects.toBeInstanceOf(CardcomError);
     await expect(docs.issueReceipt()).rejects.toBeInstanceOf(CardcomError);
+  });
+
+  it('keeps the document a terminal issued by itself, so none of ours follows', async () => {
+    const doc = {
+      DocumentType: 'TaxInvoiceAndReceipt',
+      DocumentNumber: 3001,
+      DocumentUrl: 'https://cardcom.test/d/3001',
+    };
+    const f = fakeCardcom({
+      'Transactions/Transaction': [
+        { body: { ResponseCode: 0, TranzactionId: 11, DocumentInfo: doc } },
+        { body: { ResponseCode: 0, TranzactionId: 12 } },
+      ],
+      'LowProfile/GetLpResult': {
+        body: lpResult({
+          ReturnValue: cardcomReturnValue(REF, 'purchase'),
+          TranzactionInfo: { ResponseCode: 0, TranzactionId: 13, Amount: 49 },
+          DocumentInfo: { ...doc, DocumentNumber: '3002', DocumentUrl: null },
+        }),
+      },
+    });
+    const p = new CardcomPlatformProvider(platformCardcomCredentials(ENV)!, f);
+    const charge = (key: string) =>
+      p.chargeStandingOrder(
+        { organizationId: 'o', idempotencyKey: key },
+        { mandateId: `${TOKEN}:1130`, amount: agorot(19900), description: 'Aqua Swim' },
+      );
+    expect(await charge('a')).toEqual({
+      externalPaymentId: '11',
+      status: 'succeeded',
+      document: {
+        documentId: 'TaxInvoiceAndReceipt:3001',
+        number: '3001',
+        pdfUrl: 'https://cardcom.test/d/3001',
+      },
+    });
+    expect(await charge('b')).toEqual({ externalPaymentId: '12', status: 'succeeded' });
+    const v = new CardcomCardVault(platformCardcomCredentials(ENV)!, f);
+    expect(await v.readPurchaseWebhook(JSON.stringify({ LowProfileId: LP }))).toMatchObject({
+      type: 'purchase.paid',
+      document: { documentId: 'TaxInvoiceAndReceipt:3002', number: '3002', pdfUrl: '' },
+    });
+    // A document Cardcom reports as failed, or without a number, is none.
+    expect(cardcomDocument({ ResponseCode: 5, DocumentNumber: 1 }, null)).toBeUndefined();
+    expect(cardcomDocument({ DocumentType: 1 })).toBeUndefined();
+    expect(cardcomDocument(undefined, { DocumentNumber: 7 })).toEqual({
+      documentId: 'TaxInvoiceAndReceipt:7',
+      number: '7',
+      pdfUrl: '',
+    });
   });
 });

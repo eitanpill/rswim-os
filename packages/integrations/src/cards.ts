@@ -60,6 +60,14 @@ export const PurchaseEvent = z.object({
   amountAgorot: z.number().int().min(0),
   externalPaymentId: z.string().max(200).optional(),
   failureReason: z.string().max(200).optional(),
+  /** The tax document the processor issued by itself on this payment, when it did (we then issue none). */
+  document: z
+    .object({
+      documentId: z.string().min(1).max(200),
+      number: z.string().min(1).max(100),
+      pdfUrl: z.string().max(2000),
+    })
+    .optional(),
   occurredAt: z.iso.datetime({ offset: true }),
 });
 export type PurchaseEvent = z.infer<typeof PurchaseEvent>;

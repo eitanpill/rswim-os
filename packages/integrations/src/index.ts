@@ -43,6 +43,13 @@ export interface ChargeResult {
   /** Grow answers a token charge at once; `pending` means the result arrives by webhook. */
   status: 'succeeded' | 'failed' | 'pending';
   failureReason?: string;
+  /** The tax document the processor issued by itself on this charge, when it did (we then issue none). */
+  document?: ProcessorDocument;
+}
+export interface ProcessorDocument {
+  documentId: string;
+  number: string;
+  pdfUrl: string;
 }
 export interface PaymentProvider {
   /** Charges a standing order's card token for this month's statement. */

@@ -147,8 +147,10 @@ let platformDocs: InvoicingProvider | undefined;
  * The platform's own invoicing: tax invoice-receipts to schools for their subscription and assistant packs. Separate
  * from any school's invoicing.
  * - RSWIM_INVOICING_FAKE=1: an in-memory provider.
- * - PLATFORM_CARDCOM_* with the API password: the platform's Cardcom terminal issues the document on the deal it
- *   charged (it needs Cardcom's documents module; PLATFORM_CARDCOM_DOCUMENTS=0 turns this off).
+ * - PLATFORM_CARDCOM_DOCUMENTS=1 with PLATFORM_CARDCOM_* and the API password: we ask the platform's Cardcom terminal
+ *   for the document on the deal it charged. Off by default: the platform's terminal issues its own document on every
+ *   charge (Pit 2026-12-27), which the charge's answer reports and the invoice keeps, so asking again would issue a
+ *   second one.
  * - else PLATFORM_MORNING_API_KEY_ID + PLATFORM_MORNING_API_KEY_SECRET with RSWIM_MORNING_LIVE=1: the platform's Morning.
  * Null otherwise: paid invoices wait for their document, and the daily run issues it once a provider exists.
  */
@@ -156,7 +158,7 @@ export function platformInvoicing(): InvoicingProvider | null {
   if (process.env.RSWIM_INVOICING_FAKE === '1')
     return (platformDocs ??= new FakeInvoicingProvider());
   const cardcom = platformCardcomCredentials();
-  if (cardcom?.apiPassword && process.env.PLATFORM_CARDCOM_DOCUMENTS !== '0')
+  if (cardcom?.apiPassword && process.env.PLATFORM_CARDCOM_DOCUMENTS === '1')
     return (platformDocs ??= new CardcomInvoicing(cardcom));
   const creds = platformMorningCredentials();
   if (!creds || !invoicingLive('morning')) return null;
