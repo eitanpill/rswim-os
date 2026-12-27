@@ -4,6 +4,7 @@
  * mandates there. Every provider call carries an idempotency key derived from our row, so a retried job repeats
  * nothing.
  */
+import { recordProcessorDocument } from './receipts';
 import { and, eq, inArray, lte, or, isNull, schema, type Tx } from '@rswim/db';
 import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
 import type { ChargeResult, PaymentProvider } from '@rswim/integrations';
@@ -86,7 +87,11 @@ export async function chargeMandate(
     amount: agorot(input.amountAgorot),
     description: input.description,
   });
-  return { paymentId: payment.id, status: await applyChargeResult(tx, ctx, payment.id, result) };
+  const status = await applyChargeResult(tx, ctx, payment.id, result);
+  // The processor issued this charge's document itself: we keep its copy and issue none.
+  if (status === 'succeeded' && result.document)
+    await recordProcessorDocument(tx, ctx, payment.id, mandate.provider, result.document);
+  return { paymentId: payment.id, status };
 }
 
 /** Creates an open link at the provider (once) and announces it for Phase 5 to send. */

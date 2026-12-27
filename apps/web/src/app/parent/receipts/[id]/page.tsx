@@ -43,7 +43,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         <p className="mt-2 text-lg font-semibold">
           {t('total')}: {r.total}
         </p>
-        <p className="mt-2 text-xs text-ink-muted">{t('copy')}</p>
+        <p className="mt-2 text-xs text-ink-muted">
+          {r.issuer ? t('processorCopy', { processor: r.issuer }) : t('copy')}
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <a
             href={`/api/receipts/${r.id}`}

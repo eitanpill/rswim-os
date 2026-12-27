@@ -10,12 +10,15 @@ import {
   GatewayNotLiveError,
   growCallbackFields,
   growFullName,
+  growInvoiceNotice,
+  growInvoiceNotifyUrl,
   growMandateId,
   growPaymentId,
   growPhone,
   GrowGateway,
   growUniqueId,
   invalidCredentialField,
+  NOTIFY_QUERY_HEADER,
   parseGrowMandate,
   parseGrowPaymentId,
   credentialHints,
@@ -189,8 +192,53 @@ describe('Grow checkout', () => {
       cField1: REF,
       cField2: 'card',
       notifyUrl: 'https://a.test/api/webhooks/pay/c1',
+      // Grow tells the same keyed address about the invoice it issues on the payment.
+      invoiceNotifyUrl: `https://a.test/api/webhooks/pay/c1?ref=${REF}&doc=invoice`,
     });
     expect(c.form.saveCardToken).toBeUndefined();
+  });
+
+  it('reads Grow’s invoice notice as the payment’s document, without asking Grow', async () => {
+    const f = fakeGrow({});
+    const g = new GrowGateway(CREDS, f);
+    const headers = new Headers({ [NOTIFY_QUERY_HEADER]: `ref=${REF}&doc=invoice` });
+    const body = JSON.stringify([
+      {
+        transactionId: 33123456,
+        processId: 734754,
+        invoiceNumber: '10021',
+        invoiceUrl: 'https://grow.test/invoice/10021.pdf',
+      },
+    ]);
+    expect(await g.readWebhook(body, headers)).toMatchObject({
+      eventId: 'grow:invoice:33123456',
+      type: 'document.issued',
+      reference: REF,
+      externalPaymentId: '33123456',
+      amountAgorot: 0,
+      document: {
+        documentId: 'grow:10021',
+        number: '10021',
+        pdfUrl: 'https://grow.test/invoice/10021.pdf',
+      },
+    });
+    expect(f.calls).toHaveLength(0);
+    // Only an https link is kept; a notice for no checkout of ours, or not an invoice notice, is not one.
+    expect(
+      growInvoiceNotice(body.replace('https://grow.test', 'http://grow.test'), headers)?.document
+        ?.pdfUrl,
+    ).toBe('');
+    expect(
+      growInvoiceNotice(body, new Headers({ [NOTIFY_QUERY_HEADER]: 'doc=invoice' })),
+    ).toBeNull();
+    expect(
+      growInvoiceNotice(body, new Headers({ [NOTIFY_QUERY_HEADER]: `ref=${REF}` })),
+    ).toBeNull();
+    expect(growInvoiceNotice('[{"transactionId":"x1","invoiceNumber":"1"}]', headers)).toBeNull();
+    expect(growInvoiceNotice('not json', headers)).toBeNull();
+    expect(growInvoiceNotifyUrl('https://a.test/hook/k?x=1', REF)).toBe(
+      `https://a.test/hook/k?x=1&ref=${REF}&doc=invoice`,
+    );
   });
 
   it('uses the Bit page for Bit, and refuses Bit without one', async () => {

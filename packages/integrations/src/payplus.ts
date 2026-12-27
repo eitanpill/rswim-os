@@ -181,6 +181,25 @@ const last4 = (c: z.infer<typeof CardInformation> | null | undefined) => {
 
 // ─── The client ─────────────────────────────────────────────────────────────
 
+/** `Invoice/GetDocuments`: the documents Invoice+ issued on a transaction. */
+const PayPlusDocuments = z
+  .object({
+    invoices: z
+      .array(
+        z
+          .object({
+            type: z.string().nullish(),
+            status: z.string().nullish(),
+            number: z.union([z.string(), z.number()]).nullish(),
+            original_doc_url: z.string().nullish(),
+            copy_doc_url: z.string().nullish(),
+          })
+          .passthrough(),
+      )
+      .nullish(),
+  })
+  .passthrough();
+
 export class PayPlusClient {
   private readonly baseUrl: string;
   private readonly fetchFn: typeof fetch;
@@ -497,6 +516,47 @@ export class PayPlusGateway implements PaymentGateway {
 
   /** A token at PayPlus is only charged when we ask: cancelling is ours to record, nothing to call. */
   async cancelStandingOrder(): Promise<void> {}
+
+  /**
+   * The invoice-receipt PayPlus's Invoice+ issued on a payment (`Invoice/GetDocuments` by its transaction uid, read with
+   * the business's own keys). PayPlus gives the original's link (and a copy's), not its number. Null while there is none.
+   */
+  async paymentDocument(p: { externalPaymentId: string; paidOn: string }) {
+    if (!/^[0-9a-f-]{36}$/i.test(p.externalPaymentId)) return null;
+    const day = new Date(`${p.paidOn}T12:00:00Z`);
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    let r: z.infer<typeof PayPlusDocuments>;
+    try {
+      r = await this.client.request(
+        'POST',
+        'Invoice/GetDocuments',
+        {
+          transaction_uid: p.externalPaymentId,
+          filter: {
+            fromDate: iso(new Date(day.getTime() - 86_400_000)),
+            untilDate: iso(new Date(day.getTime() + 2 * 86_400_000)),
+          },
+        },
+        PayPlusDocuments,
+      );
+    } catch (e) {
+      // PayPlus refused (its documents module may be off for the business): no copy, nothing to retry. A network
+      // failure is thrown on, and asked again.
+      if (e instanceof PayPlusError) return null;
+      throw e;
+    }
+    const doc = r.invoices?.find(
+      (d) => (d.status ?? 'success') === 'success' && (d.original_doc_url || d.copy_doc_url),
+    );
+    if (!doc) return null;
+    const url = [doc.original_doc_url, doc.copy_doc_url].find((u) => u?.startsWith('https://'));
+    if (!url) return null;
+    return {
+      documentId: `payplus:${p.externalPaymentId}`,
+      number: doc.number != null ? String(doc.number).slice(0, 100) : '',
+      pdfUrl: url.slice(0, 2000),
+    };
+  }
 
   async refund(_ctx: ProviderContext, req: { externalPaymentId: string; amount: Agorot }) {
     const r = await this.client.refund(req.externalPaymentId, payplusShekels(req.amount));

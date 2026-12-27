@@ -488,12 +488,15 @@ export class CardcomGateway implements PaymentGateway {
             cardLast4: last4(tran) ?? '0000',
           }
         : undefined;
+    // A terminal set to issue documents by itself reports the one it made on this deal.
+    const document = cardcomDocument(result.DocumentInfo, tran?.DocumentInfo);
     return {
       ...base,
       type: 'checkout.paid',
       // A token-only page (amount 0 on our side) checked the card without charging it.
       amountAgorot: tran?.Amount != null ? toAgorot(tran.Amount) : 0,
       ...(mandate ? { mandate } : {}),
+      ...(document ? { document } : {}),
     };
   }
 

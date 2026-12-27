@@ -123,3 +123,20 @@ The processor issues the receipt for every payment it takes; we don't issue a se
 with `source = 'provider'`). Payments the office records by hand (cash, transfer, cheque) get their receipt from the
 business's own Morning account when it connected one on `/admin/integrations/receipts` (`/dive/receipts`). See
 `docs/payments/MORNING.md`.
+
+The app keeps a copy of the processor's document on the payment (`fiscal_documents`, `request.issuedBy =
+'processor'`, `recordProcessorDocument`), shown on the family card to the office and on the family's payments screen,
+so both sides find every payment's document in one place. It is the payment's only document: `issueReceipts` issues
+none of ours once it is there. Where it comes from, per processor:
+
+| Processor | How the copy arrives | What is kept |
+| --- | --- | --- |
+| Cardcom | `DocumentInfo` in `GetLpResult` and in a token charge's answer | number, link |
+| Morning (payment form) | the document the notify names (`GET /documents/<id>`) | number, link |
+| SUMIT | `DocumentID` on the payment (page and standing-order charge) | its id only, no link |
+| Grow | Grow's invoice notice (`invoiceNotifyUrl`, sent to the same keyed callback address with `doc=invoice`), matched to the checkout's payment by Grow's transaction id | number, link |
+| PayPlus | the worker asks `Invoice/GetDocuments` for the transaction after the payment, then again after 2 min, 30 min and 6 h | link (and a number if PayPlus gives one) |
+| Tranzila, Invoice4U, Grow through Make | not yet: their documents stay in the processor's own dashboard | nothing |
+
+A Grow standing-order charge made with a saved token (`createTransactionWithToken`) has no invoice notice, so those
+charges have no copy yet either.

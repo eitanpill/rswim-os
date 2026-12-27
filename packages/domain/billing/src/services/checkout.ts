@@ -20,9 +20,10 @@ import { DomainError, emit, type ServiceContext } from '@rswim/domain-core';
 import type { GatewayEvent, PaymentGateway } from '@rswim/integrations';
 import { agorot } from '@rswim/money';
 import { assertFamilyMayBeAsked, createPendingPayment, settlePayment } from './payments';
+import { recordProcessorDocument } from './receipts';
 import { orgBillingRules, todayIL } from './shared';
 
-const { checkouts, paymentConnections, paymentLinks, standingOrders } = schema;
+const { checkouts, paymentConnections, paymentLinks, payments, standingOrders } = schema;
 
 export type CheckoutRow = typeof checkouts.$inferSelect;
 
@@ -271,6 +272,20 @@ export async function applyGatewayEvent(
     .where(eq(checkouts.id, event.reference))
     .for('update');
   if (!c) return 'unknown';
+  if (event.type === 'document.issued') {
+    // The processor's document for a payment it already reported (Grow posts it later): kept only on the payment of
+    // this very checkout whose processor id it names, and it moves no money.
+    if (!c.paymentId || !event.document) return 'unknown';
+    const [p] = await tx
+      .select({ externalId: payments.externalId })
+      .from(payments)
+      .where(eq(payments.id, c.paymentId));
+    const id = p?.externalId ?? '';
+    if (id !== event.externalPaymentId && !id.startsWith(`${event.externalPaymentId}:`))
+      return 'unknown';
+    await recordProcessorDocument(tx, ctx, c.paymentId, c.provider ?? 'unknown', event.document);
+    return 'already';
+  }
   if (c.status === 'paid') return 'already';
   if (event.type === 'checkout.failed') {
     await tx
@@ -349,6 +364,9 @@ export async function applyGatewayEvent(
       });
       await settlePayment(tx, ctx, payment.id, { externalId: event.externalPaymentId });
       paymentId = payment.id;
+      // The processor issued the payment's document itself: we keep its copy and issue none.
+      if (event.document)
+        await recordProcessorDocument(tx, ctx, payment.id, provider, event.document);
     }
   } else {
     if (!hooks.onModulePaid) throw new Error(`${c.purpose} checkout without a module hook`);

@@ -17,7 +17,7 @@ import { GrowMakeGateway, MAKE_HOOK_URL, type GrowMakeOptions } from './grow-mak
 import { INVOICE4U_QA_URL, Invoice4UGateway, type Invoice4UOptions } from './invoice4u';
 import type { MorningOptions } from './morning';
 import { MorningGateway } from './morning-gateway';
-import type { PaymentProvider, ProviderContext } from './index';
+import type { PaymentProvider, ProcessorDocument, ProviderContext } from './index';
 import { PAYPLUS_STAGING_URL, PayPlusGateway, type PayPlusOptions } from './payplus';
 import { SumitGateway, type SumitOptions } from './sumit';
 import { TranzilaGateway, type TranzilaOptions } from './tranzila';
@@ -212,11 +212,22 @@ export interface CheckoutSession {
   externalId: string;
 }
 
+/**
+ * A processor's own tax document: its id there, its number and a link to it, each empty when the processor did not
+ * report it (SUMIT names only its id; PayPlus gives links but no number).
+ */
+export const ProcessorDocumentSchema = z.object({
+  documentId: z.string().min(1).max(200),
+  number: z.string().max(100),
+  pdfUrl: z.string().max(2000),
+});
+
 /** A processor callback, after verification, in our words. */
 export const GatewayEvent = z.object({
   /** The processor's event id: a redelivery carries the same one. */
   eventId: z.string().min(1).max(200),
-  type: z.enum(['checkout.paid', 'checkout.failed']),
+  /** `document.issued`: the processor's tax document for a payment it already reported (Grow sends it later). */
+  type: z.enum(['checkout.paid', 'checkout.failed', 'document.issued']),
   reference: z.uuid(),
   externalPaymentId: z.string().min(1).max(200),
   method: z.enum(['card', 'bit', 'standing_order']),
@@ -226,6 +237,8 @@ export const GatewayEvent = z.object({
     .object({ mandateId: z.string().min(1).max(200), cardLast4: z.string().regex(/^\d{4}$/) })
     .optional(),
   failureReason: z.string().max(200).optional(),
+  /** The tax document the processor issued by itself on this payment, as far as it reported it. */
+  document: ProcessorDocumentSchema.optional(),
   occurredAt: z.iso.datetime({ offset: true }),
 });
 export type GatewayEvent = z.infer<typeof GatewayEvent>;
@@ -237,6 +250,14 @@ export interface PaymentGateway extends PaymentProvider {
   createCheckout(ctx: ProviderContext, req: CheckoutRequest): Promise<CheckoutSession>;
   /** Verifies a callback came from the processor and reads it; null when it did not or is not about a checkout. */
   readWebhook(rawBody: string, headers: Headers): Promise<GatewayEvent | null>;
+  /**
+   * Asks the processor for the tax document it issued on one of its payments (only processors with such a call:
+   * PayPlus). Null while it has none yet.
+   */
+  paymentDocument?(payment: {
+    externalPaymentId: string;
+    paidOn: string;
+  }): Promise<ProcessorDocument | null>;
 }
 
 // ─── The demo processor ─────────────────────────────────────────────────────

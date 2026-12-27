@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { householdMoney } from '@rswim/domain-billing';
 import { buttonVariants, Card, CardTitle, EmptyState, PageHeader } from '@rswim/ui';
 import { explainer, money, periodLabel } from '@/lib/billing';
+import { issuedByProcessor } from '@/lib/receipt';
 import { ActionForm, SubmitButton } from '@/components/form';
 import { withSession } from '@/lib/db';
 import { paymentsOffer } from '@/lib/payments';
@@ -182,6 +183,7 @@ export default async function ParentPaymentsPage() {
                   >
                     <span>
                       {label('fiscalDocumentKind', d.kind)} {d.number}
+                      {issuedByProcessor(d) ? ` · ${issuedByProcessor(d)}` : ''}
                       {d.period ? ` · ${periodLabel(d.period)}` : ''} · {fmt(d.totalAgorot)}
                     </span>
                     <Link

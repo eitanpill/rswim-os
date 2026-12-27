@@ -267,6 +267,25 @@ describe('Cardcom as a business processor', () => {
     });
   });
 
+  it('keeps the document Cardcom issued on a business’s payment as our copy', async () => {
+    const f = fakeCardcom({
+      'LowProfile/GetLpResult': {
+        body: lpResult({
+          DocumentInfo: {
+            DocumentType: 'TaxInvoiceAndReceipt',
+            DocumentNumber: 5001,
+            DocumentUrl: 'https://cardcom.test/d/5001',
+          },
+        }),
+      },
+    });
+    const ev = await new CardcomGateway(CREDS, f).readWebhook(JSON.stringify({ LowProfileId: LP }));
+    expect(ev).toMatchObject({
+      type: 'checkout.paid',
+      document: { number: '5001', pdfUrl: 'https://cardcom.test/d/5001' },
+    });
+  });
+
   it('ignores webhooks about other terminals, other pages, or without our reference', async () => {
     const cases = [
       lpResult({ TerminalNumber: 2000 }),

@@ -83,6 +83,21 @@ describe('Morning payment form', () => {
       amountAgorot: 35_400,
       eventId: `morning:${DOC}`,
     });
+    // The document Morning issued is the payment's: its number and link are kept as our copy.
+    const withDoc = stub({
+      [`/documents/${DOC}`]: {
+        id: DOC,
+        type: 320,
+        number: 40017,
+        amount: 354,
+        payment: [{ type: 3, price: 354 }],
+        url: { origin: 'https://morning.test/d/o', he: 'https://morning.test/d/he' },
+      },
+    });
+    expect(
+      (await new MorningGateway(creds, { fetch: withDoc.fetchFn }).readWebhook(body, headers))
+        ?.document,
+    ).toEqual({ documentId: DOC, number: '40017', pdfUrl: 'https://morning.test/d/he' });
     expect(calls.some((c) => c.method === 'GET' && c.url.endsWith(`/documents/${DOC}`))).toBe(true);
     // No reference, or a document that names another one: nothing is applied.
     expect(await g.readWebhook(body, new Headers())).toBeNull();

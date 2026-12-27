@@ -2,6 +2,8 @@ import 'server-only';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { fiscalDocument } from '@rswim/domain-billing';
 import type { Tx } from '@rswim/db';
+import type { PaymentGatewayKind } from '@rswim/contracts';
+import { PAYMENT_GATEWAYS } from '@rswim/integrations';
 import { money, periodLabel } from './billing';
 import { dmy } from './options';
 
@@ -10,6 +12,8 @@ export interface ReceiptView {
   title: string;
   provider: string;
   pdfUrl: string | null;
+  /** The processor that issued this document itself (our copy of it), or null for a document we issued. */
+  issuer: string | null;
   date: string;
   period: string;
   client: { name: string; nationalId?: string };
@@ -20,6 +24,7 @@ export interface ReceiptView {
 }
 
 interface StoredRequest {
+  issuedBy?: string;
   client?: { name?: string; nationalId?: string };
   lines?: { description: string; quantity: number; amount: number }[];
   paymentMethod?: string;
@@ -42,6 +47,7 @@ export async function receiptView(tx: Tx, id: string): Promise<ReceiptView | nul
     }),
     provider: doc.provider,
     pdfUrl: doc.pdfUrl,
+    issuer: issuedByProcessor(doc),
     date: dmy(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(issued)),
     period: periodLabel(doc.period),
     client: { name: req.client?.name ?? '', nationalId: req.client?.nationalId },
@@ -54,6 +60,18 @@ export async function receiptView(tx: Tx, id: string): Promise<ReceiptView | nul
     notes: req.notes ?? '',
     total: fmt(doc.totalAgorot),
   };
+}
+
+/** The processor that issued a stored document itself (we keep its copy), by display name, or null. */
+export function issuedByProcessor(doc: { provider: string; request: unknown }): string | null {
+  const req = (doc.request ?? {}) as StoredRequest;
+  return req.issuedBy === 'processor' ? processorName(doc.provider) : null;
+}
+
+/** A processor's display name (its brand, as on the connections screen). */
+function processorName(provider: string): string {
+  const known = PAYMENT_GATEWAYS[provider as PaymentGatewayKind];
+  return known ? known.name : provider;
 }
 
 const esc = (s: string) =>
@@ -90,6 +108,6 @@ td,th{border-bottom:1px solid #ddd;padding:8px;text-align:start}td.n,th.n{text-a
 <p>${esc(t('method'))}: ${esc(r.method)}</p>
 ${r.notes ? `<p>${esc(t('notes'))}: ${esc(r.notes)}</p>` : ''}
 <p class="total">${esc(t('total'))}: ${esc(r.total)}</p>
-<p class="muted">${esc(t('copy'))}</p>
+<p class="muted">${esc(r.issuer ? t('processorCopy', { processor: r.issuer }) : t('copy'))}</p>
 </body></html>`;
 }

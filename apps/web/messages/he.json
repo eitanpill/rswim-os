@@ -822,6 +822,7 @@
     "receipt": {
       "title": "{kind} {number}",
       "copy": "העתק מהמערכת. המסמך החתום נשלח אליכם במייל מחשבונית ירוקה",
+      "processorCopy": "העתק במערכת. המסמך עצמו הופק אצל {processor}, חברת הסליקה של בית הספר",
       "download": "הורדה",
       "print": "הדפסה",
       "client": "לכבוד",
@@ -3680,6 +3681,7 @@
       "document": "חשבונית-קבלה {number}",
       "documentFailed": "לא הופקה: {reason}",
       "documentPending": "בהפקה",
+      "byProcessor": "הופקה ב-{processor}",
       "seats": "הקפאות וביטולים",
       "noSeats": "אין מקומות פעילים",
       "freeze": "הקפאה",
