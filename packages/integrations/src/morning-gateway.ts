@@ -26,6 +26,9 @@ import { MorningClient, MorningError, type MorningOptions } from './morning';
 /** The header our callback route adds with the notify address's query string (`?ref=<checkout id>`). */
 export const NOTIFY_QUERY_HEADER = 'x-rswim-notify-query';
 
+/** A link we keep only when it is an https address. */
+const httpsOnly = (u: string) => (u.startsWith('https://') ? u.slice(0, 2000) : '');
+
 /** Morning's invoice-receipt (חשבונית מס קבלה), the document a payment form issues. */
 export const MORNING_INVOICE_RECEIPT = 320;
 
@@ -58,6 +61,11 @@ const MorningDocument = z
     currency: z.string().nullish(),
     custom: z.string().nullish(),
     status: z.coerce.number().nullish(),
+    number: z.union([z.string(), z.number()]).nullish(),
+    url: z
+      .object({ origin: z.string().nullish(), he: z.string().nullish(), en: z.string().nullish() })
+      .passthrough()
+      .nullish(),
     payment: z
       .array(
         z
@@ -170,6 +178,12 @@ export class MorningGateway implements PaymentGateway {
       method: paid.bit ? 'bit' : 'card',
       externalPaymentId: documentId,
       amountAgorot: paid.amount,
+      // The form issued this invoice-receipt itself: it is the payment's document.
+      document: {
+        documentId,
+        number: doc.number != null ? String(doc.number) : '',
+        pdfUrl: httpsOnly(doc.url?.he ?? doc.url?.origin ?? ''),
+      },
       occurredAt: new Date().toISOString(),
     };
   }

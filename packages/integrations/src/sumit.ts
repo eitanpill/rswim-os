@@ -27,7 +27,7 @@ import type {
   GatewayEvent,
   PaymentGateway,
 } from './gateways';
-import type { ChargeResult, PaymentLinkRequest, ProviderContext } from './index';
+import type { ChargeResult, PaymentLinkRequest, ProcessorDocument, ProviderContext } from './index';
 
 export const SUMIT_BASE_URL = 'https://api.sumit.co.il';
 
@@ -104,6 +104,14 @@ const ChargeData = z.object({
 export const sumitShekels = (a: number) => Math.round(a) / 100;
 /** SUMIT's decimal shekels back to integer agorot. */
 export const sumitAgorot = (shekels: number): Agorot => agorot(Math.round(shekels * 100));
+
+/**
+ * The receipt SUMIT issued on a payment: SUMIT names only its document id (no number or link in the payment's answer),
+ * so the copy we keep points the office to SUMIT for the document itself.
+ */
+export function sumitDocument(id: number | null | undefined): ProcessorDocument | undefined {
+  return id != null && id > 0 ? { documentId: `sumit:${id}`, number: '', pdfUrl: '' } : undefined;
+}
 
 /** Our reference and the chosen method travel together in `ExternalIdentifier` and come back on the payment. */
 export function sumitExternalIdentifier(reference: string, method: CheckoutMethod) {
@@ -412,11 +420,13 @@ export class SumitGateway implements PaymentGateway {
       v.method === 'standing_order' && payment.CustomerID
         ? { mandateId: sumitMandateId(payment.CustomerID), cardLast4: last4(payment) ?? '0000' }
         : undefined;
+    const document = sumitDocument(payment.DocumentID);
     return {
       ...base,
       type: 'checkout.paid',
       amountAgorot: payment.Amount != null ? sumitAgorot(payment.Amount) : 0,
       ...(mandate ? { mandate } : {}),
+      ...(document ? { document } : {}),
     };
   }
 
@@ -439,7 +449,10 @@ export class SumitGateway implements PaymentGateway {
         description: req.description,
       });
       const p = d.Payment;
-      if (p && sumitPaymentApproved(p)) return { externalPaymentId: p.ID, status: 'succeeded' };
+      if (p && sumitPaymentApproved(p)) {
+        const document = sumitDocument(p.DocumentID ?? d.DocumentID);
+        return { externalPaymentId: p.ID, status: 'succeeded', ...(document ? { document } : {}) };
+      }
       return {
         externalPaymentId: p?.ID ?? none,
         status: 'failed',

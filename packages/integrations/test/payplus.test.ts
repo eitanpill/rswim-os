@@ -447,3 +447,62 @@ describe('standing orders and refunds', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('the document PayPlus issued', () => {
+  const TX = '11111111-2222-4333-8444-555555555555';
+  it('asks PayPlus for the transaction’s document around its day and keeps the link', async () => {
+    const { gw, calls } = gateway({
+      'Invoice/GetDocuments': {
+        body: {
+          invoices: [
+            { type: 'inv_tax_receipt', status: 'failed', original_doc_url: 'https://pp.test/bad' },
+            {
+              type: 'inv_tax_receipt',
+              status: 'success',
+              number: 30012,
+              original_doc_url: 'https://pp.test/doc/30012.pdf',
+            },
+          ],
+        },
+      },
+    });
+    expect(await gw.paymentDocument({ externalPaymentId: TX, paidOn: '2026-12-27' })).toEqual({
+      documentId: `payplus:${TX}`,
+      number: '30012',
+      pdfUrl: 'https://pp.test/doc/30012.pdf',
+    });
+    expect(calls[0]).toMatchObject({
+      endpoint: 'Invoice/GetDocuments',
+      method: 'POST',
+      body: {
+        transaction_uid: TX,
+        filter: { fromDate: '2026-12-26', untilDate: '2026-12-29' },
+      },
+    });
+  });
+
+  it('has none yet, none with a link, or none when PayPlus refuses', async () => {
+    const empty = gateway({ 'Invoice/GetDocuments': { body: { invoices: [] } } });
+    expect(
+      await empty.gw.paymentDocument({ externalPaymentId: TX, paidOn: '2026-12-27' }),
+    ).toBeNull();
+    const plain = gateway({
+      'Invoice/GetDocuments': {
+        body: { invoices: [{ status: 'success', copy_doc_url: 'http://pp.test/doc' }] },
+      },
+    });
+    expect(
+      await plain.gw.paymentDocument({ externalPaymentId: TX, paidOn: '2026-12-27' }),
+    ).toBeNull();
+    const refused = gateway({ 'Invoice/GetDocuments': { status: 500, body: 'error' } });
+    expect(
+      await refused.gw.paymentDocument({ externalPaymentId: TX, paidOn: '2026-12-27' }),
+    ).toBeNull();
+    // Not a PayPlus transaction uid: nothing is asked.
+    const none = gateway({});
+    expect(
+      await none.gw.paymentDocument({ externalPaymentId: 'x', paidOn: '2026-12-27' }),
+    ).toBeNull();
+    expect(none.calls).toHaveLength(0);
+  });
+});

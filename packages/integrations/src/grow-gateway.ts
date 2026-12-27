@@ -25,6 +25,7 @@ import type {
   PaymentGateway,
 } from './gateways';
 import type { ChargeResult, PaymentLinkRequest, ProviderContext } from './index';
+import { NOTIFY_QUERY_HEADER } from './morning-gateway';
 
 export const GROW_BASE_URL = 'https://secure.meshulam.co.il/api/light/server/1.0';
 export const GROW_SANDBOX_URL = 'https://sandbox.meshulam.co.il/api/light/server/1.0';
@@ -208,6 +209,67 @@ function referenceOf(
   return { reference, method };
 }
 
+/** The address Grow posts a payment's invoice to: our notify address, marked as the invoice's, with our checkout id. */
+export function growInvoiceNotifyUrl(notifyUrl: string, reference: string): string {
+  const u = new URL(notifyUrl);
+  u.searchParams.set('ref', reference);
+  u.searchParams.set('doc', 'invoice');
+  return u.toString();
+}
+
+const GrowInvoiceNotice = z
+  .array(
+    z
+      .object({
+        transactionId: z.union([z.string(), z.number()]),
+        processId: z.union([z.string(), z.number()]).nullish(),
+        invoiceNumber: z.union([z.string(), z.number()]),
+        invoiceUrl: z.string().nullish(),
+      })
+      .passthrough(),
+  )
+  .min(1);
+
+/**
+ * Grow's notice of the invoice it issued on a payment (a JSON array, posted to the invoice address of the process).
+ * Grow does not sign it and offers no call to read an invoice back, so it is only ever applied to the payment of our own
+ * checkout whose Grow transaction it names (`applyGatewayEvent`); it carries no money.
+ */
+export function growInvoiceNotice(rawBody: string, headers: Headers): GatewayEvent | null {
+  const query = new URLSearchParams(headers.get(NOTIFY_QUERY_HEADER) ?? '');
+  if (query.get('doc') !== 'invoice') return null;
+  const reference = query.get('ref');
+  if (!reference || !z.uuid().safeParse(reference).success) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(rawBody.trim());
+  } catch {
+    return null;
+  }
+  const parsed = GrowInvoiceNotice.safeParse(Array.isArray(json) ? json : [json]);
+  const n = parsed.success ? parsed.data[0] : undefined;
+  if (!n) return null;
+  const transactionId = String(n.transactionId);
+  const number = String(n.invoiceNumber);
+  if (!/^\d{1,20}$/.test(transactionId) || !number) return null;
+  const url = n.invoiceUrl ?? '';
+  return {
+    eventId: `grow:invoice:${transactionId}`,
+    type: 'document.issued',
+    reference,
+    // Our payment keeps Grow's transaction id first (`growPaymentId`): the payment is matched by it.
+    externalPaymentId: transactionId,
+    method: 'card',
+    amountAgorot: 0,
+    document: {
+      documentId: `grow:${number}`,
+      number: number.slice(0, 100),
+      pdfUrl: url.startsWith('https://') ? url.slice(0, 2000) : '',
+    },
+    occurredAt: new Date().toISOString(),
+  };
+}
+
 /** Grow's `customField` on a process (its shape is not documented: an array or an object of cFieldN). */
 export function customFieldsOf(v: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -365,6 +427,8 @@ export class GrowGateway implements PaymentGateway {
       successUrl: req.successUrl,
       cancelUrl: req.cancelUrl,
       notifyUrl: req.notifyUrl,
+      // Grow posts the invoice it issues on the payment here (its "invoice server response"), with our checkout id.
+      invoiceNotifyUrl: growInvoiceNotifyUrl(req.notifyUrl, req.reference),
       'pageField[fullName]': growFullName(req.customer.name),
       'pageField[phone]': phone,
       'pageField[email]': req.customer.email,
@@ -381,6 +445,8 @@ export class GrowGateway implements PaymentGateway {
    * when Grow's answer has none; the amount is checked against our checkout either way).
    */
   async readWebhook(rawBody: string, headers: Headers): Promise<GatewayEvent | null> {
+    const invoice = growInvoiceNotice(rawBody, headers);
+    if (invoice) return invoice;
     const fields = await growCallbackFields(rawBody, headers);
     const processId = fields.processId;
     const processToken = fields.processToken;

@@ -334,3 +334,11 @@ waited for 08:00. A person who just wrote is awake and waiting, so an answer to 
 office sends, or the office's own reply to a family or a lead) goes at once when they wrote within
 `comms.reply_window_min` minutes (default 60). Reminders, notices, follow-ups and broadcasts keep waiting for quiet
 hours to end; Shabbat and chag still hold every message.
+
+## 2026-12-27: a copy of every processor's document is kept in the app
+Pit: the processor issues the invoice by itself, but the app must keep a copy for the family and the owner, for the
+platform's own invoices (Cardcom) and for each school's processor alike. The copy is one `fiscal_documents` row per
+payment (`processor-doc:<paymentId>`), filled from what each processor gives (docs/PAYMENTS.md, "Receipts"); where the
+processor gives a link, the family's download opens it, else the app shows its own summary of the payment marked as a
+copy of the processor's document. We never issue a second document for such a payment.
+

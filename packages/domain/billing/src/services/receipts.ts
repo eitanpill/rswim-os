@@ -4,10 +4,10 @@
  * wording, ID number, lesson dates, method, one per month when the profile says so), stores exactly what it sends,
  * and only then calls the provider, with an idempotency key per document.
  */
-import { and, desc, eq, inArray, schema, type Tx } from '@rswim/db';
+import { and, desc, eq, inArray, schema, sql, type Tx } from '@rswim/db';
 import { decryptField, orgDataKey, type ServiceContext } from '@rswim/domain-core';
 import { getHousehold, studentsByIds } from '@rswim/domain-people';
-import type { InvoicingProvider } from '@rswim/integrations';
+import type { InvoicingProvider, PaymentGateway } from '@rswim/integrations';
 import type { PaymentMethod } from '@rswim/contracts';
 import { allocate, receiptDocuments, type CoveredItem } from '../policies';
 import { ledgerFacts } from './ledger';
@@ -127,6 +127,8 @@ export async function issueReceipts(
   const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId));
   if (!p || p.kind !== 'payment' || p.status !== 'succeeded') return [];
   if (opts.processorIssues && p.source === 'provider') return [];
+  // The processor already issued this payment's document: one document per payment.
+  if (await hasProcessorDocument(tx, paymentId)) return [];
   const [entry] = await tx
     .select({ id: ledgerEntries.id })
     .from(ledgerEntries)
@@ -206,6 +208,112 @@ export async function issueReceipts(
     issued.push(row.id);
   }
   return issued;
+}
+
+/** A tax document the business's processor issued by itself on one of its payments. */
+export interface ProcessorDocumentInput {
+  documentId: string;
+  number: string;
+  pdfUrl: string;
+}
+
+const processorDocKey = (paymentId: string) => `processor-doc:${paymentId}`;
+
+/**
+ * Keeps our copy of the document the processor issued on a payment it took (its number and link, as far as it reported
+ * them): the owner and the family see it with their other documents, and we issue none of our own for that payment. A
+ * payment has one such document; a later report of the same one fills in what was missing (a link that came after).
+ */
+export async function recordProcessorDocument(
+  tx: Tx,
+  ctx: ServiceContext,
+  paymentId: string,
+  provider: string,
+  doc: ProcessorDocumentInput,
+): Promise<string | null> {
+  const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId));
+  if (!p || p.kind !== 'payment' || p.source !== 'provider') return null;
+  const number = doc.number.trim() || null;
+  const pdfUrl = doc.pdfUrl.startsWith('https://') ? doc.pdfUrl : null;
+  // What the family and the office read on our copy: who paid, how, and for what (the processor's document is the
+  // signed one; a link to it is kept when the processor gives one).
+  const [entry] = await tx
+    .select({ id: ledgerEntries.id })
+    .from(ledgerEntries)
+    .where(and(eq(ledgerEntries.paymentId, paymentId), eq(ledgerEntries.type, 'payment')));
+  const { client } = await payerOf(tx, ctx, p.householdId);
+  const covered = entry ? await coveredBy(tx, p.householdId, entry.id) : [];
+  const request = {
+    issuedBy: 'processor',
+    client: { name: client.name },
+    paymentMethod: p.method,
+    lines: covered.map((c) => ({
+      description: c.studentName ? `${c.description} · ${c.studentName}` : c.description,
+      quantity: 1,
+      amount: c.amount,
+    })),
+  };
+  const [row] = await tx
+    .insert(fiscalDocuments)
+    .values({
+      organizationId: ctx.orgId,
+      householdId: p.householdId,
+      paymentId,
+      status: 'issued',
+      provider,
+      externalId: doc.documentId,
+      number,
+      pdfUrl,
+      totalAgorot: p.amountAgorot,
+      request,
+      idempotencyKey: processorDocKey(paymentId),
+      issuedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: [fiscalDocuments.organizationId, fiscalDocuments.idempotencyKey],
+      set: {
+        externalId: doc.documentId,
+        number: sql`coalesce(${number}, ${fiscalDocuments.number})`,
+        pdfUrl: sql`coalesce(${pdfUrl}, ${fiscalDocuments.pdfUrl})`,
+        updatedAt: new Date(),
+      },
+    })
+    .returning({ id: fiscalDocuments.id });
+  return row?.id ?? null;
+}
+
+/**
+ * Asks the business's processor for the document it issued on a payment it took, when it has a call for that
+ * (`paymentDocument`, PayPlus), and keeps it. `skip`: nothing to ask (not the processor's payment, already kept, or no
+ * such call); `none`: the processor has none yet (it may issue it a little later).
+ */
+export async function fetchProcessorDocument(
+  tx: Tx,
+  ctx: ServiceContext,
+  gateway: Pick<PaymentGateway, 'kind' | 'paymentDocument'>,
+  paymentId: string,
+): Promise<'kept' | 'none' | 'skip'> {
+  if (!gateway.paymentDocument) return 'skip';
+  const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId));
+  if (!p || p.kind !== 'payment' || p.status !== 'succeeded' || p.source !== 'provider')
+    return 'skip';
+  if (!p.externalId || (await hasProcessorDocument(tx, paymentId))) return 'skip';
+  const doc = await gateway.paymentDocument({
+    externalPaymentId: p.externalId,
+    paidOn: p.paidOn ?? new Date().toISOString().slice(0, 10),
+  });
+  if (!doc) return 'none';
+  await recordProcessorDocument(tx, ctx, paymentId, gateway.kind, doc);
+  return 'kept';
+}
+
+/** Whether the processor's own document for this payment is already kept. */
+export async function hasProcessorDocument(tx: Tx, paymentId: string): Promise<boolean> {
+  const rows = await tx
+    .select({ id: fiscalDocuments.id, pdfUrl: fiscalDocuments.pdfUrl })
+    .from(fiscalDocuments)
+    .where(eq(fiscalDocuments.idempotencyKey, processorDocKey(paymentId)));
+  return rows.length > 0;
 }
 
 export async function documentsOf(tx: Tx, householdId: string) {

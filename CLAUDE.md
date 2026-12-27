@@ -76,7 +76,8 @@ worker with `RSWIM_GHL_FAKE=1` (optionally `RSWIM_GHL_FAKE_CONTACTS=<fake contac
 real account.
 
 Receipts: the business's processor issues the receipt for each payment it takes, so the worker skips those
-(`processorIssuesReceipts()`, off only with `RSWIM_INVOICING_FAKE=1`). Payments the office records (cash, transfer) get
+(`processorIssuesReceipts()`, off only with `RSWIM_INVOICING_FAKE=1`) and keeps a copy of the processor's own document
+instead (`recordProcessorDocument`, `fetchProcessorDocument`; per processor in `docs/PAYMENTS.md`, "Receipts"). Payments the office records (cash, transfer) get
 theirs from the business's own Morning account, optional (`docs/payments/MORNING.md`, `/admin/integrations/receipts`,
 `/dive/receipts`; table `invoicing_connections`, API key sealed with the org's data key; `invoicingProvider(orgId)`); it runs only with `RSWIM_MORNING_LIVE=1`
 (`MORNING_SANDBOX=1` for Morning's sandbox). The platform's own invoices (plans and assistant packs) get their tax invoice-receipt from the platform's Cardcom terminal, which issues one by itself on every charge: the charge's answer (`DocumentInfo`, `cardcomDocument`) is kept as the invoice's or pack's document and none of ours follows. Asking Cardcom for one ourselves (`CardcomInvoicing`, `Documents/CreateDocument` on the deal) runs only with `PLATFORM_CARDCOM_DOCUMENTS=1`, for a terminal that does not; else `PLATFORM_MORNING_API_KEY_ID`/`_SECRET`.

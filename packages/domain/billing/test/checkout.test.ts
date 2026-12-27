@@ -22,6 +22,7 @@ import {
   SANDBOX_SIGNATURE_HEADER,
   signSandboxEvent,
   type GatewayEvent,
+  type InvoicingProvider,
 } from '@rswim/integrations';
 import {
   chargeMandate,
@@ -30,7 +31,9 @@ import {
   connectPaymentGateway,
   createLinkAsCheckout,
   disconnectPaymentGateway,
+  fetchProcessorDocument,
   ingestGatewayWebhook,
+  issueReceipts,
   loadGateway,
   openCheckout,
   openTestCheckout,
@@ -356,6 +359,128 @@ describe('the family pays in one click', () => {
     expect(
       (await as(parent, (tx) => tx.execute(sql.raw('select household_id from checkouts')))).rows,
     ).toEqual([{ household_id: household }]);
+  });
+
+  it('keeps the document the processor issued as the payment’s only one', async () => {
+    await owner((tx) =>
+      postAdjustment(tx, ctx, {
+        householdId: household,
+        amountAgorot: 10_000,
+        kind: 'charge',
+        description: 'דצמבר (דמו)',
+        requestId: crypto.randomUUID(),
+      }),
+    );
+    const open = () =>
+      system((tx) =>
+        openCheckout(tx, sys(), {
+          purpose: 'household',
+          householdId: household,
+          amountAgorot: 10_000,
+          description: 'דצמבר',
+        }),
+      );
+    const c = await open();
+    const paid = await callback({
+      reference: c.id,
+      amountAgorot: 10_000,
+      externalPaymentId: 'gw_tx_1:tok',
+      document: { documentId: 'gw:8001', number: '8001', pdfUrl: '' },
+    });
+    expect(paid.outcome).toBe('paid');
+    const docs = async () =>
+      q(
+        `select provider, number, pdf_url, status, total_agorot, request from fiscal_documents
+         where payment_id = (select payment_id from checkouts where id = $1)`,
+        [c.id],
+      );
+    expect(await docs()).toEqual([
+      {
+        provider: 'grow',
+        number: '8001',
+        pdf_url: null,
+        status: 'issued',
+        total_agorot: 10_000,
+        request: expect.objectContaining({
+          issuedBy: 'processor',
+          client: { name: 'מיכל כהן' },
+          paymentMethod: 'credit_card',
+          lines: [expect.objectContaining({ description: 'דצמבר (דמו)', amount: 10_000 })],
+        }),
+      },
+    ]);
+    // The processor's later notice adds the link; one about another payment of the same checkout changes nothing.
+    const stranger = await callback({
+      reference: c.id,
+      type: 'document.issued',
+      externalPaymentId: 'gw_tx_2',
+      document: { documentId: 'gw:9', number: '9', pdfUrl: 'https://gw.test/9' },
+    });
+    expect(stranger.outcome).toBe('unknown');
+    const notice = await callback({
+      reference: c.id,
+      type: 'document.issued',
+      externalPaymentId: 'gw_tx_1',
+      document: { documentId: 'gw:8001', number: '', pdfUrl: 'https://gw.test/8001.pdf' },
+    });
+    expect(notice.outcome).toBe('already');
+    expect(await docs()).toMatchObject([{ number: '8001', pdf_url: 'https://gw.test/8001.pdf' }]);
+    // No receipt of ours follows, even where the office's invoicing would issue one; and nothing to ask the processor.
+    const [pay] = await q(`select payment_id from checkouts where id = $1`, [c.id]);
+    const never = {
+      issue: () => {
+        throw new Error('no second document');
+      },
+    } as unknown as InvoicingProvider;
+    expect(await system((tx) => issueReceipts(tx, sys(), never, pay.payment_id))).toEqual([]);
+    const asked: string[] = [];
+    const processor = {
+      kind: 'payplus' as const,
+      paymentDocument: async (p: { externalPaymentId: string }) => {
+        asked.push(p.externalPaymentId);
+        return { documentId: 'pp:1', number: '1', pdfUrl: 'https://pp.test/1' };
+      },
+    };
+    expect(await system((tx) => fetchProcessorDocument(tx, sys(), processor, pay.payment_id))).toBe(
+      'skip',
+    );
+    // The family reads it among its own documents.
+    expect(
+      (await as(parent, (tx) => tx.execute(sql.raw(`select number from fiscal_documents`)))).rows,
+    ).toContainEqual({ number: '8001' });
+
+    // A processor that reports its document only when asked: asked once, then kept.
+    await owner((tx) =>
+      postAdjustment(tx, ctx, {
+        householdId: household,
+        amountAgorot: 10_000,
+        kind: 'charge',
+        description: 'ינואר (דמו)',
+        requestId: crypto.randomUUID(),
+      }),
+    );
+    const c2 = await open();
+    expect(
+      (await callback({ reference: c2.id, amountAgorot: 10_000, externalPaymentId: 'pp_tx_1' }))
+        .outcome,
+    ).toBe('paid');
+    const [pay2] = await q(`select payment_id from checkouts where id = $1`, [c2.id]);
+    const none = { kind: 'payplus' as const, paymentDocument: async () => null };
+    expect(await system((tx) => fetchProcessorDocument(tx, sys(), none, pay2.payment_id))).toBe(
+      'none',
+    );
+    expect(
+      await system((tx) => fetchProcessorDocument(tx, sys(), { kind: 'grow' }, pay2.payment_id)),
+    ).toBe('skip');
+    expect(
+      await system((tx) => fetchProcessorDocument(tx, sys(), processor, pay2.payment_id)),
+    ).toBe('kept');
+    expect(asked).toEqual(['pp_tx_1']);
+    expect(await docs.call(null)).toHaveLength(1);
+    const [kept] = await q(`select provider, pdf_url from fiscal_documents where payment_id = $1`, [
+      pay2.payment_id,
+    ]);
+    expect(kept).toEqual({ provider: 'payplus', pdf_url: 'https://pp.test/1' });
   });
 
   it('sets up a standing order that the monthly runs then charge', async () => {

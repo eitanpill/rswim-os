@@ -13,6 +13,7 @@ import { listStaff } from '@rswim/domain-staff';
 import { Badge, Card, CardTitle, EmptyState } from '@rswim/ui';
 import { ActionButton, ActionForm, Field, SelectField, SubmitButton } from '@/components/form';
 import { explainer, money, periodLabel } from '@/lib/billing';
+import { issuedByProcessor } from '@/lib/receipt';
 import { dmy, enumLabel, enumOptions, todayIL } from '@/lib/options';
 import {
   addMandateAction,
@@ -444,6 +445,9 @@ export async function FamilyMoney({
                     : d.status === 'failed'
                       ? t('documentFailed', { reason: explain(d.error) })
                       : t('documentPending')}
+                  {issuedByProcessor(d)
+                    ? ` · ${t('byProcessor', { processor: issuedByProcessor(d) ?? '' })}`
+                    : ''}
                   {d.period ? ` · ${periodLabel(d.period)}` : ''}
                 </span>
                 <span className="flex items-center gap-2">

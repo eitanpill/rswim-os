@@ -14,6 +14,7 @@ import {
   SumitError,
   SumitGateway,
   sumitAgorot,
+  sumitDocument,
   sumitExternalIdentifier,
   sumitMandateId,
   sumitPaymentApproved,
@@ -243,6 +244,13 @@ describe('the IPN', () => {
       amountAgorot: 12345,
     });
     expect(e?.mandate).toBeUndefined();
+    expect(e?.document).toEqual({ documentId: 'sumit:9001', number: '', pdfUrl: '' });
+  });
+
+  it('keeps no document when SUMIT issued none', async () => {
+    const { gw } = gateway({ 'billing/payments/get': ok({ Payment: payment({ DocumentID: 0 }) }) });
+    expect((await gw.readWebhook('{"PaymentID":777001}'))?.document).toBeUndefined();
+    expect(sumitDocument(null)).toBeUndefined();
   });
 
   it('carries the saved card of a standing order', async () => {
@@ -294,6 +302,8 @@ describe('standing orders', () => {
     expect(await gw.chargeStandingOrder(ctx, so)).toEqual({
       externalPaymentId: '777002',
       status: 'succeeded',
+      // SUMIT issued the charge's document itself: we keep its id as our copy.
+      document: { documentId: 'sumit:9001', number: '', pdfUrl: '' },
     });
     expect(calls[0]!.body).toMatchObject({
       Customer: { ID: 4242, SearchMode: 1 },

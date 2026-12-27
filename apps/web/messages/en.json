@@ -822,6 +822,7 @@
     "receipt": {
       "title": "{kind} {number}",
       "copy": "A copy from the system. The signed document was emailed to you by Green Invoice",
+      "processorCopy": "A copy kept in the system. The document itself was issued by {processor}, the school's payment processor",
       "download": "Download",
       "print": "Print",
       "client": "To",
@@ -3680,6 +3681,7 @@
       "document": "Invoice-receipt {number}",
       "documentFailed": "Not issued: {reason}",
       "documentPending": "Issuing",
+      "byProcessor": "issued by {processor}",
       "seats": "Freezes and cancellations",
       "noSeats": "No active seats",
       "freeze": "Freeze",

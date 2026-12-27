@@ -9,6 +9,7 @@ import {
   completeProviderRefund,
   createLinkAsCheckout,
   createLinkAtProvider,
+  fetchProcessorDocument,
   growWebhookBody,
   issueReceipts,
   markGrowWebhookProcessed,
@@ -121,14 +122,27 @@ export const billingApplyGrowWebhook = inngest.createFunction(
   },
 );
 
-/** Every successful payment gets its invoice-receipt(s). */
+/** How long to wait between asking a processor for a payment's document (it may issue it a little later). */
+const PROCESSOR_DOCUMENT_WAITS = ['2m', '30m', '6h'] as const;
+
+/**
+ * Every successful payment gets its invoice-receipt(s): ours for what the office records, and for a processor's
+ * payment our copy of the processor's own document.
+ */
 export const billingIssueReceipts = inngest.createFunction(
   { id: 'billing-issue-receipts', triggers: [{ event: 'billing.payment_succeeded' }], retries: 5 },
   async ({ event, step }) => {
     const envelope = toEnvelope(event);
     const { paymentId } = z.object({ paymentId: z.uuid() }).parse(envelope.payload);
-    return step.run('issue', async () =>
-      withProvider(
+    const askProcessor = async () => {
+      const gateway = await tenantGateway(envelope.organizationId);
+      if (!gateway?.paymentDocument) return 'skip' as const;
+      return withOrg(getDb(), envelope.organizationId, (tx) =>
+        fetchProcessorDocument(tx, sys(envelope), gateway, paymentId),
+      );
+    };
+    const issued = await step.run('issue', async () => ({
+      receipts: await withProvider(
         'billing-issue-receipts',
         envelope,
         await invoicingProvider(envelope.organizationId),
@@ -137,7 +151,16 @@ export const billingIssueReceipts = inngest.createFunction(
             processorIssues: processorIssuesReceipts(),
           }),
       ),
-    );
+      // A processor that reports its document only when asked (PayPlus); most answer 'skip' here, with no more steps.
+      processorDocument: await askProcessor(),
+    }));
+    let got = issued.processorDocument;
+    for (const wait of PROCESSOR_DOCUMENT_WAITS) {
+      if (got !== 'none') break;
+      await step.sleep(`processor-document-wait-${wait}`, wait);
+      got = await step.run(`processor-document-${wait}`, askProcessor);
+    }
+    return { ...issued, processorDocument: got };
   },
 );
 
