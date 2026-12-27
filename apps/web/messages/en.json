@@ -6930,41 +6930,65 @@
   },
   "landing": {
     "signIn": "Sign in",
-    "title": "Your business keeps running while you're in the water",
-    "subtitle": "One system for a swim school or a freediving club: enrolment, schedule, makeups, payments, receipts and WhatsApp for families, with an AI assistant that answers and acts for you.",
-    "cta": "Create an account",
-    "ctaHint": "First month free. No commitment. Free setup and data migration: send us your spreadsheet or your old system's export and we move everything.",
-    "videoTitle": "A day with Aqua Swim",
-    "videoLabel": "A two and a half minute video: a normal day at a swim school with Aqua Swim",
+    "heroAlt": "A swim school owner under water, holding a phone above her head",
+    "title": "Swim school owners are drowning.",
+    "titleAccent": "Just not in the water.",
+    "subtitle": "Aqua Swim answers families on WhatsApp in seconds, collects payments and keeps the schedule in order. You get back in the water.",
+    "cta": "Create an account, first month on us",
+    "ctaHint": "No commitment · free setup and data migration",
+    "pain": {
+      "kicker": "Sound familiar?",
+      "title": "23:47. The phone won't stop.",
+      "q1": "Is there a lesson tomorrow? I didn't see a message",
+      "q2": "How much is a month in the beginners' group?",
+      "q3": "Did you send December's receipt?",
+      "more": "And dozens more, every evening"
+    },
+    "fix": {
+      "title": "With Aqua Swim?",
+      "titleAccent": "The bot already answered.",
+      "answer": "Sure! December's receipt is in the link. ₪120 is left for January, and you can pay in one tap.",
+      "note": "Answered in seconds · from your school's own data"
+    },
+    "screen": {
+      "title": "Your whole morning on one screen",
+      "body": "Who owes, who wrote, who is new and what is in the water today. What the bot already closed never reaches you.",
+      "alt": "The school owner's home screen in the app"
+    },
     "points": {
-      "office": {
-        "title": "An organised office",
-        "body": "Families, students, groups, attendance and makeups in one place, with a screen for every staff member."
-      },
       "whatsapp": {
         "title": "Families get answers",
-        "body": "Messages, reminders and a WhatsApp bot that answers from your own data and passes you only what needs you."
+        "body": "A WhatsApp bot that answers from your data, records absences, books makeups and passes you only what really needs you."
       },
       "money": {
         "title": "Money arrives on time",
-        "body": "Monthly billing, standing orders, payment links and automatic receipts through your own processor."
-      }
-    },
-    "verticalsTitle": "Who it's for",
-    "verticals": {
-      "swim": {
-        "title": "Swim schools",
-        "body": "Classes, levelled groups, after-school, camps, transport and instructor pay."
+        "body": "Monthly billing, standing orders, payment links and receipts through your own processor. Debt reminders go out by themselves."
       },
-      "freediving": {
-        "title": "Freediving clubs",
-        "body": "Sessions and bookings, passes, certifications, health and waiver forms, and a dive-day desk."
+      "office": {
+        "title": "Your team in order",
+        "body": "Instructor sick? The system looks for a substitute. Every instructor sees their day and marks attendance from the phone."
       }
     },
-    "pricesTitle": "Prices",
+    "videoTitle": "A day with Aqua Swim",
+    "videoLabel": "A two and a half minute video: a normal day at a swim school with Aqua Swim",
+    "steps": {
+      "title": "Start in three steps",
+      "s1": "Create an account.",
+      "s1Body": "Two minutes, no commitment.",
+      "s2": "Send us what you have.",
+      "s2Body": "A spreadsheet, your old system's export or your WhatsApp. We move everything.",
+      "s3": "The bot starts answering.",
+      "s3Body": "At first it only suggests and you approve. When you're ready, it answers alone."
+    },
+    "dive": "For freediving clubs too: sessions and bookings, passes, certifications, health forms and a dive-day desk.",
+    "pricesTitle": "Simple prices",
+    "pricesHint": "Every plan: a {days}-day free trial, a WhatsApp bot for families, free setup and data migration. Prices before VAT.",
+    "recommended": "Recommended",
     "perMonth": "per month",
     "unlimited": "unlimited",
-    "trial": "{days}-day free trial · free setup and data migration",
+    "finalAlt": "A swim school owner floating on a lifebuoy in the pool, thumbs up",
+    "finalTitle": "And you?",
+    "finalAccent": "Breathe again.",
     "footer": "Questions? Write to us: {email}",
     "terms": "Terms of use",
     "privacy": "Privacy policy"
