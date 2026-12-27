@@ -61,6 +61,7 @@
                 "chargeType": 1,
                 "successUrl": "{{1.successUrl}}",
                 "notifyUrl": "{{1.notifyUrl}}",
+                "invoiceNotifyUrl": "{{1.invoiceNotifyUrl}}",
                 "products": {
                   "data": [
                     {
