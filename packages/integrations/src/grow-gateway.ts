@@ -247,8 +247,8 @@ export function growInvoiceNotice(rawBody: string, headers: Headers): GatewayEve
     return null;
   }
   const parsed = GrowInvoiceNotice.safeParse(Array.isArray(json) ? json : [json]);
-  if (!parsed.success) return null;
-  const n = parsed.data[0]!;
+  const n = parsed.success ? parsed.data[0] : undefined;
+  if (!n) return null;
   const transactionId = String(n.transactionId);
   const number = String(n.invoiceNumber);
   if (!/^\d{1,20}$/.test(transactionId) || !number) return null;
