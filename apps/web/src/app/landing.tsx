@@ -22,7 +22,7 @@ const bubbleIn =
 /**
  * What a visitor sees on the platform's address (Pit 2026-12-27: the old page was "boring"). Deep water, like the
  * office: a photo hero with the reel's line, the evening WhatsApp flood against the bot's answer, the real home
- * screen, three gains, the reel, three steps to start, the prices and one button that comes back at the end.
+ * screen, three gains, the day-long explainer video, three steps to start, the prices and one button that comes back at the end.
  */
 export async function Landing() {
   const t = await getTranslations('landing');
@@ -132,18 +132,19 @@ export async function Landing() {
           ))}
         </section>
 
-        {/* The 26-second reel (2026-12-27), vertical like on a phone. */}
-        <section className="flex flex-col items-center gap-4" data-testid="landing-video">
-          <h2 className="self-start text-2xl font-bold md:self-center">{t('videoTitle')}</h2>
+        {/* Two and a half minutes of a normal day, from the sick instructor at 7:00 to the evening summary
+            (item 36). Pit 2026-12-27: whoever got this far may watch the long one. */}
+        <section className="flex flex-col gap-4" data-testid="landing-video">
+          <h2 className="text-2xl font-bold">{t('videoTitle')}</h2>
           <video
             controls
             playsInline
             preload="none"
-            poster="/landing/reel.jpg"
+            poster="/landing/explainer.jpg"
             aria-label={t('videoLabel')}
-            className="aspect-[9/16] w-full max-w-sm rounded-3xl border border-line bg-surface-raised object-cover"
+            className="aspect-video w-full rounded-3xl border border-line bg-surface-raised"
           >
-            <source src="/landing/reel.mp4" type="video/mp4" />
+            <source src="/landing/explainer.mp4" type="video/mp4" />
           </video>
         </section>
 
