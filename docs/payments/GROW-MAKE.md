@@ -11,6 +11,7 @@ standing orders already at Grow are not touched.
    payments screen) into her own Make account: a custom webhook and a router on the request's `action`, each arm a Grow
    module and a webhook response (a Grow error is answered by the arm's error handler as `{ status: "0", error }`):
    - `link` (also when `action` is missing, for the first template's callers): **Create Payment Link**, one payment,
+     with `invoiceNotifyUrl` (our keyed callback with `?ref=&doc=invoice`: Grow's invoice is kept as the payment's document),
      the methods in `transactionTypes` (card `[1, 13, 14]` = card, Apple Pay, Google Pay; Bit `[6]`); answers
      `{ url, paymentLinkProcessId, paymentLinkProcessToken }`.
    - `verify`: **Get Payment Link Info** for `paymentLinkProcessId` + `paymentLinkProcessToken`; answers

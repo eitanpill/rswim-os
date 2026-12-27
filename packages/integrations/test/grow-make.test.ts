@@ -92,6 +92,26 @@ describe('Grow through Make', () => {
       successUrl: 'https://app.test/pay/t?back=1',
     });
     expect(new URL(String(body.notifyUrl)).searchParams.get('ref')).toBe(REF);
+    const invoice = new URL(String(body.invoiceNotifyUrl)).searchParams;
+    expect([invoice.get('ref'), invoice.get('doc')]).toEqual([REF, 'invoice']);
+  });
+
+  it('keeps the invoice Grow issues on the payment, without asking Grow', async () => {
+    const s = scenario({});
+    const g = new GrowMakeGateway({ makeUrl: HOOK }, { fetch: s.fetchFn });
+    const e = await g.readWebhook(
+      JSON.stringify([
+        { transactionId: 421100, invoiceNumber: '10021', invoiceUrl: 'https://grow.test/i.pdf' },
+      ]),
+      headersWith(`ref=${REF}&doc=invoice`),
+    );
+    expect(e).toMatchObject({
+      type: 'document.issued',
+      reference: REF,
+      externalPaymentId: '421100',
+      document: { number: '10021', pdfUrl: 'https://grow.test/i.pdf' },
+    });
+    expect(s.calls).toHaveLength(0);
   });
 
   it('opens an empty page for a payer without a mobile, for Grow to ask', async () => {

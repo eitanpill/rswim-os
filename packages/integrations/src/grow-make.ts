@@ -35,6 +35,8 @@ import {
   growAgorot,
   growCallbackFields,
   growFullName,
+  growInvoiceNotice,
+  growInvoiceNotifyUrl,
   growPhone,
   growSum,
 } from './grow-gateway';
@@ -258,6 +260,8 @@ export class GrowMakeGateway implements PaymentGateway {
       method: req.method,
       transactionTypes: [...GROW_LINK_METHODS[req.method]],
       notifyUrl: notify.toString(),
+      // Grow tells the same keyed address about the invoice it issues on the payment (kept as the payment's document).
+      invoiceNotifyUrl: growInvoiceNotifyUrl(req.notifyUrl, req.reference),
       successUrl: req.successUrl,
     });
     return { redirectUrl: link.url, externalId: `grow_make:${link.id}` };
@@ -269,6 +273,8 @@ export class GrowMakeGateway implements PaymentGateway {
    * checkout id and the callback's sum). The transaction is the event id, so a redelivery settles nothing twice.
    */
   async readWebhook(rawBody: string, headers: Headers): Promise<GatewayEvent | null> {
+    const invoice = growInvoiceNotice(rawBody, headers);
+    if (invoice) return invoice;
     const reference = new URLSearchParams(headers.get(NOTIFY_QUERY_HEADER) ?? '').get('ref');
     if (!reference || !z.uuid().safeParse(reference).success) return null;
     const f = await growCallbackFields(rawBody, headers);
