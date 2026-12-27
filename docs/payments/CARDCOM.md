@@ -27,7 +27,7 @@ so local runs, CI, staging and the live demo never call Cardcom.
 | Monthly charge of a saved card | `Transactions/Transaction` with `Token`, `CardExpirationMMYY` and `ExternalUniqTranId` (a hash of our idempotency key); a repeat (code 608) is answered with the first charge from `Transactions/GetTransactionByExternalUniqTran` |
 | Refund | `Transactions/RefundByTransactionId` with the API password and `PartialSum` |
 | Cancel a standing order | nothing to call: a token is charged only when we ask |
-| The platform's tax invoice-receipt | `Documents/CreateDocument` with the API password, `DocumentTypeToCreate: TaxInvoiceAndReceipt`, the lines as `Products` (VAT included) and the charged deal in `DealNumbers`; a repeat with the same deal returns the first document. Needs Cardcom's documents module (else code 601: the document waits and the daily run tries again). An invoice marked paid by hand has no deal and gets its document outside the app. `PLATFORM_CARDCOM_DOCUMENTS=0` on the worker turns this off |
+| The platform's tax invoice-receipt | The platform's terminal issues it by itself on every charge (Pit, 2026-12-27): the `DocumentInfo` in the charge's answer (`Transactions/Transaction`, or `LowProfile/GetLpResult` for a pack) is stored as the invoice's or pack's document, and nothing else is asked. Only with `PLATFORM_CARDCOM_DOCUMENTS=1` (a terminal that does not issue by itself) do we ask `Documents/CreateDocument` with the charged deal in `DealNumbers`; a repeat with the same deal returns the first document. An invoice marked paid by hand has no deal and gets its document outside the app |
 
 A saved card is kept as the mandate id `<token>:<MMYY>` (Cardcom needs the expiry to charge the token).
 
@@ -41,7 +41,8 @@ A saved card is kept as the mandate id `<token>:<MMYY>` (Cardcom needs the expir
    on a refund (no harmless call checks it).
 5. Webhook: Cardcom's server reaches `/api/webhooks/pay/<connectionId>`, and whether it posts JSON or a form (both are read).
 6. Platform: sign up a test school, save a card on `/billing/card`, run the monthly billing for it.
-7. Platform documents: after that charge, the invoice gets a tax invoice-receipt number and a working link, and the
-   school's owner gets it by email.
+7. Platform documents: after that charge, exactly one tax invoice-receipt exists in Cardcom, and the invoice on
+   `/platform` shows its number and link (if Cardcom's answer did not report it, the number stays empty: check
+   the answer's shape).
 
 Cardcom's test terminal and test card are given by Cardcom with the account; nothing of the kind is stored here.

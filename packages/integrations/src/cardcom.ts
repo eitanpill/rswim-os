@@ -38,6 +38,7 @@ import type {
   FiscalLine,
   InvoicingProvider,
   PaymentLinkRequest,
+  ProcessorDocument,
   ProviderContext,
 } from './index';
 
@@ -81,6 +82,14 @@ const CreateLowProfileResponse = z.object({
   UrlToPayPal: optStr,
 });
 
+/** The document a terminal set to issue documents by itself made on a deal (Cardcom's `DocumentInfo`). */
+const DocumentInfo = z.object({
+  ResponseCode: num.nullish(),
+  DocumentType: z.union([z.string(), z.number()]).nullish(),
+  DocumentNumber: z.union([z.string(), z.number()]).nullish(),
+  DocumentUrl: z.string().nullish(),
+});
+
 const TransactionInfo = z.object({
   ResponseCode: num,
   Description: optStr,
@@ -92,6 +101,7 @@ const TransactionInfo = z.object({
   CardMonth: num.nullish(),
   CardYear: num.nullish(),
   Token: optStr,
+  DocumentInfo: DocumentInfo.nullish(),
 });
 type TransactionInfo = z.infer<typeof TransactionInfo>;
 
@@ -111,6 +121,7 @@ const LowProfileResult = z.object({
     })
     .nullish(),
   TranzactionInfo: TransactionInfo.nullish(),
+  DocumentInfo: DocumentInfo.nullish(),
 });
 export type CardcomLowProfileResult = z.infer<typeof LowProfileResult>;
 
@@ -369,9 +380,23 @@ export function cardcomCredentials(creds: GatewayCredentials): CardcomCredential
 export const cardcomNoneId = (idempotencyKey: string) =>
   `cardcom_none:${cardcomUniqTranId(idempotencyKey)}`;
 
+/** The document Cardcom issued by itself on a deal, in our words; none when the terminal made none. */
+export function cardcomDocument(
+  ...infos: (z.infer<typeof DocumentInfo> | null | undefined)[]
+): ProcessorDocument | undefined {
+  const d = infos.find((i) => i?.DocumentNumber != null && (i.ResponseCode ?? 0) === 0);
+  if (!d || d.DocumentNumber == null) return undefined;
+  const number = String(d.DocumentNumber);
+  const type = d.DocumentType ?? 'TaxInvoiceAndReceipt';
+  return { documentId: `${type}:${number}`, number, pdfUrl: d.DocumentUrl ?? '' };
+}
+
 function chargeResult(info: TransactionInfo, idempotencyKey: string): ChargeResult {
   const id = info.TranzactionId != null ? String(info.TranzactionId) : null;
-  if (info.ResponseCode === 0 && id) return { externalPaymentId: id, status: 'succeeded' };
+  if (info.ResponseCode === 0 && id) {
+    const document = cardcomDocument(info.DocumentInfo);
+    return { externalPaymentId: id, status: 'succeeded', ...(document ? { document } : {}) };
+  }
   return {
     externalPaymentId: id ?? cardcomNoneId(idempotencyKey),
     status: 'failed',
@@ -602,7 +627,13 @@ export class CardcomCardVault implements CardVault {
         amountAgorot: 0,
         failureReason: `cardcom_${code}`,
       };
-    return { ...base, type: 'purchase.paid', amountAgorot: toAgorot(tran.Amount) };
+    const document = cardcomDocument(result.DocumentInfo, tran.DocumentInfo);
+    return {
+      ...base,
+      type: 'purchase.paid',
+      amountAgorot: toAgorot(tran.Amount),
+      ...(document ? { document } : {}),
+    };
   }
 
   async readCardWebhook(rawBody: string): Promise<CardSetupEvent | null> {

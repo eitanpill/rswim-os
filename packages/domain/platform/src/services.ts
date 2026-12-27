@@ -624,6 +624,14 @@ export async function billSchool(
       externalPaymentId: result.externalPaymentId,
       failureCode: status === 'failed' ? (result.failureReason ?? 'declined') : null,
       paidAt: status === 'paid' ? new Date() : null,
+      // The terminal issued the tax document itself: it is the invoice's document, and none of ours follows.
+      ...(status === 'paid' && result.document
+        ? {
+            documentId: result.document.documentId,
+            documentNumber: result.document.number,
+            documentUrl: result.document.pdfUrl,
+          }
+        : {}),
     })
     .where(eq(platformInvoices.id, inv.id));
   if (status !== 'open') {
