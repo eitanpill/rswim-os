@@ -6,6 +6,7 @@ import { publicPlans, type PublicPlan } from '@rswim/domain-platform';
 import { agorot } from '@rswim/money';
 import { Money } from '@rswim/ui';
 import { withAnon } from '@/lib/db';
+import { TrackedVideo } from '@/components/tracked-video';
 
 const LIMITS = ['students', 'staff', 'venues'] as const;
 const limitOf = (p: PublicPlan, l: (typeof LIMITS)[number]) =>
@@ -136,7 +137,8 @@ export async function Landing() {
             (item 36). Pit 2026-12-27: whoever got this far may watch the long one. */}
         <section className="flex flex-col gap-4" data-testid="landing-video">
           <h2 className="text-2xl font-bold">{t('videoTitle')}</h2>
-          <video
+          <TrackedVideo
+            name="explainer"
             controls
             playsInline
             preload="none"
@@ -145,7 +147,7 @@ export async function Landing() {
             className="aspect-video w-full rounded-3xl border border-line bg-surface-raised"
           >
             <source src="/landing/explainer.mp4" type="video/mp4" />
-          </video>
+          </TrackedVideo>
         </section>
 
         <section className="flex flex-col gap-4">
