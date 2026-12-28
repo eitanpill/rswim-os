@@ -6,6 +6,8 @@
  * the app inside its CRM) and where a form may send its answer (a payment page). Each will be enforced once its
  * reports show nobody relies on it (docs/DECISIONS.md, 2026-11-30 and 2026-12-04).
  */
+import { CLARITY_SOURCES, clarityProjectId } from './clarity';
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 export const CSP_REPORT_PATH = '/api/csp-report';
@@ -68,6 +70,11 @@ function policyDirectives(env: Env): Record<string, string[]> {
   };
   if (env.META_APP_ID) {
     for (const [name, sources] of Object.entries(META_SDK)) directives[name]?.push(...sources);
+  }
+  // Microsoft Clarity on the public sales page and sign-up (components/clarity.tsx), when the platform set its id.
+  if (clarityProjectId(env)) {
+    for (const [name, sources] of Object.entries(CLARITY_SOURCES))
+      directives[name]?.push(...sources);
   }
   if (preview) {
     for (const [name, sources] of Object.entries(PREVIEW_TOOLBAR))

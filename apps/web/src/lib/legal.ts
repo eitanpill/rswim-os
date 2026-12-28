@@ -4,8 +4,8 @@ import { PRODUCT } from '@rswim/contracts';
  * Facts shared by the legal pages (/terms, /privacy, /dpa), so the three never disagree.
  * Drafts written 2026-12-03 for a lawyer's review; change a fact here once, and move LEGAL_UPDATED.
  */
-export const LEGAL_UPDATED_HE = 'עודכן לאחרונה: 18 בדצמבר 2026';
-export const LEGAL_UPDATED_EN = 'Last updated: December 18, 2026';
+export const LEGAL_UPDATED_HE = 'עודכן לאחרונה: 28 בדצמבר 2026';
+export const LEGAL_UPDATED_EN = 'Last updated: December 28, 2026';
 
 /**
  * Who runs the platform. Fill in the registered name, company or dealer number and address once they are known;
@@ -47,6 +47,7 @@ export const SUBPROCESSORS_HE = [
   'Twilio: שליחת קודי כניסה ב-SMS, כשהאפשרות פעילה.',
   'Apple ו-Google: התראות (push) לאפליקציה.',
   'Sentry: דיווח על תקלות טכניות.',
+  'Microsoft Clarity: מדידת השימוש בדף הבית הציבורי ובטופס ההרשמה בלבד.',
   'חברת הסליקה וחברת הקבלות שהעסק בחר (למשל Grow, Cardcom, Tranzila, PayPlus, SUMIT, Morning), ו-GoHighLevel אם העסק חיבר אותו. ספקים אלה נבחרים ומחוברים על ידי העסק, בחשבון שלו.',
 ];
 
@@ -62,6 +63,7 @@ export const SUBPROCESSORS_EN = [
   'Twilio: sign-in codes by SMS, when that option is on.',
   'Apple and Google: push notifications to the app.',
   'Sentry: technical error reports.',
+  'Microsoft Clarity: usage measurement on the public home page and sign-up form only.',
   'The payment and receipt providers the business chose (for example Grow, Cardcom, Tranzila, PayPlus, SUMIT, Morning), and GoHighLevel if the business connected it. The business chooses and connects these, in its own account.',
 ];
 
