@@ -141,8 +141,9 @@ Anyone deletes their own account on `/me/account`
 (`public.delete_my_account`, each school's database first; the only owner of a school is refused; hidden dev persona
 `leaver` for the E2E suite).
 
-SaaS (Phase 10, product name `PRODUCT` in `@rswim/contracts`): visitors see the landing page with prices at `/` and
-create an owner account on `/signup` (Supabase email confirmation through `/auth/confirm`; without Supabase a real
+SaaS (Phase 10, product name `PRODUCT` in `@rswim/contracts`): visitors see the landing page with prices at `/`, whose main button books a 15-minute call with the team on `/call`
+(name and phone kept first through `public.request_sales_call`, listed on `/platform`; then GHL's booking widget for
+the team's calendar, `lib/sales-call.ts`), and create an owner account on `/signup` (Supabase email confirmation through `/auth/confirm`; without Supabase a real
 `auth.users` row and a `signup.<userId>` dev cookie). The owner's way from `/start` leads to `/onboarding` to open a
 swim school or a freediving club; platform admins (`platform_admins`)
 use `/platform`. Dev personas **בית ספר חדש** and **מנהל/ת פלטפורמה** cover both. The worker verifies custom domains

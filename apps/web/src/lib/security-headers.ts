@@ -7,6 +7,7 @@
  * reports show nobody relies on it (docs/DECISIONS.md, 2026-11-30 and 2026-12-04).
  */
 import { CLARITY_SOURCES, clarityProjectId } from './clarity';
+import { SALES_CALENDAR_ORIGIN } from './sales-call';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -62,7 +63,8 @@ function policyDirectives(env: Env): Record<string, string[]> {
     'img-src': ["'self'", 'data:', 'blob:'],
     'font-src': ["'self'", 'data:'],
     'connect-src': ["'self'", ...errorReportsOrigin(env), ...(dev ? ['ws:'] : [])],
-    'frame-src': ["'self'"],
+    // The platform team's booking calendar on the sales page's call form (lib/sales-call.ts).
+    'frame-src': ["'self'", SALES_CALENDAR_ORIGIN],
     'frame-ancestors': ["'self'"],
     'form-action': ["'self'"],
     'base-uri': ["'self'"],

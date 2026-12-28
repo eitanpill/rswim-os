@@ -75,7 +75,11 @@ describe('contentSecurityPolicy', () => {
   it("allows the hosting's review toolbar on a preview deployment only", () => {
     const preview = contentSecurityPolicy({ ...production, VERCEL_ENV: 'preview' });
     expect(directive(preview, 'script-src')).toContain('https://vercel.live');
-    expect(directive(preview, 'frame-src')).toEqual(["'self'", 'https://vercel.live']);
+    expect(directive(preview, 'frame-src')).toEqual([
+      "'self'",
+      'https://api.leadconnectorhq.com',
+      'https://vercel.live',
+    ]);
     expect(directive(preview, 'frame-ancestors')).toEqual(["'self'"]);
     expect(contentSecurityPolicy({ ...production, VERCEL_ENV: 'production' })).not.toContain(
       'vercel',

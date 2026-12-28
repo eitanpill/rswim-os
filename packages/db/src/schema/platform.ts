@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigserial,
+  check,
   index,
   integer,
   jsonb,
@@ -101,4 +102,27 @@ export const requestLimits = pgTable(
     count: integer('count').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+);
+
+/**
+ * Visitors of the sales page who asked for a call with the platform's team (migration 0127): the platform's own leads,
+ * read by platform admins only and added only through `public.request_sales_call`.
+ */
+export const salesCallRequests = pgTable(
+  'sales_call_requests',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    phone: text('phone').notNull(),
+    school: text('school'),
+    source: text('source'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('sales_call_requests_created').on(t.createdAt),
+    check(
+      'sales_call_requests_size_check',
+      sql`char_length(${t.name}) between 2 and 80 and char_length(${t.phone}) between 8 and 20 and char_length(coalesce(${t.school}, '')) <= 120 and char_length(coalesce(${t.source}, '')) <= 200`,
+    ),
+  ],
 );
