@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["META_APP_ID"]
+      "env": ["META_APP_ID", "CLARITY_PROJECT_ID"]
     },
     "dev": {
       "cache": false,
