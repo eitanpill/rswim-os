@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth/session';
 import { homePath } from '@/lib/auth/routing';
 import { isDemoMode } from '@/lib/auth/dev';
 import { hostBranding } from './login/login-frame';
+import { Clarity } from '@/components/clarity';
 import { Landing } from './landing';
 
 /**
@@ -13,5 +14,10 @@ export default async function Root() {
   const session = await getSession();
   if (session) redirect(homePath(session));
   if (isDemoMode() || (await hostBranding())) redirect('/login');
-  return <Landing />;
+  return (
+    <>
+      <Landing />
+      <Clarity />
+    </>
+  );
 }

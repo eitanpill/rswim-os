@@ -115,7 +115,8 @@ export const HE: LegalDoc = {
     {
       title: '10. עוגיות ומעקב',
       paragraphs: [
-        'המערכת משתמשת רק בעוגיות הדרושות כדי שתישארו מחוברים ושהמערכת תעבוד. אין במערכת כלי פרסום, פיקסלים של רשתות חברתיות או מעקב בין אתרים.',
+        'בתוך המערכת (אחרי התחברות) יש רק עוגיות הדרושות כדי שתישארו מחוברים ושהמערכת תעבוד. אין שם כלי פרסום, פיקסלים של רשתות חברתיות או מעקב בין אתרים.',
+        'בדף הבית הציבורי ובטופס ההרשמה לבעלי עסקים אנחנו משתמשים ב-Microsoft Clarity כדי להבין איך מבקרים משתמשים בדף (גלילה, לחיצות, היכן עוזבים) ולשפר אותו. Clarity שומר עוגיות משלו ומסתיר את מה שמקלידים בשדות. הוא לא פועל במסכים שאחרי ההתחברות. ההצהרה של Microsoft: https://privacy.microsoft.com/privacystatement',
       ],
     },
     {
@@ -225,7 +226,8 @@ export const EN: LegalDoc = {
     {
       title: '10. Cookies and tracking',
       paragraphs: [
-        'The system uses only the cookies needed to keep you signed in and to work. It has no advertising tools, social-network pixels or cross-site tracking.',
+        'Inside the system (after signing in) there are only the cookies needed to keep you signed in and to work. There are no advertising tools, social-network pixels or cross-site tracking there.',
+        "On the public home page and the sign-up form for business owners we use Microsoft Clarity to understand how visitors use the page (scrolling, clicks, where they leave) and improve it. Clarity sets its own cookies and masks what is typed into fields. It does not run on any screen after signing in. Microsoft's statement: https://privacy.microsoft.com/privacystatement",
       ],
     },
     {
