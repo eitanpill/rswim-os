@@ -79,3 +79,12 @@ export async function allowSignup(): Promise<boolean> {
   const ip = (await clientAddress()) ?? '';
   return allowRequest([{ scope: 'signup:ip', value: ip, max: 5, windowSeconds: HOUR }]);
 }
+
+/** Asking for a call on the sales page (`/call`): per visitor and per phone. */
+export async function allowSalesCall(phone: string): Promise<boolean> {
+  const ip = (await clientAddress()) ?? '';
+  return allowRequest([
+    { scope: 'call:ip', value: ip, max: 5, windowSeconds: HOUR },
+    { scope: 'call:to', value: ip ? phone : '', max: 3, windowSeconds: HOUR },
+  ]);
+}

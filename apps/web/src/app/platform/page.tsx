@@ -26,6 +26,7 @@ import { requestBillingAction, setStandingOrderLinkAction, updateSchoolAction } 
 import { SchoolDatabases } from './databases';
 import { enterSchoolAction } from './support-actions';
 import { NetworkOverview } from './network';
+import { SalesCalls } from './sales-calls';
 import { icons } from '@/components/icons';
 
 const STATUS_TONE = {
@@ -93,6 +94,7 @@ export default async function PlatformHome({
           {tSupport('notReady')}
         </p>
       ) : null}
+      <SalesCalls />
       <NetworkOverview />
       <SchoolDatabases />
       <Card className="mb-4">

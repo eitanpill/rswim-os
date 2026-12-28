@@ -1412,6 +1412,11 @@
       "visits": "Recent school visits",
       "visitOpen": "Still inside",
       "noVisits": "No visits yet"
+    },
+    "salesCalls": {
+      "title": "Call requests from the sales page ({count})",
+      "hint": "Everyone who left a name and phone on the \"15-minute call\" page. Those who picked a time are also in the GHL calendar; call the rest.",
+      "empty": "No requests yet."
     }
   },
   "calendar": {
@@ -6934,8 +6939,8 @@
     "title": "Swim school owners are drowning.",
     "titleAccent": "Just not in the water.",
     "subtitle": "Aqua Swim answers families on WhatsApp in seconds, collects payments and keeps the schedule in order. You get back in the water.",
-    "cta": "Create an account, first month on us",
-    "ctaHint": "No commitment · free setup and data migration",
+    "cta": "Book a 15-minute call",
+    "ctaHint": "A short phone call, no commitment · free setup and data migration",
     "pain": {
       "kicker": "Sound familiar?",
       "title": "23:47. The phone won't stop.",
@@ -6991,7 +6996,9 @@
     "finalAccent": "Breathe again.",
     "footer": "Questions? Write to us: {email}",
     "terms": "Terms of use",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "alone": "Prefer to start on your own?",
+    "aloneLink": "Create an account, first month on us"
   },
   "imports": {
     "title": "Import from your previous system",
@@ -8699,5 +8706,24 @@
       "other": "A temporary problem. You can try again."
     },
     "auto": "Ran by itself when WhatsApp was connected"
+  },
+  "salesCall": {
+    "title": "A 15-minute call",
+    "subtitle": "Leave your name and phone and pick a time. We call, hear about your school and show how Aqua Swim works for you. No commitment.",
+    "name": "Full name",
+    "phone": "Phone",
+    "school": "School name (optional)",
+    "privacy": "We use these details only to get back to you about Aqua Swim. See the <privacy>privacy policy</privacy>.",
+    "submit": "Continue to pick a time",
+    "pickTitle": "Thanks! We have your details.",
+    "pickHint": "Now pick a time that suits you. None fits? We will call you ourselves.",
+    "frameTitle": "Calendar to book the call",
+    "alone": "Prefer to start on your own?",
+    "aloneLink": "Create an account, first month on us",
+    "errors": {
+      "name": "Enter a name (2 to 80 characters)",
+      "phone": "Invalid phone number",
+      "failed": "We could not save that. Try again in a moment."
+    }
   }
 }

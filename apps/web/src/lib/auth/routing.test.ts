@@ -42,6 +42,7 @@ describe('decideRoute', () => {
     expect(decideRoute('/', null)).toEqual({ action: 'next' });
     expect(decideRoute('/.well-known/assetlinks.json', null)).toEqual({ action: 'next' });
     expect(decideRoute('/signup', null)).toEqual({ action: 'next' });
+    expect(decideRoute('/call', null)).toEqual({ action: 'next' });
     expect(decideRoute('/signupx', null)).toMatchObject({ action: 'redirect' });
   });
 

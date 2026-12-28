@@ -47,7 +47,8 @@ export const SUBPROCESSORS_HE = [
   'Twilio: שליחת קודי כניסה ב-SMS, כשהאפשרות פעילה.',
   'Apple ו-Google: התראות (push) לאפליקציה.',
   'Sentry: דיווח על תקלות טכניות.',
-  'Microsoft Clarity: מדידת השימוש בדף הבית הציבורי ובטופס ההרשמה בלבד.',
+  'Microsoft Clarity: מדידת השימוש בדף הבית הציבורי, בטופס תיאום השיחה ובטופס ההרשמה בלבד.',
+  'GoHighLevel: היומן שלנו, שבו נקבעות שיחות עם מי שמבקש שיחה בדף המכירה.',
   'חברת הסליקה וחברת הקבלות שהעסק בחר (למשל Grow, Cardcom, Tranzila, PayPlus, SUMIT, Morning), ו-GoHighLevel אם העסק חיבר אותו. ספקים אלה נבחרים ומחוברים על ידי העסק, בחשבון שלו.',
 ];
 
@@ -63,7 +64,8 @@ export const SUBPROCESSORS_EN = [
   'Twilio: sign-in codes by SMS, when that option is on.',
   'Apple and Google: push notifications to the app.',
   'Sentry: technical error reports.',
-  'Microsoft Clarity: usage measurement on the public home page and sign-up form only.',
+  'Microsoft Clarity: usage measurement on the public home page, the call request form and the sign-up form only.',
+  'GoHighLevel: our calendar, where calls with people who ask for one on the sales page are booked.',
   'The payment and receipt providers the business chose (for example Grow, Cardcom, Tranzila, PayPlus, SUMIT, Morning), and GoHighLevel if the business connected it. The business chooses and connects these, in its own account.',
 ];
 

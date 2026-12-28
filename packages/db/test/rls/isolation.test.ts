@@ -875,6 +875,7 @@ describe('privileges in public (0102)', () => {
       'branding_for_host',
       'dive_club_public',
       'public_plans',
+      'request_sales_call',
       'school_directory',
       'school_public',
     ]);

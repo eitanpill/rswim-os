@@ -15,6 +15,8 @@ export const PUBLIC_PREFIXES = [
   '/login',
   // A new business owner creates an account (the landing page at `/` is public too, for visitors only).
   '/signup',
+  // The sales page's call with the team (name and phone, then a time in the team's calendar).
+  '/call',
   '/auth',
   '/dev',
   '/api/health',
@@ -51,6 +53,7 @@ export const PUBLIC_PREFIXES = [
  */
 export const APP_HIDDEN_PREFIXES = [
   '/signup',
+  '/call',
   '/onboarding',
   '/billing',
   '/admin/plan',

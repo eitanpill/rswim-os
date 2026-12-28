@@ -41,6 +41,7 @@ export const HE: LegalDoc = {
       title: '2. איזה מידע נשמר',
       items: [
         'בעלי עסקים וצוות: שם, טלפון, אימייל, תפקיד ופרטי התחברות. לבעלי עסקים גם פרטי החשבונית של המנוי.',
+        'מי שמבקש שיחה איתנו בדף המכירה: שם, טלפון ושם בית הספר (אם נכתב), כדי לחזור אליו לגבי המערכת. את מועד השיחה בוחרים ביומן שלנו ב-GoHighLevel, ששומר את הפרטים ואת המועד.',
         'הורים, תלמידים וצוללים: שמות, טלפון, אימייל, שמות ותאריכי לידה של ילדים, שיבוץ לקבוצות ושיעורים, נוכחות, הסעות, מנויים וכרטיסיות.',
         'כסף: חיובים, תשלומים וקבלות. התשלום עצמו עובר בדף של חברת הסליקה שהעסק בחר, ואנחנו לא מקבלים ולא שומרים מספרי כרטיסי אשראי. מספר תעודת זהות של משלם, כשנדרש לקבלה, נשמר מוצפן.',
         'טפסים ומסמכים שהעסק מבקש: הצהרות בריאות, כתבי ויתור, ביטוח, חתימות ותעודות (למשל תעודת צלילה), ודיווחי אירועים. קבצים נשמרים באחסון פרטי.',
@@ -116,7 +117,7 @@ export const HE: LegalDoc = {
       title: '10. עוגיות ומעקב',
       paragraphs: [
         'בתוך המערכת (אחרי התחברות) יש רק עוגיות הדרושות כדי שתישארו מחוברים ושהמערכת תעבוד. אין שם כלי פרסום, פיקסלים של רשתות חברתיות או מעקב בין אתרים.',
-        'בדף הבית הציבורי ובטופס ההרשמה לבעלי עסקים אנחנו משתמשים ב-Microsoft Clarity כדי להבין איך מבקרים משתמשים בדף (גלילה, לחיצות, היכן עוזבים) ולשפר אותו. Clarity שומר עוגיות משלו ומסתיר את מה שמקלידים בשדות. הוא לא פועל במסכים שאחרי ההתחברות. ההצהרה של Microsoft: https://privacy.microsoft.com/privacystatement',
+        'בדף הבית הציבורי, בטופס תיאום השיחה ובטופס ההרשמה לבעלי עסקים אנחנו משתמשים ב-Microsoft Clarity כדי להבין איך מבקרים משתמשים בדף (גלילה, לחיצות, היכן עוזבים) ולשפר אותו. Clarity שומר עוגיות משלו ומסתיר את מה שמקלידים בשדות. הוא לא פועל במסכים שאחרי ההתחברות. ההצהרה של Microsoft: https://privacy.microsoft.com/privacystatement',
       ],
     },
     {
@@ -152,6 +153,7 @@ export const EN: LegalDoc = {
       title: '2. What we keep',
       items: [
         "Business owners and staff: name, phone, email, role and sign-in details; for owners, the subscription's invoice details.",
+        'People who ask for a call with us on the sales page: name, phone and school name (if given), to get back to them about the system. The time of the call is picked in our GoHighLevel calendar, which keeps these details and the time.',
         "Parents, students and divers: names, phone, email, children's names and birth dates, groups and lessons, attendance, transport, passes and punch cards.",
         "Money: charges, payments and receipts. Payments go through the payment page of the processor the business chose; we never receive or store card numbers. A payer's ID number, when a receipt requires it, is stored encrypted.",
         'Forms and documents the business asks for: health declarations, waivers, insurance, signatures, certificates (for example a diving card) and incident reports. Files are kept in private storage.',
@@ -227,7 +229,7 @@ export const EN: LegalDoc = {
       title: '10. Cookies and tracking',
       paragraphs: [
         'Inside the system (after signing in) there are only the cookies needed to keep you signed in and to work. There are no advertising tools, social-network pixels or cross-site tracking there.',
-        "On the public home page and the sign-up form for business owners we use Microsoft Clarity to understand how visitors use the page (scrolling, clicks, where they leave) and improve it. Clarity sets its own cookies and masks what is typed into fields. It does not run on any screen after signing in. Microsoft's statement: https://privacy.microsoft.com/privacystatement",
+        "On the public home page, the call request form and the sign-up form for business owners we use Microsoft Clarity to understand how visitors use the page (scrolling, clicks, where they leave) and improve it. Clarity sets its own cookies and masks what is typed into fields. It does not run on any screen after signing in. Microsoft's statement: https://privacy.microsoft.com/privacystatement",
       ],
     },
     {
