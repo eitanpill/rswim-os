@@ -21,8 +21,15 @@ export function TrackedVideo({
   const send = (event: string) => {
     if (sent.current.has(event)) return;
     sent.current.add(event);
-    const clarity = (window as unknown as { clarity?: Clarity }).clarity;
-    clarity?.('event', `${name}_${event}`);
+    // Only Clarity's own function: until its tag has run, `window.clarity` can be the tag's <script id> element
+    // (browsers expose elements by id on window), and an ad blocker may leave anything there.
+    const clarity: unknown = (window as unknown as { clarity?: unknown }).clarity;
+    if (typeof clarity !== 'function') return;
+    try {
+      (clarity as Clarity)('event', `${name}_${event}`);
+    } catch {
+      // Counting must never break the video.
+    }
   };
   return (
     <video
