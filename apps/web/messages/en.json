@@ -1092,7 +1092,7 @@
       "extra": {
         "ghl_bridge": "WhatsApp through GHL",
         "manual_billing": "Pays by hand (transfer, Bit or cheque)",
-        "vat_included": "Price includes VAT (old price)"
+        "vat_included": "Price includes VAT (exception)"
       },
       "extraOn": "On",
       "extraOff": "Off",

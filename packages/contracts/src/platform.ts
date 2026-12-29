@@ -30,7 +30,7 @@ export type OrgExtra = z.infer<typeof OrgExtra>;
  * `manual_billing`: the school pays the platform outside the app (a bank transfer, Bit, a cheque) while the
  * platform has no processor of its own. Its monthly invoice is still issued but never charged and never declined,
  * so the school is not suspended for want of a card; a platform admin marks each month paid on /platform.
- * `vat_included`: the school keeps the price it signed up with, VAT included. Plan prices are before VAT since Pit
+ * `vat_included`: an exception for one school whose price stays VAT included. Plan prices are before VAT since Pit
  * 2026-12-29, and every other school pays its plan's price plus VAT (`plans.vat_basis_points`).
  */
 export const OFFERED_EXTRAS: readonly OrgExtra[] = ['manual_billing', 'vat_included'];
