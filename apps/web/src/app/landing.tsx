@@ -14,9 +14,10 @@ const limitOf = (p: PublicPlan, l: (typeof LIMITS)[number]) =>
 /** The plan the page marks as recommended (the middle one of the catalogue, Pit's growth plan). */
 const RECOMMENDED_PLAN = 'growth';
 
-const cta =
-  'glow-button flex min-h-14 w-full items-center justify-center rounded-2xl px-6 text-lg font-bold md:w-auto md:self-start md:px-10';
-const aloneLink = 'font-medium text-brand-ink underline-offset-4 hover:underline';
+const ctaBase =
+  'flex min-h-14 items-center justify-center rounded-2xl px-3 text-center text-base leading-tight font-bold md:px-8 md:text-lg';
+const ctaCall = `glow-button ${ctaBase}`;
+const ctaAlone = `${ctaBase} border-2 border-white/60 bg-black/30 text-white backdrop-blur hover:bg-black/45`;
 const card = 'rounded-card border border-line bg-surface-raised';
 const bubbleIn =
   'max-w-[80%] self-start rounded-2xl rounded-es-sm bg-white/10 px-4 py-2.5 text-[15px]';
@@ -25,8 +26,8 @@ const bubbleIn =
  * What a visitor sees on the platform's address (Pit 2026-12-27: the old page was "boring"). Deep water, like the
  * office: a photo hero with the reel's line, the evening WhatsApp flood against the bot's answer, the real home
  * screen, three gains, the day-long explainer video, three steps to start, the prices and one button that comes back at the end.
- * The button books a 15-minute call with the team (Pit 2026-12-28: the product is new, an owner who moves a whole
- * school to it wants to talk first); a smaller link under it is for whoever prefers to start alone.
+ * Two buttons side by side (Pit 2026-12-29: the call alone was too dominant): a 15-minute call with the team (Pit
+ * 2026-12-28: an owner who moves a whole school wants to talk first) and starting alone on the sign-up.
  */
 export async function Landing({ callHref = '/call' }: { callHref?: string }) {
   const t = await getTranslations('landing');
@@ -61,16 +62,8 @@ export async function Landing({ callHref = '/call' }: { callHref?: string }) {
             {t('title')} <span className="block text-brand-ink">{t('titleAccent')}</span>
           </h1>
           <p className="max-w-xl text-lg text-ink-muted">{t('subtitle')}</p>
-          <Link href={callHref} className={cta} data-testid="landing-call">
-            {t('cta')}
-          </Link>
+          <CtaPair callHref={callHref} call={t('cta')} alone={t('ctaAlone')} testIds />
           <p className="text-center text-sm text-ink-muted md:text-start">{t('ctaHint')}</p>
-          <p className="text-center text-sm md:text-start">
-            {t('alone')}{' '}
-            <Link href="/signup" className={aloneLink} data-testid="landing-signup">
-              {t('aloneLink')}
-            </Link>
-          </p>
         </div>
       </section>
 
@@ -244,15 +237,8 @@ export async function Landing({ callHref = '/call' }: { callHref?: string }) {
           <h2 className="text-4xl leading-tight font-bold">
             {t('finalTitle')} <span className="block text-brand-ink">{t('finalAccent')}</span>
           </h2>
-          <Link href={callHref} className={cta}>
-            {t('cta')}
-          </Link>
-          <p className="text-center text-sm md:text-start">
-            {t('alone')}{' '}
-            <Link href="/signup" className={aloneLink}>
-              {t('aloneLink')}
-            </Link>
-          </p>
+          <CtaPair callHref={callHref} call={t('cta')} alone={t('ctaAlone')} />
+          <p className="text-center text-sm text-ink-muted md:text-start">{t('ctaHint')}</p>
         </div>
       </section>
 
@@ -304,3 +290,31 @@ const CalendarIcon = () => (
     <path d="M3 9h18M8 2v4M16 2v4" />
   </Icon>
 );
+
+/** The page's two equal ways in, side by side on every screen: a call with the team, or starting alone. */
+function CtaPair({
+  callHref,
+  call,
+  alone,
+  testIds = false,
+}: {
+  callHref: string;
+  call: string;
+  alone: string;
+  testIds?: boolean;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3 md:flex md:self-start">
+      <Link href={callHref} className={ctaCall} data-testid={testIds ? 'landing-call' : undefined}>
+        {call}
+      </Link>
+      <Link
+        href="/signup"
+        className={ctaAlone}
+        data-testid={testIds ? 'landing-signup' : undefined}
+      >
+        {alone}
+      </Link>
+    </div>
+  );
+}

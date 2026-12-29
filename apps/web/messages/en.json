@@ -6940,7 +6940,8 @@
     "titleAccent": "Just not in the water.",
     "subtitle": "Aqua Swim answers families on WhatsApp in seconds, collects payments and keeps the schedule in order. You get back in the water.",
     "cta": "Book a 15-minute call",
-    "ctaHint": "A short phone call, no commitment · free setup and data migration",
+    "ctaAlone": "Start on my own",
+    "ctaHint": "First month on us · free setup and data migration · no commitment",
     "pain": {
       "kicker": "Sound familiar?",
       "title": "23:47. The phone won't stop.",
@@ -6996,9 +6997,7 @@
     "finalAccent": "Breathe again.",
     "footer": "Questions? Write to us: {email}",
     "terms": "Terms of use",
-    "privacy": "Privacy policy",
-    "alone": "Prefer to start on your own?",
-    "aloneLink": "Create an account, first month on us"
+    "privacy": "Privacy policy"
   },
   "imports": {
     "title": "Import from your previous system",
