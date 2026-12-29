@@ -237,12 +237,13 @@ describe('platform billing', () => {
   const payments = new FakePaymentProvider();
   /** The 1st of the month after the one a date falls in. */
   const nextMonth = (iso: string) => `${addDays(`${iso.slice(0, 7)}-01`, 31).slice(0, 7)}-01`;
-  // The growth plan (399 ₪ a month) from the 15th to the end of the month, by the month's length.
+  // The growth plan (399 ₪ a month before VAT) from the 15th to the end of the month, by the month's length, plus 18%
+  // VAT: 19950, 20638, 21280 and 21881 before it.
   const GROWTH_FROM_THE_15TH: Record<string, number> = {
-    28: 19950,
-    29: 20638,
-    30: 21280,
-    31: 21881,
+    28: 23541,
+    29: 24353,
+    30: 25110,
+    31: 25820,
   };
   /** The month the school renewed in, which the platform admin sees as its last invoice. */
   let renewed = '';
@@ -302,7 +303,7 @@ describe('platform billing', () => {
     const page = await owner((tx) => myPlanPage(tx));
     expect(page.subscription).toMatchObject({ status: 'active', pastDueSince: null });
     expect(page.invoices).toMatchObject([
-      { period: '2026-11-01', amountAgorot: 19900, status: 'paid', attempts: 1 },
+      { period: '2026-11-01', amountAgorot: 23482, vatAgorot: 3582, status: 'paid', attempts: 1 },
     ]);
   });
 
@@ -371,7 +372,8 @@ describe('platform billing', () => {
     expect(docs.issued).toHaveLength(1);
     expect(docs.issued[0]).toMatchObject({
       client: { name: 'גלים בע״מ (דמו)', nationalId: '514000000' },
-      lines: [{ amount: 19900, quantity: 1 }],
+      // The plan's ₪199 before VAT, plus 18%: the charge and its tax invoice-receipt include the VAT.
+      lines: [{ amount: 23482, quantity: 1 }],
     });
     const page = await owner((tx) => myPlanPage(tx));
     expect(page.subscription).toMatchObject({ cardLast4: '4242', status: 'active' });

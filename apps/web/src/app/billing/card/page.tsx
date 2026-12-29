@@ -1,8 +1,13 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { mySubscription, standingOrderState, trialTimeline } from '@rswim/domain-platform';
-import { Card, Money } from '@rswim/ui';
+import {
+  mySubscription,
+  standingOrderState,
+  trialTimeline,
+  vatRateFor,
+} from '@rswim/domain-platform';
+import { Card } from '@rswim/ui';
 import { AppShell } from '@/components/app-shell';
 import { AquaHero, SignupSteps } from '@/components/aqua-hero';
 import { ActionForm, SubmitButton } from '@/components/form';
@@ -13,7 +18,7 @@ import { dmy, todayIL } from '@/lib/options';
 import { startCardAction } from '../actions';
 import { StandingOrderBox } from '../manage';
 import { icons } from '@/components/icons';
-import { agorot } from '@rswim/money';
+import { PlanPrice } from '@/components/plan-price';
 
 /**
  * Sign-up's last step: the owner saves the card the subscription is paid with after the trial (not charged now).
@@ -40,6 +45,7 @@ export default async function CardStepPage({
     ? new Date(Date.parse(`${s.sub.trialEndsOn}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
     : null;
   const saved = card === 'saved' || !!s.sub.cardLast4;
+  const vat = vatRateFor({ vatIncluded: s.sub.extras.includes('vat_included') }, s.plan);
   // While the plan has a Morning standing-order link, sign-up ends with that link instead of a card.
   const order = standingOrderState({
     planCode: s.sub.planCode,
@@ -68,6 +74,7 @@ export default async function CardStepPage({
                 days={s.plan.trialDays}
                 timeline={timeline}
                 priceAgorot={s.plan.priceAgorot}
+                vatBasisPoints={vat}
                 locale={locale}
               />
             </Card>
@@ -115,7 +122,13 @@ export default async function CardStepPage({
               ) : null}
               <p data-testid="card-step-plan">
                 {t('setup.plan', { plan: locale === 'en' ? s.plan.nameEn : s.plan.nameHe })}{' '}
-                <Money agorot={agorot(s.plan.priceAgorot)} locale={locale} /> {t('setup.perMonth')}{' '}
+                <PlanPrice
+                  priceAgorot={s.plan.priceAgorot}
+                  vatBasisPoints={vat}
+                  locale={locale}
+                  total
+                />{' '}
+                {t('setup.perMonth')}{' '}
                 <Link href={planHref} className="text-sm underline">
                   {t('setup.changePlan')}
                 </Link>
@@ -126,6 +139,7 @@ export default async function CardStepPage({
                   days={s.plan.trialDays}
                   timeline={timeline}
                   priceAgorot={s.plan.priceAgorot}
+                  vatBasisPoints={vat}
                   locale={locale}
                 />
               ) : null}

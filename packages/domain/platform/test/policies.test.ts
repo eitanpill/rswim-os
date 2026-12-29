@@ -14,6 +14,8 @@ import {
   dnsVerified,
   featureEnabled,
   invoiceFor,
+  vatOf,
+  vatRateFor,
   lastDayOnCancel,
   prorate,
   retryDue,
@@ -195,6 +197,7 @@ describe('billing', () => {
     expect(invoiceFor(sub(), starter, P)).toEqual({
       bill: true,
       amountAgorot: 14900,
+      vatAgorot: 0,
       planCode: 'starter',
       coversFrom: P,
     });
@@ -225,6 +228,7 @@ describe('billing', () => {
     expect(invoiceFor(sub(), starter, '2026-11-01', '2026-11-16')).toEqual({
       bill: true,
       amountAgorot: 7450,
+      vatAgorot: 0,
       planCode: 'starter',
       coversFrom: '2026-11-16',
     });
@@ -238,6 +242,32 @@ describe('billing', () => {
       reason: 'cancelled',
     });
     expect(invoiceFor(sub({ cancelsOn: '2026-11-30' }), starter, '2026-11-01').bill).toBe(true);
+  });
+
+  it('adds VAT to a plan priced before it, unless the school keeps a price with VAT included', () => {
+    const P = '2026-11-01';
+    const beforeVat = { ...starter, priceAgorot: 19900, vatBasisPoints: 1800 };
+    expect(vatOf(19900, 1800)).toBe(3582);
+    expect(vatOf(7450, 1800)).toBe(1341);
+    expect(invoiceFor(sub(), beforeVat, P)).toEqual({
+      bill: true,
+      amountAgorot: 23482,
+      vatAgorot: 3582,
+      planCode: 'starter',
+      coversFrom: P,
+    });
+    // A prorated month gets VAT on what it covers: 15 of 30 days is 9950, plus 1791.
+    expect(invoiceFor(sub(), beforeVat, P, '2026-11-16')).toMatchObject({
+      amountAgorot: 11741,
+      vatAgorot: 1791,
+    });
+    expect(invoiceFor(sub({ vatIncluded: true }), beforeVat, P)).toMatchObject({
+      amountAgorot: 19900,
+      vatAgorot: 0,
+    });
+    expect(vatRateFor(null, beforeVat)).toBe(1800);
+    expect(vatRateFor({ vatIncluded: true }, beforeVat)).toBe(0);
+    expect(vatRateFor({}, starter)).toBe(0);
   });
 
   it('retries a declined invoice every few days, up to the plan’s attempts', () => {

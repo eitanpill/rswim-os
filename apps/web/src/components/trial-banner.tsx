@@ -1,10 +1,9 @@
 import Link from 'next/link';
 import { getTranslations, getLocale } from 'next-intl/server';
-import { agorot } from '@rswim/money';
 import { trialTimeline } from '@rswim/domain-platform';
-import { Money } from '@rswim/ui';
 import { inNativeApp } from '@/lib/native-app-server';
 import { dmy, todayIL } from '@/lib/options';
+import { PlanPrice } from '@/components/plan-price';
 
 /**
  * The trial on every office screen: the free days left and, in the reminder days before the first charge, a bright
@@ -15,6 +14,7 @@ export async function TrialBanner({
   trialDays,
   reminderDays,
   priceAgorot,
+  vatBasisPoints = 0,
   hasCard,
   isOwner,
   planHref,
@@ -24,6 +24,8 @@ export async function TrialBanner({
   trialDays: number;
   reminderDays: number;
   priceAgorot: number | null;
+  /** The VAT added on top of the price; 0 = it includes VAT. */
+  vatBasisPoints?: number;
   hasCard: boolean;
   isOwner: boolean;
   planHref: string;
@@ -61,7 +63,12 @@ export async function TrialBanner({
             ) : hasCard && priceAgorot !== null ? (
               <>
                 {t('reminderCharge', { date: dmy(tl.firstChargeOn) })}{' '}
-                <Money agorot={agorot(priceAgorot)} locale={locale} />.
+                <PlanPrice
+                  priceAgorot={priceAgorot}
+                  vatBasisPoints={vatBasisPoints}
+                  locale={locale}
+                />
+                .
               </>
             ) : (
               t('reminderNoCard', { date: dmy(tl.firstChargeOn) })

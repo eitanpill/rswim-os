@@ -21,6 +21,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           trialDays={account.trialDays}
           reminderDays={account.trialReminderDays}
           priceAgorot={account.priceAgorot}
+          vatBasisPoints={account.vatBasisPoints}
           hasCard={account.hasCard}
           standingOrderMode={account.standingOrderMode}
           isOwner={session.role === 'owner'}
