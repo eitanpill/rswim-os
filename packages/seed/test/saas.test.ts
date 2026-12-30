@@ -39,6 +39,7 @@ import {
   myPlanPage,
   onboardingStatus,
   provisionSchool,
+  listSchoolOwners,
   listSchoolSetups,
   requestBilling,
   reviewTemplate,
@@ -475,6 +476,11 @@ describe('platform billing', () => {
       payments: 'todo',
     });
     expect(await code(owner((tx) => listSchoolSetups(tx)))).toBe('common.errors.forbidden');
+    // Who opened it: the owner's account, shown on the console beside the school.
+    const opener = (await admin((tx) => listSchoolOwners(tx))).get(orgId);
+    expect(opener?.email).toBe(setup?.ownerEmail);
+    expect(opener?.signedUpAt).toBeInstanceOf(Date);
+    expect(await code(owner((tx) => listSchoolOwners(tx)))).toBe('common.errors.forbidden');
   });
 
   it('turns an option kept for one business (the GHL bridge) on and off for that school alone', async () => {

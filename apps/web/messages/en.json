@@ -1157,6 +1157,18 @@
           "i7": "Which WhatsApp number you talk to parents from",
           "i8": "When you want parents to start using the app"
         }
+      },
+      "owner": {
+        "title": "Opened by:",
+        "none": "No owner on record",
+        "noName": "(no name)",
+        "more": "and {count} more owners",
+        "noPhone": "No phone",
+        "signedUp": "Signed up {date}",
+        "confirmed": "Email confirmed",
+        "notConfirmed": "Email not confirmed yet",
+        "lastSeen": "Last sign-in {date}",
+        "neverSeen": "Never signed in"
       }
     },
     "review": {

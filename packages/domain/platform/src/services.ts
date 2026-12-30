@@ -1082,6 +1082,43 @@ export async function listSchoolSetups(tx: Tx) {
   );
 }
 
+/** Who opened a school, for the platform console: the first owner who is not a platform admin on a support visit. */
+export interface SchoolOwner {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  signedUpAt: Date;
+  emailConfirmedAt: Date | null;
+  lastSignInAt: Date | null;
+  /** How many owners the school has (the visiting admin not counted). */
+  owners: number;
+}
+
+/** Each school's owner for the platform console (platform admins only), keyed by organization. */
+export async function listSchoolOwners(tx: Tx): Promise<Map<string, SchoolOwner>> {
+  const list = await rows<Record<string, unknown>>(
+    tx,
+    sql`select * from public.platform_school_owners()`,
+  );
+  const at = (v: unknown) => (v ? new Date(v as string | Date) : null);
+  return new Map(
+    list.map((r) => [
+      r.organization_id as string,
+      {
+        userId: r.user_id as string,
+        name: (r.name as string | null) ?? null,
+        email: (r.email as string | null) ?? null,
+        phone: (r.phone as string | null) ?? null,
+        signedUpAt: new Date(r.signed_up_at as string | Date),
+        emailConfirmedAt: at(r.email_confirmed_at),
+        lastSignInAt: at(r.last_sign_in_at),
+        owners: Number(r.owners ?? 1),
+      },
+    ]),
+  );
+}
+
 export const SchoolUpdateInput = z.object({
   organizationId: z.uuid(),
   action: z.enum([

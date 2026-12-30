@@ -102,6 +102,10 @@ test('a new school signs up, sets up from templates, gets its domain and is bill
   await expect(page).toHaveURL(/\/platform$/);
   const school = page.getByTestId('school-galim');
   await expect(school.getByTestId('school-usage')).toContainText('1 בריכות');
+  // Who opened it, with the account's dates.
+  await expect(school.getByTestId('school-owner').getByTestId('owner-dates')).toContainText(
+    'נרשם/ה',
+  );
   await expect(school.getByTestId('school-status')).toHaveText('תקופת ניסיון');
   await open(school, 'ניהול');
   await school.getByRole('button', { name: 'סיום תקופת ניסיון' }).click();
