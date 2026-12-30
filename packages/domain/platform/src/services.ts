@@ -1110,7 +1110,7 @@ export async function listSchoolOwners(tx: Tx): Promise<Map<string, SchoolOwner>
         name: (r.name as string | null) ?? null,
         email: (r.email as string | null) ?? null,
         phone: (r.phone as string | null) ?? null,
-        signedUpAt: at(r.signed_up_at)!,
+        signedUpAt: new Date(r.signed_up_at as string | Date),
         emailConfirmedAt: at(r.email_confirmed_at),
         lastSignInAt: at(r.last_sign_in_at),
         owners: Number(r.owners ?? 1),
