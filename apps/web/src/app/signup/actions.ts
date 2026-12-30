@@ -51,7 +51,10 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
     const { data, error } = await supabase.auth.signUp({
       email: input.email,
       password: input.password,
-      options: { data: { full_name: input.name }, emailRedirectTo: await confirmUrl() },
+      options: {
+        data: { full_name: input.name, contact_phone: input.phone },
+        emailRedirectTo: await confirmUrl(),
+      },
     });
     if (error) {
       // A second try inside the minute between two emails: the first link is on its way, so the answer is the screen
@@ -81,7 +84,7 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
   }
   const { rows } = await db().execute<{ id: string }>(
     sql`insert into auth.users (email, raw_user_meta_data)
-        values (${input.email}, ${JSON.stringify({ full_name: input.name })}::jsonb)
+        values (${input.email}, ${JSON.stringify({ full_name: input.name, contact_phone: input.phone })}::jsonb)
         on conflict (email) do nothing returning id`,
   );
   const id = rows[0]?.id;

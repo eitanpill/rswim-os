@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { agorot } from '@rswim/money';
-import { listPlans, trialPreview } from '@rswim/domain-platform';
+import { listPlans, myContactPhone, trialPreview } from '@rswim/domain-platform';
 import { Card, Money } from '@rswim/ui';
 import { AppShell } from '@/components/app-shell';
 import { AquaHero, SignupSteps } from '@/components/aqua-hero';
@@ -22,7 +22,10 @@ export default async function OnboardingPage() {
   const t = await getTranslations('platform.signup');
   const tEnum = await getTranslations('enums');
   const locale = (await getLocale()) === 'en' ? 'en' : 'he';
-  const plans = await withSignedIn((tx) => listPlans(tx));
+  const { plans, contactPhone } = await withSignedIn(async (tx) => ({
+    plans: await listPlans(tx),
+    contactPhone: await myContactPhone(tx),
+  }));
   // Every plan has the same trial today; the promise shows the first plan's, with each plan's price on its card.
   const first = plans[0];
   const preview = first ? trialPreview(todayIL(), first.trialDays, first.trialReminderDays) : null;
@@ -38,6 +41,18 @@ export default async function OnboardingPage() {
         <ActionForm action={createSchoolAction} testId="create-school">
           <Field name="name" label={t('name')} placeholder={t('namePlaceholder')} />
           <Field name="slug" label={t('slug')} hint={t('slugHint')} dir="ltr" placeholder="galim" />
+          {contactPhone ? null : (
+            <Field
+              name="ownerPhone"
+              label={t('ownerPhone')}
+              hint={t('ownerPhoneHint')}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              dir="ltr"
+              required
+            />
+          )}
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium">{t('vertical')}</legend>
             <div className="grid gap-3 md:grid-cols-2">

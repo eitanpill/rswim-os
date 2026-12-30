@@ -4,10 +4,18 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { asUser } from '@rswim/db';
 import { ACCOUNT_PERSONAS } from '@rswim/db/personas';
-import { createSchool, CreateSchoolInput, provisionSchool } from '@rswim/domain-platform';
+import { getTranslations } from 'next-intl/server';
+import { toE164IL } from '@rswim/contracts';
+import {
+  createSchool,
+  CreateSchoolInput,
+  myContactPhone,
+  provisionSchool,
+  setMyContactPhone,
+} from '@rswim/domain-platform';
 import { DEV_COOKIE, devCookieValue, signupCookieValue, signupUserId } from '@/lib/auth/dev';
 import { getSession } from '@/lib/auth/session';
-import { db, router } from '@/lib/db';
+import { db, router, withSignedIn } from '@/lib/db';
 import type { FormState } from '@/lib/form-state';
 import { runForm } from '@/lib/forms';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -19,10 +27,26 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 export async function createSchoolAction(_: FormState, fd: FormData): Promise<FormState> {
   let orgId = '';
   const vertical = fd.get('vertical') === 'freediving' ? 'freediving' : 'swim';
+  // Whoever opens a school leaves a phone (Pit 2026-12-30): sign-up asks it; an account without one gives it here.
+  let ownerPhone: string | null = null;
+  if (!(await withSignedIn((tx) => myContactPhone(tx)))) {
+    ownerPhone = toE164IL(String(fd.get('ownerPhone') ?? ''));
+    if (!ownerPhone) {
+      const t = await getTranslations();
+      return {
+        ok: false,
+        errors: { ownerPhone: t('platform.signup.errors.ownerPhone') },
+        message: t('forms.fixErrors'),
+      };
+    }
+  }
   const state = await runForm(
     fd,
     CreateSchoolInput,
-    async (tx, _ctx, input) => (orgId = await createSchool(tx, input)),
+    async (tx, _ctx, input) => {
+      if (ownerPhone) await setMyContactPhone(tx, ownerPhone);
+      return (orgId = await createSchool(tx, input));
+    },
     { scope: 'user' },
   );
   if (!state.ok) return state;

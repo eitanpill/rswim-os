@@ -119,6 +119,9 @@ export async function resetNewcomer(): Promise<void> {
       `delete from organizations where id in (select organization_id from memberships where user_id = $1)`,
       [ACCOUNT_PERSONAS.newcomer.userId],
     );
+    await client.query(`delete from owner_contacts where user_id = $1`, [
+      ACCOUNT_PERSONAS.newcomer.userId,
+    ]);
   } finally {
     await client.end();
   }
