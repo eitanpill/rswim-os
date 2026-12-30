@@ -23,8 +23,10 @@ create table if not exists auth.users (
   phone_confirmed_at timestamptz default now(),
   raw_app_meta_data jsonb not null default '{}'::jsonb,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  last_sign_in_at timestamptz
 );
+alter table auth.users add column if not exists last_sign_in_at timestamptz;
 grant usage on schema auth to authenticated, service_role, supabase_auth_admin;
 grant select on auth.users to supabase_auth_admin;
 

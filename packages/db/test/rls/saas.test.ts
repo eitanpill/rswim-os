@@ -309,6 +309,55 @@ describe('what a school may change about itself', () => {
 });
 
 describe('the platform console', () => {
+  it('shows who opened each school, never the admin who is inside it on a support visit', async () => {
+    await t.pool.query(
+      `update auth.users set raw_user_meta_data = '{"full_name":"בעלים לדוגמה"}', phone = '+972500000123'
+       where id = $1`,
+      [A.users.owner],
+    );
+    // An open support visit: the admin holds an owner membership in school B for the visit only.
+    await t.pool.query(
+      `insert into memberships (organization_id, user_id, role, status) values ($1, $2, 'owner', 'active')`,
+      [B.orgId, platformAdmin],
+    );
+    await t.pool.query(
+      `insert into platform_support_sessions (user_id, organization_id, added_membership) values ($1, $2, true)`,
+      [platformAdmin, B.orgId],
+    );
+    try {
+      await as(platformAdmin, null, async (run) => {
+        const rows = await run<{
+          organization_id: string;
+          user_id: string;
+          name: string | null;
+          email: string;
+          phone: string | null;
+          owners: string;
+        }>(
+          `select organization_id, user_id, name, email, phone, owners from public.platform_school_owners()`,
+        );
+        expect(rows.find((r) => r.organization_id === A.orgId)).toMatchObject({
+          user_id: A.users.owner,
+          name: 'בעלים לדוגמה',
+          phone: '+972500000123',
+          owners: '1',
+        });
+        const b = rows.find((r) => r.organization_id === B.orgId);
+        expect(b?.user_id).toBe(B.users.owner);
+        expect(b?.owners).toBe('1');
+        expect(rows.some((r) => r.user_id === platformAdmin)).toBe(false);
+      });
+    } finally {
+      await t.pool.query(`delete from platform_support_sessions where user_id = $1`, [
+        platformAdmin,
+      ]);
+      await t.pool.query(`delete from memberships where user_id = $1 and organization_id = $2`, [
+        platformAdmin,
+        B.orgId,
+      ]);
+    }
+  });
+
   it('lists schools and requests billing for platform admins only', async () => {
     await as(A.users.owner, A.orgId, async (run) => {
       expect(await pgCode(run(`select * from public.platform_schools()`))).toBe(
@@ -318,6 +367,9 @@ describe('the platform console', () => {
         'common.errors.forbidden',
       );
       expect(await pgCode(run(`select public.platform_request_billing('2026-11-01')`))).toBe(
+        'common.errors.forbidden',
+      );
+      expect(await pgCode(run(`select * from public.platform_school_owners()`))).toBe(
         'common.errors.forbidden',
       );
     });
