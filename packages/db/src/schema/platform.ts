@@ -126,3 +126,17 @@ export const salesCallRequests = pgTable(
     ),
   ],
 );
+
+/**
+ * The phone an owner gave when opening a school, for accounts whose sign-up kept none (migration 0129): one row per
+ * account, written only through `public.set_my_contact_phone`, read by the account itself and by platform admins.
+ */
+export const ownerContacts = pgTable(
+  'owner_contacts',
+  {
+    userId: uuid('user_id').primaryKey(),
+    phone: text('phone').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('owner_contacts_phone_check', sql`${t.phone} ~ '^\\+[1-9][0-9]{7,14}$'`)],
+);

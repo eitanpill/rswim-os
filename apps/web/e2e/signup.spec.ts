@@ -13,6 +13,7 @@ async function signUp(page: Page, name: string, email: string) {
   await expect(page).toHaveURL(/\/signup$/);
   const form = page.getByTestId('signup');
   await form.getByLabel('שם מלא').fill(name);
+  await form.getByLabel('טלפון נייד').fill('050-000-0001');
   await form.getByLabel('אימייל').fill(email);
   await form.getByLabel('סיסמה').fill('fake-password-1');
   await form.getByTestId('signup-terms').check();
@@ -130,11 +131,17 @@ test('sign-up refuses a taken email and a missing consent', async ({ page }) => 
 
   await page.goto('/signup');
   const form = page.getByTestId('signup');
-  await form.getByLabel('שם מלא').fill('רון שני');
+  await form.getByLabel('שם מלא').fill('רון');
+  await form.getByLabel('טלפון נייד').fill('123');
   await form.getByLabel('אימייל').fill(email);
   await form.getByLabel('סיסמה').fill('short');
   await form.getByRole('button', { name: 'פתיחת חשבון' }).click();
   await expect(form.getByTestId('signup-terms-error')).toBeVisible();
+  // A full name and a phone are required: the platform's team reaches the owner by them.
+  await expect(form).toContainText('כתבו שם פרטי ושם משפחה');
+  await expect(form).toContainText('מספר טלפון לא תקין');
+  await form.getByLabel('שם מלא').fill('רון שני');
+  await form.getByLabel('טלפון נייד').fill('050-000-0002');
   await form.getByLabel('סיסמה').fill('fake-password-1');
   await form.getByTestId('signup-terms').check();
   await form.getByRole('button', { name: 'פתיחת חשבון' }).click();

@@ -358,6 +358,40 @@ describe('the platform console', () => {
     }
   });
 
+  it('keeps the phone an owner gives, for the owner and the console only', async () => {
+    // B's owner signed up with a phone in the account's details; A's newcomer gives one when opening a school.
+    await t.pool.query(
+      `update auth.users set raw_user_meta_data = '{"full_name":"בעלים ב","contact_phone":"+972500000222"}'
+       where id = $1`,
+      [B.users.owner],
+    );
+    await as(B.users.owner, B.orgId, async (run) => {
+      expect(await run(`select public.my_contact_phone() p`)).toEqual([{ p: '+972500000222' }]);
+    });
+    await as(newcomer, null, async (run) => {
+      expect(await run(`select public.my_contact_phone() p`)).toEqual([{ p: null }]);
+      await run(`select public.set_my_contact_phone('+972500000333')`);
+      expect(await run(`select public.my_contact_phone() p`)).toEqual([{ p: '+972500000333' }]);
+      expect(await pgCode(run(`select public.set_my_contact_phone('not a phone')`))).toBe('23514');
+      expect(
+        await pgCode(
+          run(`insert into owner_contacts (user_id, phone) values ($1, '+972500000444')`, [
+            newcomer,
+          ]),
+        ),
+      ).toBe('42501');
+    });
+    await as(A.users.owner, A.orgId, async (run) => {
+      expect(await run(`select * from owner_contacts`)).toEqual([]);
+    });
+    await as(platformAdmin, null, async (run) => {
+      const rows = await run<{ organization_id: string; phone: string | null }>(
+        `select organization_id, phone from public.platform_school_owners()`,
+      );
+      expect(rows.find((r) => r.organization_id === B.orgId)?.phone).toBe('+972500000222');
+    });
+  });
+
   it('lists schools and requests billing for platform admins only', async () => {
     await as(A.users.owner, A.orgId, async (run) => {
       expect(await pgCode(run(`select * from public.platform_schools()`))).toBe(

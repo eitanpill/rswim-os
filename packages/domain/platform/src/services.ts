@@ -1082,6 +1082,20 @@ export async function listSchoolSetups(tx: Tx) {
   );
 }
 
+/** The signed-in account's phone for reaching it (its own, the one given on sign-up, or on opening a school). */
+export async function myContactPhone(tx: Tx): Promise<string | null> {
+  const [r] = await rows<{ phone: string | null }>(
+    tx,
+    sql`select public.my_contact_phone() as phone`,
+  );
+  return r?.phone ?? null;
+}
+
+/** Keeps the signed-in account's phone (E.164) for the platform's team to reach the school's owner. */
+export async function setMyContactPhone(tx: Tx, phone: string): Promise<void> {
+  await tx.execute(sql`select public.set_my_contact_phone(${phone})`);
+}
+
 /** Who opened a school, for the platform console: the first owner who is not a platform admin on a support visit. */
 export interface SchoolOwner {
   userId: string;

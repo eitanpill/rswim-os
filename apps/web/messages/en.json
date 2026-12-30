@@ -1057,7 +1057,12 @@
       "heroTitle": "Let's open your business",
       "heroSubtitle": "Two minutes of details and you're in.",
       "popular": "Most popular",
-      "steps": ["Account", "Business", "Plan and payment"]
+      "steps": ["Account", "Business", "Plan and payment"],
+      "ownerPhone": "Your phone",
+      "ownerPhoneHint": "So we can call you back and help with the setup",
+      "errors": {
+        "ownerPhone": "Invalid phone number"
+      }
     },
     "console": {
       "title": "Schools",
@@ -6903,6 +6908,8 @@
       "title": "Create an owner account",
       "subtitle": "Your account as the business owner. Next you pick the kind of business and a plan, and start a free one-month trial.",
       "name": "Full name",
+      "phone": "Mobile phone",
+      "phoneHint": "So we can call you back and help with the setup",
       "email": "Email",
       "password": "Password",
       "passwordHint": "At least 8 characters",
@@ -6920,7 +6927,9 @@
         "terms": "Please accept the terms",
         "taken": "An account with this email exists. Sign in instead",
         "failed": "Sign-up did not go through. Try again in a moment",
-        "notConfigured": "Sign-up is not open in this environment yet"
+        "notConfigured": "Sign-up is not open in this environment yet",
+        "fullName": "Write a first and a last name",
+        "phone": "Invalid phone number"
       },
       "resend": {
         "button": "Send me the link again",
