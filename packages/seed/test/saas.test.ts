@@ -522,26 +522,28 @@ describe('platform billing', () => {
   });
 
   it('bills a school that pays by hand without a card, never suspends it, and lets the admin mark the month paid', async () => {
-    const period = '2027-03-01';
+    // Far from the months the tests above bill by today's clock (a renewal two months after today was 2027-03 on
+    // 1 January 2027, and then this invoice was already paid).
+    const period = '2029-03-01';
     const update = (raw: Parameters<typeof updateSchool>[1]) =>
-      admin((tx) => updateSchool(tx, raw, '2027-03-02'));
+      admin((tx) => updateSchool(tx, raw, '2029-03-02'));
     await update({ organizationId: orgId, action: 'mandate', mandateId: '' });
     expect(await code(update({ organizationId: orgId, action: 'markPaid', period }))).toBe(
       'platform.errors.notManual',
     );
     await update({ organizationId: orgId, action: 'extra', extra: 'manual_billing', on: '1' });
     expect(
-      await system((tx) => billSchool(tx, ctx(), period, payments, '2027-03-01')),
+      await system((tx) => billSchool(tx, ctx(), period, payments, '2029-03-01')),
     ).toMatchObject({ billed: true, status: 'open', code: null });
-    expect(await system((tx) => invoicesToRetry(tx, '2027-03-20'))).toEqual([]);
-    expect(await system((tx) => subscriptionDailyStep(tx, ctx(), '2027-03-30'))).toMatchObject({
+    expect(await system((tx) => invoicesToRetry(tx, '2029-03-20'))).toEqual([]);
+    expect(await system((tx) => subscriptionDailyStep(tx, ctx(), '2029-03-30'))).toMatchObject({
       changed: false,
     });
     expect(await owner((tx) => accountState(tx))).toMatchObject({ locked: false });
     expect(
       await code(
         owner((tx) =>
-          updateSchool(tx, { organizationId: orgId, action: 'markPaid', period }, '2027-03-02'),
+          updateSchool(tx, { organizationId: orgId, action: 'markPaid', period }, '2029-03-02'),
         ),
       ),
     ).toBe('common.errors.forbidden');

@@ -125,11 +125,11 @@ export const commsWhatsAppTemplates = inngest.createFunction(
   },
 );
 
-/** Every half hour: Meta's decisions on templates that still wait come home, business by business. */
+/** Every hour: Meta's decisions on templates that still wait come home, business by business (Meta takes hours). */
 export const commsWhatsAppTemplateSync = inngest.createFunction(
   {
     id: 'comms-whatsapp-template-sync',
-    triggers: [{ cron: '*/30 * * * *' }],
+    triggers: [{ cron: '23 * * * *' }],
     concurrency: { limit: 1 },
   },
   async ({ step }) => {

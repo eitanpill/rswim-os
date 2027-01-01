@@ -241,7 +241,7 @@ Meta (`whatsapp-admin.ts`, worker functions in `functions/whatsapp.ts`).
   utility template (`metaTemplateDraft`): our variables numbered with an example each, the business's name written
   into the text, and a name that changes when the text does (`<key>_<locale>_<mark>`). A message named by hand is left
   alone; one that starts or ends with a variable, or is only a variable, is listed on the page instead of sent. A
-  template already at Meta under that name is adopted. Every 30 minutes the worker brings Meta's decisions home while
+  template already at Meta under that name is adopted. Every hour the worker brings Meta's decisions home while
   any template waits (`comms-whatsapp-template-sync`).
 - A template we sent is used only once Meta approved it (`metaTemplateUsable`); until then a message outside the
   24-hour window is blocked as before. A template named by hand counts as approved.
