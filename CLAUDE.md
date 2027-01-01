@@ -293,7 +293,7 @@ the phone app (coexistence) also gets the app's contacts and 180 days of chats o
 `whatsapp_app_contacts`, `whatsapp_history`, owner only, apart from the inbox), and what the owner sends from the phone
 app lands in the conversation. Going live (W10, `whatsapp-admin.ts`) is three steps on
 that page (a club's is `/dive/whatsapp`; one component, `components/whatsapp/view.tsx`), asked by the owner and done by the worker: a connection check that also subscribes the business's webhook at
-Meta, every message sent to Meta's review as a template (used only once approved; decisions synced every 30 minutes),
+Meta, every message sent to Meta's review as a template (used only once approved; decisions synced every hour),
 and a test message; with the fake, Meta is `FakeWhatsAppAdmin`. The bot's sign-up link is personal (`/i/<token>`, `lead-invite.ts`): the
 person signs in with the invited phone and enters the school at once (`openInviteFamily` + `claim_by_phone`). Existing families (W6) ask the
 bot to pay (a link for the open balance through the brain's `payment_link` level), for receipts, missing forms and
