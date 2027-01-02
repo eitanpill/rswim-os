@@ -69,6 +69,16 @@ export default async function SignupPage({
       <ActionForm action={signUpAction} testId="signup" keepValues>
         <Field name="name" label={t('name')} autoComplete="name" required />
         <Field
+          name="phone"
+          label={t('phone')}
+          hint={t('phoneHint')}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          dir="ltr"
+          required
+        />
+        <Field
           name="email"
           label={t('email')}
           type="email"

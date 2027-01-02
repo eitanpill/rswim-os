@@ -90,7 +90,15 @@ export async function orgsToDispatch(now: Date = new Date()): Promise<string[]> 
           and(eq(schema.broadcasts.status, 'scheduled'), lte(schema.broadcasts.scheduledFor, now)),
         )
     ).map((r) => r.id);
-    return [...new Set([...(await orgsWithDueMessages(tx, now)), ...broadcasting])];
+    return { due: await orgsWithDueMessages(tx, now), broadcasting };
+  }).then(async ({ due, broadcasting }) => {
+    // A school with messages due but no WhatsApp connected sends nothing: its messages stay queued (never dropped)
+    // until it connects, and it must not wake the dispatch every tick (each wake is two Inngest executions).
+    const sendable: string[] = [];
+    for (const orgId of due)
+      if (await withOrg(getDb(), orgId, async (tx) => (await messagingFor(tx, orgId)) !== null))
+        sendable.push(orgId);
+    return [...new Set([...sendable, ...broadcasting])];
   });
 }
 

@@ -902,7 +902,21 @@
       "idx": 128,
       "version": "7",
       "when": 1798478400000,
-      "tag": "0128_prices_before_vat",
+      "tag": "0128_school_owners",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1798564800000,
+      "tag": "0129_owner_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798651200000,
+      "tag": "0130_prices_before_vat",
       "breakpoints": true
     }
   ]

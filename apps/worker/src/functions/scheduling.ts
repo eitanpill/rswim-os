@@ -106,13 +106,14 @@ export const schedulingApplySubstitute = inngest.createFunction(
 );
 
 /**
- * Every ten minutes: open substitute requests whose wave timed out offer the next wave, or become unfilled for the
+ * Every fifteen minutes (a wave waits half an hour by default; every ten minutes cost 4,300 Inngest executions a month
+ * for nothing): open substitute requests whose wave timed out offer the next wave, or become unfilled for the
  * owner. Finding the tenants is cross-tenant plumbing; each step runs inside its tenant under RLS.
  */
 export const schedulingSubstituteWaves = inngest.createFunction(
   {
     id: 'scheduling-substitute-waves',
-    triggers: [{ cron: '*/10 * * * *' }],
+    triggers: [{ cron: '*/15 * * * *' }],
     concurrency: { limit: 1 },
   },
   async ({ step }) => {

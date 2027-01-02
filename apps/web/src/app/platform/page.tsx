@@ -4,6 +4,7 @@ import { agorot, formatILS } from '@rswim/money';
 import {
   listPlans,
   listSchools,
+  listSchoolOwners,
   listSchoolSetups,
   standingOrderState,
 } from '@rswim/domain-platform';
@@ -53,11 +54,12 @@ export default async function PlatformHome({
   const { support } = await searchParams;
   const tEnum = await getTranslations('enums');
   const locale = (await getLocale()) === 'en' ? 'en' : 'he';
-  const { schools, plans, setups } = await withSignedIn(
+  const { schools, plans, setups, owners } = await withSignedIn(
     async (tx) => ({
       schools: await listSchools(tx),
       plans: await listPlans(tx),
       setups: await listSchoolSetups(tx),
+      owners: await listSchoolOwners(tx),
     }),
     { platform: true },
   );
@@ -182,6 +184,67 @@ export default async function PlatformHome({
                     ) : null}
                   </div>
                 </div>
+                {(() => {
+                  const owner = owners.get(s.organizationId);
+                  if (!owner) {
+                    return (
+                      <p className="mt-2 text-sm text-ink-muted" data-testid="school-owner">
+                        {t('owner.none')}
+                      </p>
+                    );
+                  }
+                  return (
+                    <div
+                      className="mt-2 rounded-xl bg-brand-50 px-3 py-2 text-sm"
+                      data-testid="school-owner"
+                    >
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-ink-muted">{t('owner.title')}</span>
+                        <span className="font-semibold" data-testid="owner-name">
+                          {owner.name ?? t('owner.noName')}
+                        </span>
+                        {owner.owners > 1 ? (
+                          <span className="text-ink-muted">
+                            {t('owner.more', { count: owner.owners - 1 })}
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {owner.email ? (
+                          <a
+                            href={`mailto:${owner.email}`}
+                            className="font-medium text-brand-ink underline"
+                            dir="ltr"
+                            data-testid="owner-email"
+                          >
+                            {owner.email}
+                          </a>
+                        ) : null}
+                        {owner.phone ? (
+                          <a
+                            href={`tel:${owner.phone}`}
+                            className="font-medium text-brand-ink underline"
+                            dir="ltr"
+                            data-testid="owner-phone"
+                          >
+                            {owner.phone}
+                          </a>
+                        ) : (
+                          <span className="text-ink-muted">{t('owner.noPhone')}</span>
+                        )}
+                      </p>
+                      <p className="mt-1 text-ink-muted" data-testid="owner-dates">
+                        {t('owner.signedUp', { date: fullStamp(owner.signedUpAt) })}
+                        {' · '}
+                        {owner.emailConfirmedAt ? t('owner.confirmed') : t('owner.notConfirmed')}
+                        {' · '}
+                        {owner.lastSignInAt
+                          ? t('owner.lastSeen', { date: fullStamp(owner.lastSignInAt) })
+                          : t('owner.neverSeen')}
+                      </p>
+                    </div>
+                  );
+                })()}
                 <p className="mt-2 text-sm" data-testid="school-usage">
                   {t('usage', { students: s.students, staff: s.staff, venues: s.venues })}
                 </p>
@@ -495,6 +558,16 @@ const stamp = (d: Date) =>
     timeZone: 'Asia/Jerusalem',
     day: 'numeric',
     month: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+const fullStamp = (d: Date) =>
+  new Date(d).toLocaleString('he-IL', {
+    timeZone: 'Asia/Jerusalem',
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { schema } from '@rswim/db';
+import { and, eq, lte, schema } from '@rswim/db';
 import { asPlatform, withOrg } from '@rswim/db/service';
 import {
   applyClosureCredits,
@@ -309,12 +309,21 @@ export const billingPortalRequestSweep = inngest.createFunction(
     concurrency: { limit: 1 },
   },
   async ({ step }) => {
-    const orgIds = await step.run('find-orgs', () =>
-      asPlatform(getDb(), async (tx) =>
-        (await tx.select({ id: schema.organizations.id }).from(schema.organizations)).map(
-          (r) => r.id,
-        ),
-      ),
+    // A read, outside a step: only the schools with a request still pending after five minutes get a step, so an
+    // idle sweep costs one Inngest execution instead of one per school.
+    const cutoff = new Date(Date.now() - 5 * 60_000);
+    const orgIds = await asPlatform(getDb(), async (tx) =>
+      (
+        await tx
+          .selectDistinct({ id: schema.portalRequests.organizationId })
+          .from(schema.portalRequests)
+          .where(
+            and(
+              eq(schema.portalRequests.status, 'pending'),
+              lte(schema.portalRequests.requestedAt, cutoff),
+            ),
+          )
+      ).map((r) => r.id),
     );
     let decided = 0;
     for (const orgId of orgIds) {

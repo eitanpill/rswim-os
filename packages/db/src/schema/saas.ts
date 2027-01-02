@@ -88,7 +88,7 @@ export const plans = pgTable(
     standingOrderUrl: text('standing_order_url'),
     /**
      * The VAT added on top of `price_agorot`, in hundredths of a percent (1800 = 18%); 0 = the price includes VAT
-     * (migration 0128). Plan prices are before VAT since Pit 2026-12-29.
+     * (migration 0130). Plan prices are before VAT since Pit 2026-12-29.
      */
     vatBasisPoints: smallint('vat_basis_points').notNull().default(0),
     active: boolean('active').notNull().default(true),
@@ -183,7 +183,7 @@ export const platformInvoices = pgTable(
     amountAgorot: integer('amount_agorot').notNull(),
     /** The part of the amount for the assistant's packs bought the month before (migration 0124). */
     packsAgorot: integer('packs_agorot').notNull().default(0),
-    /** The VAT included in the amount (migration 0128); 0 for a school whose price includes VAT. */
+    /** The VAT included in the amount (migration 0130); 0 for a school whose price includes VAT. */
     vatAgorot: integer('vat_agorot').notNull().default(0),
     status: text('status').notNull().default('open'),
     attempts: smallint('attempts').notNull().default(0),

@@ -35,6 +35,8 @@ test('a new school signs up, sets up from templates, gets its domain and is bill
   const signup = page.getByTestId('create-school');
   await signup.getByLabel('שם העסק').fill('גלים (דמו)');
   await signup.getByLabel('מזהה קצר באנגלית').fill('galim');
+  // This account kept no phone on sign-up, so opening the school asks for one.
+  await signup.getByLabel('הטלפון שלך').fill('050-000-0042');
   await signup.getByTestId('plan-starter').click();
   await signup.getByRole('button', { name: 'פתיחת בית הספר' }).click();
   // The card step can wait: the platform admin sets a standing order below.
@@ -102,6 +104,11 @@ test('a new school signs up, sets up from templates, gets its domain and is bill
   await expect(page).toHaveURL(/\/platform$/);
   const school = page.getByTestId('school-galim');
   await expect(school.getByTestId('school-usage')).toContainText('1 בריכות');
+  // Who opened it, with the account's dates.
+  await expect(school.getByTestId('school-owner').getByTestId('owner-dates')).toContainText(
+    'נרשם/ה',
+  );
+  await expect(school.getByTestId('owner-phone')).toHaveText('+972500000042');
   await expect(school.getByTestId('school-status')).toHaveText('תקופת ניסיון');
   await open(school, 'ניהול');
   await school.getByRole('button', { name: 'סיום תקופת ניסיון' }).click();
