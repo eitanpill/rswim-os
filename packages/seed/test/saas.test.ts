@@ -558,6 +558,21 @@ describe('platform billing', () => {
     await update({ organizationId: orgId, action: 'extra', extra: 'manual_billing', on: '0' });
   });
 
+  it('opens no invoice for a school whose payment the platform arranges itself', async () => {
+    const period = '2029-05-01';
+    const update = (raw: Parameters<typeof updateSchool>[1]) =>
+      admin((tx) => updateSchool(tx, raw, '2029-05-01'));
+    await update({ organizationId: orgId, action: 'extra', extra: 'no_invoices', on: '1' });
+    expect(await system((tx) => billSchool(tx, ctx(), period, payments, period))).toEqual({
+      billed: false,
+      reason: 'noInvoices',
+    });
+    expect(
+      (await owner((tx) => myPlanPage(tx))).invoices.find((i) => i.period === period),
+    ).toBeUndefined();
+    await update({ organizationId: orgId, action: 'extra', extra: 'no_invoices', on: '0' });
+  });
+
   it('asks the owner for the Morning standing order of her plan, again after a plan change, and lets the admin confirm it', async () => {
     const update = (raw: Parameters<typeof updateSchool>[1]) =>
       admin((tx) => updateSchool(tx, raw, '2027-04-02'));
