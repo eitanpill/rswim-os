@@ -571,6 +571,8 @@ export async function billSchool(
     .from(platformInvoices)
     .where(eq(platformInvoices.period, period));
   if (!invoice) {
+    // The platform arranges payment with this school itself (option `no_invoices`): nothing is opened for it.
+    if (s.sub.extras.includes('no_invoices')) return { billed: false, reason: 'noInvoices' };
     // A plan paid by a Morning standing order is charged only on the 1st (Pit, 2026-12-18): the days between a
     // trial's end (or a renewal) and the next 1st are not billed, so our invoices match what Morning charges.
     if (opts.from && opts.from !== period && s.plan.standingOrderUrl) {

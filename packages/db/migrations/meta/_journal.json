@@ -918,6 +918,13 @@
       "when": 1798651200000,
       "tag": "0130_prices_before_vat",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798824000000,
+      "tag": "0131_no_platform_invoices",
+      "breakpoints": true
     }
   ]
 }

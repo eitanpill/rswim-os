@@ -21,7 +21,7 @@ export const PlanFeature = z.enum(PLAN_FEATURES);
  * Options the platform turns on for one business by hand, never part of a plan or offered to owners: the GHL bridge
  * (WhatsApp through the business's own GHL sub-account) is for one customer who already runs her number there.
  */
-export const ORG_EXTRAS = ['ghl_bridge', 'manual_billing', 'vat_included'] as const;
+export const ORG_EXTRAS = ['ghl_bridge', 'manual_billing', 'vat_included', 'no_invoices'] as const;
 export const OrgExtra = z.enum(ORG_EXTRAS);
 export type OrgExtra = z.infer<typeof OrgExtra>;
 /**
@@ -32,8 +32,14 @@ export type OrgExtra = z.infer<typeof OrgExtra>;
  * so the school is not suspended for want of a card; a platform admin marks each month paid on /platform.
  * `vat_included`: an exception for one school whose price stays VAT included. Plan prices are before VAT since Pit
  * 2026-12-29, and every other school pays its plan's price plus VAT (`plans.vat_basis_points`).
+ * `no_invoices`: the platform arranges payment with the school itself (Pit 2027-01-02, Reut): no monthly or trial-end
+ * invoice is opened for it, so it sees and owes nothing in the app. Invoices already open stay as they are.
  */
-export const OFFERED_EXTRAS: readonly OrgExtra[] = ['manual_billing', 'vat_included'];
+export const OFFERED_EXTRAS: readonly OrgExtra[] = [
+  'manual_billing',
+  'vat_included',
+  'no_invoices',
+];
 export type PlanFeature = z.infer<typeof PlanFeature>;
 
 /** What a plan limits; null in a plan = unlimited. */
