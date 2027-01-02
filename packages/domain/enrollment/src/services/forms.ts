@@ -173,6 +173,65 @@ export async function formsDueFor(
   return { due, current };
 }
 
+/**
+ * The families who attend (a child with an active or booked-trial seat) and still owe a form, for the families list's
+ * "missing forms" filter. One pass over the school: the same rule as a family's card (`formsDue`), read with three
+ * queries instead of one family at a time.
+ */
+export async function householdsOwingForms(tx: Tx): Promise<string[]> {
+  const date = await today(tx);
+  const [current, resolved, kids, submissions] = await Promise.all([
+    currentForms(tx, date),
+    resolvePolicyFor(tx, { date }),
+    tx.execute<{ id: string; household_id: string }>(
+      sql`select st.id, st.household_id from students st
+          where st.household_id in (
+            select st2.household_id from enrollments e join students st2 on st2.id = e.student_id
+            where e.status in ('trial_booked', 'active') and (e.ends_on is null or e.ends_on > app.today()))`,
+    ),
+    tx
+      .select({
+        householdId: formSubmissions.householdId,
+        formTemplateId: formSubmissions.formTemplateId,
+        studentId: formSubmissions.studentId,
+        acceptedAt: formSubmissions.acceptedAt,
+        kind: formTemplates.kind,
+        version: formTemplates.version,
+      })
+      .from(formSubmissions)
+      .innerJoin(formTemplates, eq(formTemplates.id, formSubmissions.formTemplateId)),
+  ]);
+  if (current.length === 0) return [];
+  const rules = enrollmentRulesFrom(resolved.rules);
+  const forms = current.map((f) => ({ id: f.id, kind: f.kind as FormKind, version: f.version }));
+  const students = new Map<string, string[]>();
+  for (const k of kids.rows)
+    students.set(k.household_id, [...(students.get(k.household_id) ?? []), k.id]);
+  const accepted = new Map<string, typeof submissions>();
+  for (const a of submissions)
+    accepted.set(a.householdId, [...(accepted.get(a.householdId) ?? []), a]);
+  return [...students.entries()]
+    .filter(
+      ([householdId, studentIds]) =>
+        formsDue(
+          {
+            current: forms,
+            acceptances: (accepted.get(householdId) ?? []).map((a) => ({
+              formTemplateId: a.formTemplateId,
+              kind: a.kind as FormKind,
+              version: a.version,
+              studentId: a.studentId,
+              acceptedOn: a.acceptedAt.toISOString().slice(0, 10),
+            })),
+            studentIds,
+            today: date,
+          },
+          rules,
+        ).length > 0,
+    )
+    .map(([householdId]) => householdId);
+}
+
 /** Forms a child still owes before taking a seat (the household's forms and the child's own). */
 export async function formsDueForStudent(tx: Tx, householdId: string, studentId: string) {
   const { due } = await formsDueFor(tx, householdId);

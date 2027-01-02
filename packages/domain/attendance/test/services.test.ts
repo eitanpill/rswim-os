@@ -17,6 +17,7 @@ import {
   convertTrial,
   createFormVersion,
   formsDueFor,
+  householdsOwingForms,
   publishFormVersion,
   recordTrialVerdict,
   sealOpenSubmissions,
@@ -1219,6 +1220,25 @@ describe('drawn signatures on the swim forms (0130)', () => {
     } finally {
       delete process.env.RSWIM_MASTER_KEY;
     }
+  });
+});
+
+describe('the families list\'s "missing forms" filter', () => {
+  it('lists the attending families who still owe a form, by the same rule as the family card', async () => {
+    const owing = await owner((tx) => householdsOwingForms(tx));
+    // h3 took a seat with the regulations and one health declaration of seven.
+    expect(owing).toContain(households.h3);
+    for (const id of owing) {
+      const { due } = await owner((tx) => formsDueFor(tx, id));
+      expect(due.length, id).toBeGreaterThan(0);
+    }
+    // A family with no seat is not listed, however many forms it owes.
+    const seated = await q(
+      `select distinct st.household_id from enrollments e join students st on st.id = e.student_id
+       where e.status in ('trial_booked', 'active')`,
+    );
+    const seatedIds = new Set(seated.map((r) => r.household_id as string));
+    expect(owing.every((id) => seatedIds.has(id))).toBe(true);
   });
 });
 

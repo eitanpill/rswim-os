@@ -2568,7 +2568,8 @@
     "filters": {
       "label": "Filter",
       "all": "Everyone",
-      "owes": "Owe money ({n})"
+      "owes": "Owe money ({n})",
+      "forms": "Missing forms ({n})"
     }
   },
   "people": {
