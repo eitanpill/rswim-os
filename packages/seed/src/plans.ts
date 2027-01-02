@@ -1,6 +1,6 @@
 /**
  * The plans a school can buy (docs/saas/DECISIONS.md, approved by Pit 2026-11-06). Prices are monthly, in agorot,
- * before VAT; limits are per school (null = unlimited). The demo seed and the production seed both write these rows,
+ * before VAT (`vatBasisPoints`, 18%, is added to what a school pays since Pit 2026-12-29); limits are per school (null = unlimited). The demo seed and the production seed both write these rows,
  * so the demo always shows the real offer. Every plan has the AI brain (SaaS stage 6), limited by `aiActions`, its
  * AI actions per month (`trialAiActions`, 300 since 2026-12-18, while on the free trial, which lasts `trialDays`: a month since 2026-12-18, Pit's launch offer); the parents' bot is `parent_bot` (every plan since 2026-12-18), the owner's chat assistant `copilot`.
  * The assistant has its own monthly limit where `copilotQuestions` (questions) and `copilotMicros` (what they may cost
@@ -24,6 +24,7 @@ export const PLAN_CATALOG = [
     aiActions: 300,
     trialAiActions: 300,
     trialDays: 30,
+    vatBasisPoints: 1800,
   },
   {
     code: 'growth',
@@ -43,6 +44,7 @@ export const PLAN_CATALOG = [
     aiActions: 2000,
     trialAiActions: 300,
     trialDays: 30,
+    vatBasisPoints: 1800,
   },
   {
     code: 'pro',
@@ -60,6 +62,7 @@ export const PLAN_CATALOG = [
     aiActions: 3000,
     trialAiActions: 300,
     trialDays: 30,
+    vatBasisPoints: 1800,
   },
 ] as const;
 
@@ -73,8 +76,8 @@ export async function upsertPlans(client: {
                           ai_monthly_actions, ai_trial_actions, trial_days,
                           copilot_monthly_questions, copilot_monthly_micros, copilot_pack_questions,
                           copilot_pack_micros, copilot_pack_price_agorot, copilot_pack_max,
-                          ai_pack_actions, ai_pack_price_agorot, ai_pack_max)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+                          ai_pack_actions, ai_pack_price_agorot, ai_pack_max, vat_basis_points)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
        on conflict (code) do update set name_he = excluded.name_he, name_en = excluded.name_en,
          price_agorot = excluded.price_agorot, max_students = excluded.max_students, max_staff = excluded.max_staff,
          max_venues = excluded.max_venues, features = excluded.features, sort_order = excluded.sort_order,
@@ -84,7 +87,7 @@ export async function upsertPlans(client: {
          copilot_pack_questions = excluded.copilot_pack_questions, copilot_pack_micros = excluded.copilot_pack_micros,
          copilot_pack_price_agorot = excluded.copilot_pack_price_agorot, copilot_pack_max = excluded.copilot_pack_max,
          ai_pack_actions = excluded.ai_pack_actions, ai_pack_price_agorot = excluded.ai_pack_price_agorot,
-         ai_pack_max = excluded.ai_pack_max`,
+         ai_pack_max = excluded.ai_pack_max, vat_basis_points = excluded.vat_basis_points`,
       [
         p.code,
         p.he,
@@ -107,6 +110,7 @@ export async function upsertPlans(client: {
         p.aiPack.actions,
         p.aiPack.priceAgorot,
         p.aiPack.max,
+        p.vatBasisPoints,
       ],
     );
   }

@@ -43,6 +43,7 @@ import {
   dnsVerified,
   featureEnabled,
   invoiceFor,
+  vatRateFor,
   normalizeHost,
   retryDue,
   onboardingChecklist,
@@ -96,6 +97,7 @@ export const planFacts = (p: typeof plans.$inferSelect): PlanFacts => ({
   graceDays: p.graceDays,
   retryEveryDays: p.retryEveryDays,
   maxChargeAttempts: p.maxChargeAttempts,
+  vatBasisPoints: p.vatBasisPoints,
 });
 
 export async function listPlans(tx: Tx) {
@@ -194,9 +196,14 @@ export async function myPlanPage(tx: Tx) {
     .from(platformInvoices)
     .orderBy(desc(platformInvoices.period))
     .limit(24);
+  const vatIncluded = !!s?.sub.extras.includes('vat_included');
   return {
     subscription: s?.sub ?? null,
     plan: s?.plan ?? null,
+    /** The VAT the school pays on top of its plan's price (0 = its price includes VAT), and whether it keeps the old
+     * price with VAT included on every plan. */
+    vatBasisPoints: s ? vatRateFor({ vatIncluded }, s.plan) : 0,
+    vatIncluded,
     usage: usageOf(usage, s ? planFacts(s.plan) : null),
     invoices,
     plans: await listPlans(tx),
@@ -212,6 +219,8 @@ export async function accountState(tx: Tx): Promise<{
   locked: boolean;
   /** The plan's monthly price, for the trial reminder. */
   priceAgorot: number | null;
+  /** The VAT added on top of that price (hundredths of a percent); 0 = the price includes VAT. */
+  vatBasisPoints: number;
   trialDays: number;
   trialReminderDays: number;
   /** The plan's standing-order link in Morning once the trial is over and the owner still has to open it. */
@@ -235,6 +244,7 @@ export async function accountState(tx: Tx): Promise<{
     status: (s?.sub.status as SubscriptionStatus | undefined) ?? null,
     trialEndsOn: s?.sub.trialEndsOn ?? null,
     priceAgorot: s?.plan.priceAgorot ?? null,
+    vatBasisPoints: s ? vatRateFor(subFacts(s.sub), s.plan) : 0,
     trialDays: s?.plan.trialDays ?? 0,
     trialReminderDays: s?.plan.trialReminderDays ?? 0,
     cancelsOn: s?.sub.cancelsOn ?? null,
@@ -496,6 +506,7 @@ export const subFacts = (s: typeof orgSubscriptions.$inferSelect): SubscriptionF
   mandateId: s.mandateId,
   pastDueSince: s.pastDueSince,
   cancelsOn: s.cancelsOn,
+  vatIncluded: s.extras.includes('vat_included'),
 });
 
 async function setSubscription(
@@ -575,6 +586,7 @@ export async function billSchool(
         coversFrom: due.coversFrom,
         planCode: due.planCode,
         amountAgorot: due.amountAgorot,
+        vatAgorot: due.vatAgorot,
       })
       .returning();
   }

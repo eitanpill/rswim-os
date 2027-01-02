@@ -186,7 +186,7 @@ export const formSubmissions = pgTable(
     /** Empty once sealed: the answers then live in enc_answers, under the org's forms key. */
     answers: jsonb('answers').notNull().default({}),
     encAnswers: bytea('enc_answers'),
-    /** The signer's full name as typed (0130; null on older and office-recorded acceptances). */
+    /** The signer's full name as typed (0132; null on older and office-recorded acceptances). */
     signerName: text('signer_name'),
     /** The drawn signature as strokes on the 600x200 pad (SignatureStrokes); null once sealed in enc_signature. */
     signature: jsonb('signature'),

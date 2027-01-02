@@ -26,6 +26,11 @@ export interface PlanFacts {
   /** A declined charge is retried every this many days, at most `maxChargeAttempts` attempts in all. */
   retryEveryDays: number;
   maxChargeAttempts: number;
+  /**
+   * The VAT added on top of the price, in hundredths of a percent (1800 = 18%); 0 or absent = the price already
+   * includes it. Plan prices are before VAT since Pit 2026-12-29.
+   */
+  vatBasisPoints?: number;
 }
 
 export interface SubscriptionFacts {
@@ -36,6 +41,8 @@ export interface SubscriptionFacts {
   pastDueSince: string | null;
   /** The last day served after the owner cancelled; null = renews. */
   cancelsOn: string | null;
+  /** The school keeps the price it signed up with, VAT included (option `vat_included`): no VAT is added. */
+  vatIncluded?: boolean;
 }
 
 export type Usage = Record<PlanLimit, number>;
@@ -180,6 +187,19 @@ const daysInMonth = (period: string) => {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 };
 
+/** The VAT on a sum before VAT, rounded to the agora. */
+export function vatOf(netAgorot: number, vatBasisPoints: number): number {
+  return Math.round((netAgorot * vatBasisPoints) / 10_000);
+}
+
+/** The VAT rate a school pays on top of its plan's price: none where its price already includes VAT. */
+export function vatRateFor(
+  sub: Pick<SubscriptionFacts, 'vatIncluded'> | null,
+  plan: Pick<PlanFacts, 'vatBasisPoints'>,
+): number {
+  return sub?.vatIncluded ? 0 : (plan.vatBasisPoints ?? 0);
+}
+
 /**
  * A month's price from `from` to the end of the month, rounded to the agora. From the 1st it is the full price.
  * Used for the first month after a trial and for a renewal mid-month.
@@ -201,7 +221,7 @@ export function invoiceFor(
   period: string,
   from: string = period,
 ):
-  | { bill: true; amountAgorot: number; planCode: string; coversFrom: string }
+  | { bill: true; amountAgorot: number; vatAgorot: number; planCode: string; coversFrom: string }
   | { bill: false; reason: string } {
   if (sub.status === 'trialing') return { bill: false, reason: 'trialing' };
   if (sub.status === 'suspended' || sub.status === 'cancelled') {
@@ -210,9 +230,14 @@ export function invoiceFor(
   if (sub.cancelsOn !== null && sub.cancelsOn < period) return { bill: false, reason: 'cancelled' };
   if (plan.priceAgorot === 0) return { bill: false, reason: 'free' };
   const coversFrom = billingPeriod(from) === period && from > period ? from : period;
+  const net = prorate(plan.priceAgorot, period, coversFrom);
+  // The amount charged includes the VAT, so the processor's own tax invoice splits it right (Cardcom's sums include
+  // VAT): a plan priced before VAT charges its price plus VAT.
+  const vatAgorot = vatOf(net, vatRateFor(sub, plan));
   return {
     bill: true,
-    amountAgorot: prorate(plan.priceAgorot, period, coversFrom),
+    amountAgorot: net + vatAgorot,
+    vatAgorot,
     planCode: plan.code,
     coversFrom,
   };

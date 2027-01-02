@@ -1085,7 +1085,7 @@ describe('sealed form answers (0106)', () => {
   });
 });
 
-describe('drawn signatures on the swim forms (0130)', () => {
+describe('drawn signatures on the swim forms (0132)', () => {
   const stroke = (n: number, y = 50) => Array.from({ length: n }, (_, i) => [10 + i * 5, y]);
   const drawing = JSON.stringify([stroke(6), stroke(5, 90)]);
 

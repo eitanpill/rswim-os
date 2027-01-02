@@ -916,7 +916,14 @@
       "idx": 130,
       "version": "7",
       "when": 1798651200000,
-      "tag": "0130_signed_swim_forms",
+      "tag": "0130_prices_before_vat",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798910400000,
+      "tag": "0132_signed_swim_forms",
       "breakpoints": true
     }
   ]

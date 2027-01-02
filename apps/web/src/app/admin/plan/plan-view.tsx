@@ -14,6 +14,7 @@ import { withSession } from '@/lib/db';
 import { dmy } from '@/lib/options';
 import { changePlanAction } from '@/app/billing/actions';
 import { CancelBox, CardBox, DetailsBox, StandingOrderBox } from '@/app/billing/manage';
+import { PlanPrice } from '@/components/plan-price';
 
 const STATUS_TONE = {
   trialing: 'neutral',
@@ -114,7 +115,13 @@ export async function PlanView({
                 </Badge>
               </div>
               <p className="text-ink-muted">
-                {t('price')} <Money agorot={agorot(page.plan.priceAgorot)} locale={locale} />
+                {t('price')}{' '}
+                <PlanPrice
+                  priceAgorot={page.plan.priceAgorot}
+                  vatBasisPoints={page.vatBasisPoints}
+                  locale={locale}
+                  total
+                />
               </p>
               {sub.status === 'trialing' && sub.trialEndsOn ? (
                 <p>{t('trialEnds', { date: dmy(sub.trialEndsOn) })}</p>
@@ -178,7 +185,12 @@ export async function PlanView({
             <Card className={p.code === page.plan?.code ? 'border-brand-500' : undefined}>
               <p className="text-lg font-semibold">{planName(p)}</p>
               <p>
-                <Money agorot={agorot(p.priceAgorot)} locale={locale} /> {t('perMonth')}
+                <PlanPrice
+                  priceAgorot={p.priceAgorot}
+                  vatBasisPoints={page.vatIncluded ? 0 : p.vatBasisPoints}
+                  locale={locale}
+                />{' '}
+                {t('perMonth')}
               </p>
               <ul className="mt-2 text-sm text-ink-muted">
                 {(['students', 'staff', 'venues'] as const).map((l) => {
