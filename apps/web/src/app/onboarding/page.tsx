@@ -1,8 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { agorot } from '@rswim/money';
 import { listPlans, myContactPhone, trialPreview } from '@rswim/domain-platform';
-import { Card, Money } from '@rswim/ui';
+import { Card } from '@rswim/ui';
 import { AppShell } from '@/components/app-shell';
 import { AquaHero, SignupSteps } from '@/components/aqua-hero';
 import { ActionForm, Field, SubmitButton } from '@/components/form';
@@ -12,6 +11,7 @@ import { withSignedIn } from '@/lib/db';
 import { todayIL } from '@/lib/options';
 import { createSchoolAction } from './actions';
 import { icons } from '@/components/icons';
+import { PlanPrice } from '@/components/plan-price';
 
 const VERTICAL_ICON = { swim: '🏊', freediving: '🤿' } as const;
 
@@ -112,7 +112,11 @@ export default async function OnboardingPage() {
                     <span className="font-semibold">{locale === 'en' ? p.nameEn : p.nameHe}</span>
                   </span>
                   <span className="text-2xl font-bold text-brand-ink">
-                    <Money agorot={agorot(p.priceAgorot)} locale={locale} />{' '}
+                    <PlanPrice
+                      priceAgorot={p.priceAgorot}
+                      vatBasisPoints={p.vatBasisPoints}
+                      locale={locale}
+                    />{' '}
                     <span className="text-sm font-normal text-ink-muted">{t('perMonth')}</span>
                   </span>
                   <span className="text-sm text-ink-muted">

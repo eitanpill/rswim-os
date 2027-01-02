@@ -1,8 +1,7 @@
 import { getTranslations } from 'next-intl/server';
-import { agorot } from '@rswim/money';
 import type { TrialTimeline } from '@rswim/domain-platform';
-import { Money } from '@rswim/ui';
 import { dmy } from '@/lib/options';
+import { PlanPrice } from '@/components/plan-price';
 
 /**
  * The free trial, said plainly before the owner commits: free days, the day of the reminder, the day of the first
@@ -12,12 +11,15 @@ export async function TrialPromise({
   days,
   timeline,
   priceAgorot,
+  vatBasisPoints = 0,
   locale,
 }: {
   days: number;
   timeline: TrialTimeline;
   /** null before a plan is chosen. */
   priceAgorot: number | null;
+  /** The VAT added on top of the price; 0 = it includes VAT. */
+  vatBasisPoints?: number;
   locale: 'he' | 'en';
 }) {
   const t = await getTranslations('platform.trial');
@@ -36,7 +38,9 @@ export async function TrialPromise({
           t('stepChargePlan')
         ) : (
           <>
-            {t('stepCharge')} <Money agorot={agorot(priceAgorot)} locale={locale} /> {t('perMonth')}
+            {t('stepCharge')}{' '}
+            <PlanPrice priceAgorot={priceAgorot} vatBasisPoints={vatBasisPoints} locale={locale} />{' '}
+            {t('perMonth')}
           </>
         ),
     },

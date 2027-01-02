@@ -1096,7 +1096,8 @@
       "extrasHint": "Not part of any plan; other owners never see them.",
       "extra": {
         "ghl_bridge": "WhatsApp through GHL",
-        "manual_billing": "Pays by hand (transfer, Bit or cheque)"
+        "manual_billing": "Pays by hand (transfer, Bit or cheque)",
+        "vat_included": "Price includes VAT (exception)"
       },
       "extraOn": "On",
       "extraOff": "Off",
@@ -1434,6 +1435,10 @@
       "title": "Call requests from the sales page ({count})",
       "hint": "Everyone who left a name and phone on the \"15-minute call\" page. Those who picked a time are also in the GHL calendar; call the rest.",
       "empty": "No requests yet."
+    },
+    "vat": {
+      "plus": "+ VAT",
+      "total": "total incl. VAT:"
     }
   },
   "calendar": {

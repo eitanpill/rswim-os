@@ -4,8 +4,8 @@ import { PRODUCT } from '@rswim/contracts';
  * Facts shared by the legal pages (/terms, /privacy, /dpa), so the three never disagree.
  * Drafts written 2026-12-03 for a lawyer's review; change a fact here once, and move LEGAL_UPDATED.
  */
-export const LEGAL_UPDATED_HE = 'עודכן לאחרונה: 28 בדצמבר 2026';
-export const LEGAL_UPDATED_EN = 'Last updated: December 28, 2026';
+export const LEGAL_UPDATED_HE = 'עודכן לאחרונה: 29 בדצמבר 2026';
+export const LEGAL_UPDATED_EN = 'Last updated: December 29, 2026';
 
 /**
  * Who runs the platform. Fill in the registered name, company or dealer number and address once they are known;
