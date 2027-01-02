@@ -34,13 +34,17 @@ describe('the app shell', () => {
   });
 
   it('opens the same link hosts on iPhone and Android', () => {
-    const hosts = ['app.aqua-swim.co.il', 'staging.aqua-swim.co.il', '*.aqua-swim.co.il'];
+    // Only hosts that serve our /.well-known files: a wildcard is checked against the bare aqua-swim.co.il,
+    // which is not this site, so Google Play reports it as a failing link.
+    const hosts = ['app.aqua-swim.co.il', 'staging.aqua-swim.co.il'];
     const ios = file('ios/App/App/App.entitlements');
     const android = file('android/app/src/main/AndroidManifest.xml');
     for (const h of hosts) {
       expect(ios).toContain(`applinks:${h}`);
       expect(android).toContain(`android:host="${h}"`);
     }
+    expect(ios).not.toContain('applinks:*.');
+    expect(android).not.toContain('android:host="*.');
   });
 
   it('explains every phone permission it asks for', () => {
