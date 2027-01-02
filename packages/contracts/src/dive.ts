@@ -4,6 +4,7 @@
  * passes, sales, the daily sea call, leads and staff certifications. Values here are shared by the database CHECKs,
  * the Zod inputs and the screens.
  */
+import { SIGNATURE_PAD } from './signature-pad';
 import { z } from 'zod';
 
 /** A school's kind of business. Swim schools and freediving clubs run on the same platform. */
@@ -227,7 +228,7 @@ export const DiveFormQuestions = z.array(DiveFormQuestion).max(40);
  * A drawn signature: strokes of points on a 600x200 pad. Stored as points, never as markup, and drawn back as SVG by
  * the app.
  */
-export const SIGNATURE_PAD = { width: 600, height: 200, maxPoints: 4000 } as const;
+export { SIGNATURE_PAD };
 export const SignatureStrokes = z
   .array(
     z

@@ -1,4 +1,4 @@
-import { SIGNATURE_PAD } from '@rswim/contracts';
+import { SIGNATURE_PAD } from '@rswim/contracts/signature-pad';
 
 /** A stored signature drawn back from its points (never from markup the browser sent). */
 export function SignatureImage({ strokes, label }: { strokes: number[][][]; label: string }) {

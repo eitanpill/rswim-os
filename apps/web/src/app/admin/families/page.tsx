@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { debtsDashboard } from '@rswim/domain-billing';
+import { householdsOwingForms } from '@rswim/domain-enrollment';
 import { countHouseholds, countWithoutWhatsAppOptIn, searchHouseholds } from '@rswim/domain-people';
 import { Avatar, buttonVariants, Card, cn, EmptyState, PageHeader } from '@rswim/ui';
 import { withSession } from '@/lib/db';
@@ -19,20 +20,26 @@ export default async function FamiliesPage({
 }) {
   const { q = '', page: asked, f } = await searchParams;
   const owes = f === 'owes';
+  const missingForms = f === 'forms';
+  const filtered = owes || missingForms;
   const page = pageFrom(asked);
   const t = await getTranslations('families');
-  const [rows, total, notOptedIn, debtors] = await withSession(async (tx, _ctx, session) => {
-    // The families who owe, for the "owes" filter and its count.
-    const ids = (await debtsDashboard(tx)).rows.map((r) => r.householdId);
-    const only = owes ? ids : undefined;
-    return [
-      await searchHouseholds(tx, q, PAGE_SIZE, (page - 1) * PAGE_SIZE, only),
-      await countHouseholds(tx, q, only),
-      // Only the owner decides that the families she has agree to WhatsApp service messages.
-      session.role === 'owner' ? await countWithoutWhatsAppOptIn(tx) : 0,
-      ids.length,
-    ] as const;
-  });
+  const [rows, total, notOptedIn, debtors, formsOwed] = await withSession(
+    async (tx, _ctx, session) => {
+      // The families who owe money, and those who attend and still owe a form, for the filters and their counts.
+      const ids = (await debtsDashboard(tx)).rows.map((r) => r.householdId);
+      const noForms = await householdsOwingForms(tx);
+      const only = owes ? ids : missingForms ? noForms : undefined;
+      return [
+        await searchHouseholds(tx, q, PAGE_SIZE, (page - 1) * PAGE_SIZE, only),
+        await countHouseholds(tx, q, only),
+        // Only the owner decides that the families she has agree to WhatsApp service messages.
+        session.role === 'owner' ? await countWithoutWhatsAppOptIn(tx) : 0,
+        ids.length,
+        noForms.length,
+      ] as const;
+    },
+  );
   const chip = (active: boolean) =>
     cn(
       'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium',
@@ -59,13 +66,17 @@ export default async function FamiliesPage({
           {t('search')}
         </label>
         <LiveSearch defaultValue={q} placeholder={t('searchPlaceholder')} icon={icons.search} />
-        {owes ? <input type="hidden" name="f" value="owes" /> : null}
+        {filtered ? <input type="hidden" name="f" value={f} /> : null}
         <button type="submit" className="sr-only">
           {t('search')}
         </button>
       </form>
       <nav className="mb-4 flex flex-wrap gap-2" aria-label={t('filters.label')}>
-        <Link href={withQ({})} className={chip(!owes)} aria-current={!owes ? 'page' : undefined}>
+        <Link
+          href={withQ({})}
+          className={chip(!filtered)}
+          aria-current={!filtered ? 'page' : undefined}
+        >
           {t('filters.all')}
         </Link>
         <Link
@@ -76,13 +87,21 @@ export default async function FamiliesPage({
         >
           {t('filters.owes', { n: debtors })}
         </Link>
+        <Link
+          href={withQ({ f: 'forms' })}
+          className={chip(missingForms)}
+          aria-current={missingForms ? 'page' : undefined}
+          data-testid="filter-forms"
+        >
+          {t('filters.forms', { n: formsOwed })}
+        </Link>
       </nav>
       {rows.length === 0 ? (
         <Card>
           <EmptyState
             icon={q ? icons.search : undefined}
             art={q ? undefined : '/illustrations/rubber-duck.webp'}
-            title={q || owes ? t('noMatch') : t('empty')}
+            title={q || filtered ? t('noMatch') : t('empty')}
           />
         </Card>
       ) : (
@@ -141,7 +160,7 @@ export default async function FamiliesPage({
         page={page}
         pageSize={PAGE_SIZE}
         total={total}
-        params={{ q, ...(owes ? { f: 'owes' } : {}) }}
+        params={{ q, ...(filtered && f ? { f } : {}) }}
       />
       {notOptedIn > 0 ? (
         <Card className="mt-4" data-testid="optin-all">

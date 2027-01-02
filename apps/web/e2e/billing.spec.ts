@@ -65,6 +65,11 @@ test('the families list searches as you type and filters to those who owe', asyn
   await page.getByTestId('filter-owes').click();
   await expect(page).toHaveURL(/f=owes/);
   await expect(page.getByRole('link', { name: /משפחת אדלר/ }).first()).toBeVisible();
+
+  // Families who attend and still owe a form (the demo seed leaves some unsigned).
+  await page.getByTestId('filter-forms').click();
+  await expect(page).toHaveURL(/f=forms/);
+  await expect(page.getByTestId('filter-forms')).toHaveAttribute('aria-current', 'page');
 });
 
 test('the family card opens with WhatsApp, call and collect on top', async ({ page }) => {

@@ -8,11 +8,12 @@ import {
   FORM_CHANNELS,
   FORM_KINDS,
   PER_STUDENT_FORMS,
+  SignatureStrokes,
   requiredDate,
   requiredText,
   type FormKind,
 } from '@rswim/contracts';
-import { and, asc, desc, eq, isNotNull, isNull, lte, schema, sql, type Tx } from '@rswim/db';
+import { and, asc, desc, eq, isNotNull, isNull, lte, or, schema, sql, type Tx } from '@rswim/db';
 import {
   DomainError,
   emit,
@@ -172,11 +173,93 @@ export async function formsDueFor(
   return { due, current };
 }
 
+/**
+ * The families who attend (a child with an active or booked-trial seat) and still owe a form, for the families list's
+ * "missing forms" filter. One pass over the school: the same rule as a family's card (`formsDue`), read with three
+ * queries instead of one family at a time.
+ */
+export async function householdsOwingForms(tx: Tx): Promise<string[]> {
+  const date = await today(tx);
+  const [current, resolved, kids, submissions] = await Promise.all([
+    currentForms(tx, date),
+    resolvePolicyFor(tx, { date }),
+    tx.execute<{ id: string; household_id: string }>(
+      sql`select st.id, st.household_id from students st
+          where st.household_id in (
+            select st2.household_id from enrollments e join students st2 on st2.id = e.student_id
+            where e.status in ('trial_booked', 'active') and (e.ends_on is null or e.ends_on > app.today()))`,
+    ),
+    tx
+      .select({
+        householdId: formSubmissions.householdId,
+        formTemplateId: formSubmissions.formTemplateId,
+        studentId: formSubmissions.studentId,
+        acceptedAt: formSubmissions.acceptedAt,
+        kind: formTemplates.kind,
+        version: formTemplates.version,
+      })
+      .from(formSubmissions)
+      .innerJoin(formTemplates, eq(formTemplates.id, formSubmissions.formTemplateId)),
+  ]);
+  if (current.length === 0) return [];
+  const rules = enrollmentRulesFrom(resolved.rules);
+  const forms = current.map((f) => ({ id: f.id, kind: f.kind as FormKind, version: f.version }));
+  const students = new Map<string, string[]>();
+  for (const k of kids.rows)
+    students.set(k.household_id, [...(students.get(k.household_id) ?? []), k.id]);
+  const accepted = new Map<string, typeof submissions>();
+  for (const a of submissions)
+    accepted.set(a.householdId, [...(accepted.get(a.householdId) ?? []), a]);
+  return [...students.entries()]
+    .filter(
+      ([householdId, studentIds]) =>
+        formsDue(
+          {
+            current: forms,
+            acceptances: (accepted.get(householdId) ?? []).map((a) => ({
+              formTemplateId: a.formTemplateId,
+              kind: a.kind as FormKind,
+              version: a.version,
+              studentId: a.studentId,
+              acceptedOn: a.acceptedAt.toISOString().slice(0, 10),
+            })),
+            studentIds,
+            today: date,
+          },
+          rules,
+        ).length > 0,
+    )
+    .map(([householdId]) => householdId);
+}
+
 /** Forms a child still owes before taking a seat (the household's forms and the child's own). */
 export async function formsDueForStudent(tx: Tx, householdId: string, studentId: string) {
   const { due } = await formsDueFor(tx, householdId);
   return due.filter((d) => d.studentId === null || d.studentId === studentId);
 }
+
+const blank = (v: unknown) => (v === '' || v === null ? undefined : v);
+
+/** The pad posts its strokes as JSON text; anything that is not JSON fails as a missing signature. */
+const strokesFrom = (v: unknown) => {
+  const b = blank(v);
+  if (typeof b !== 'string') return b;
+  try {
+    return JSON.parse(b) as unknown;
+  } catch {
+    return 'invalid';
+  }
+};
+
+const SignerName = z
+  .string({ error: 'enrollment.errors.signerName' })
+  .trim()
+  .min(2, 'enrollment.errors.signerName')
+  .max(120, 'enrollment.errors.signerName');
+const Signature = z
+  .unknown()
+  .refine((v) => Array.isArray(v), 'enrollment.errors.signatureMissing')
+  .pipe(SignatureStrokes);
 
 export const SubmissionInput = z.object({
   formTemplateId: z.uuid(),
@@ -185,8 +268,24 @@ export const SubmissionInput = z.object({
   guardianId: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable()).default(null),
   answers: z.record(z.string(), z.boolean()).default({}),
   channel: z.enum(FORM_CHANNELS).default('parent_portal'),
+  /** The signer's full name and drawn signature: required from families (PortalSubmissionInput), optional for the
+   * office, which may record a paper or phone acceptance, or let the parent sign on its tablet. */
+  signerName: z.preprocess(blank, SignerName.optional()),
+  signature: z.preprocess(strokesFrom, Signature.optional()),
 });
 export type SubmissionInput = z.input<typeof SubmissionInput>;
+
+/** What a family posts from the portal: the same, always with the signer's name, a drawn signature and "I agree". */
+export const PortalSubmissionInput = SubmissionInput.omit({
+  channel: true,
+  guardianId: true,
+  signerName: true,
+  signature: true,
+}).extend({
+  signerName: z.preprocess(blank, SignerName),
+  signature: z.preprocess(strokesFrom, Signature),
+  agree: z.literal('on', { error: 'enrollment.errors.mustAgree' }),
+});
 
 export const textHash = (body: string) => createHash('sha256').update(body, 'utf8').digest('hex');
 
@@ -212,6 +311,8 @@ export async function submitForm(
   if (questions.some((q) => input.answers[q.code] === undefined)) {
     throw new DomainError('enrollment.errors.answerAll');
   }
+  // A drawing always comes with the name of whoever drew it.
+  if (input.signature && !input.signerName) throw new DomainError('enrollment.errors.signerName');
   // The answers are stored sealed under the school's forms key; without RSWIM_MASTER_KEY they wait for the nightly
   // job (sealOpenSubmissions) in the clear.
   const submissionId = crypto.randomUUID();
@@ -227,6 +328,10 @@ export async function submitForm(
       guardianId: input.guardianId,
       answers: input.answers,
       encAnswers: key ? sealJson(key, input.answers, answersAt(submissionId)) : null,
+      signerName: input.signerName ?? null,
+      signature: input.signature ?? null,
+      encSignature:
+        key && input.signature ? sealJson(key, input.signature, signatureAt(submissionId)) : null,
       textHash: textHash(form.body),
       channel: input.channel,
       recordedBy: ctx.userId,
@@ -243,6 +348,7 @@ export async function submitForm(
       version: form.version,
       householdId: input.householdId,
       studentId: perStudent ? input.studentId : null,
+      signed: Boolean(input.signature),
       // A "yes" to a health question is a limitation the office should look at.
       flagged: Object.values(input.answers).some(Boolean),
     },
@@ -256,6 +362,13 @@ const answersAt = (rowId: string) => ({
   column: 'enc_answers',
   rowId,
 });
+const signatureAt = (rowId: string) => ({
+  table: 'form_submissions',
+  column: 'enc_signature',
+  rowId,
+});
+
+type Strokes = number[][][];
 
 /** A household's signed forms, newest first, with the answers opened. */
 export async function submissionsOfHousehold(tx: Tx, orgId: string, householdId: string) {
@@ -268,6 +381,8 @@ export async function submissionsOfHousehold(tx: Tx, orgId: string, householdId:
       channel: formSubmissions.channel,
       answers: formSubmissions.answers,
       encAnswers: formSubmissions.encAnswers,
+      signerName: formSubmissions.signerName,
+      signed: sql<boolean>`(${formSubmissions.signature} is not null or ${formSubmissions.encSignature} is not null)`,
       kind: formTemplates.kind,
       version: formTemplates.version,
       title: formTemplates.title,
@@ -287,14 +402,71 @@ export async function submissionsOfHousehold(tx: Tx, orgId: string, householdId:
 }
 
 /**
+ * One signed form as it was signed: the exact text and questions of the version, the answers, who signed, the drawn
+ * signature and the text's hash, with the answers and the drawing opened. Row security decides who may read it (the
+ * family and the office); null when it is not theirs or does not exist.
+ */
+export async function signedCopy(tx: Tx, orgId: string, submissionId: string) {
+  const [row] = await tx
+    .select({
+      id: formSubmissions.id,
+      householdId: formSubmissions.householdId,
+      studentId: formSubmissions.studentId,
+      acceptedAt: formSubmissions.acceptedAt,
+      channel: formSubmissions.channel,
+      answers: formSubmissions.answers,
+      encAnswers: formSubmissions.encAnswers,
+      signerName: formSubmissions.signerName,
+      signature: formSubmissions.signature,
+      encSignature: formSubmissions.encSignature,
+      textHash: formSubmissions.textHash,
+      kind: formTemplates.kind,
+      version: formTemplates.version,
+      title: formTemplates.title,
+      body: formTemplates.body,
+      questions: formTemplates.questions,
+    })
+    .from(formSubmissions)
+    .innerJoin(formTemplates, eq(formTemplates.id, formSubmissions.formTemplateId))
+    .where(eq(formSubmissions.id, submissionId));
+  if (!row) return null;
+  const { encAnswers, encSignature, ...rest } = row;
+  const key = encAnswers || encSignature ? await formsKey(tx, orgId) : null;
+  return {
+    ...rest,
+    questions: rest.questions as { code: string; he: string }[],
+    answers:
+      encAnswers && key
+        ? openJson<Record<string, boolean>>(key, encAnswers, answersAt(row.id))
+        : (rest.answers as Record<string, boolean>),
+    signature:
+      encSignature && key
+        ? openJson<Strokes>(key, encSignature, signatureAt(row.id))
+        : ((rest.signature as Strokes | null) ?? null),
+    /** The text still hashes to what was signed (a published version is frozen, so this is a check, not a fix). */
+    textIntact: textHash(rest.body) === rest.textHash,
+  };
+}
+
+/**
  * Seals the answers of submissions stored before sealing existed (or while the master key was missing), as the
  * school's worker. Returns how many it sealed; 0 when the key is not available.
  */
 export async function sealOpenSubmissions(tx: Tx, orgId: string, limit = 500): Promise<number> {
   const open = await tx
-    .select({ id: formSubmissions.id, answers: formSubmissions.answers })
+    .select({
+      id: formSubmissions.id,
+      answers: formSubmissions.answers,
+      encAnswers: formSubmissions.encAnswers,
+      signature: formSubmissions.signature,
+    })
     .from(formSubmissions)
-    .where(isNull(formSubmissions.encAnswers))
+    .where(
+      or(
+        isNull(formSubmissions.encAnswers),
+        and(isNotNull(formSubmissions.signature), isNull(formSubmissions.encSignature)),
+      ),
+    )
     .limit(limit);
   if (open.length === 0) return 0;
   const key = await formsKey(tx, orgId, { create: true });
@@ -302,7 +474,10 @@ export async function sealOpenSubmissions(tx: Tx, orgId: string, limit = 500): P
   for (const r of open) {
     await tx
       .update(formSubmissions)
-      .set({ encAnswers: sealJson(key, r.answers, answersAt(r.id)) })
+      .set({
+        ...(r.encAnswers ? {} : { encAnswers: sealJson(key, r.answers, answersAt(r.id)) }),
+        ...(r.signature ? { encSignature: sealJson(key, r.signature, signatureAt(r.id)) } : {}),
+      })
       .where(eq(formSubmissions.id, r.id));
   }
   return open.length;
