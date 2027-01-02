@@ -1,10 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SIGNATURE_PAD } from '@rswim/contracts';
+// The Zod-free path: the contracts barrel would bring Zod to the browser (reported as `eval` by the content policy).
+import { SIGNATURE_PAD } from '@rswim/contracts/signature-pad';
 import { useFormResult } from '@/components/form';
 
 type Stroke = [number, number][];
+
+/** The swim school's brand colours, or the freediving club's sea. */
+export type SignatureTone = 'brand' | 'dive';
+const TONE = {
+  brand: { link: 'text-brand-ink', accent: 'accent-brand-600' },
+  dive: { link: 'text-[var(--dive-sea-ink)]', accent: 'accent-[var(--dive-sea)]' },
+} as const;
 
 /**
  * A pad to sign with a finger or a mouse. It keeps the strokes as points on a 600x200 grid in a hidden field named
@@ -14,10 +22,12 @@ export function SignaturePad({
   label,
   hint,
   clear,
+  tone = 'brand',
 }: {
   label: string;
   hint: string;
   clear: string;
+  tone?: SignatureTone;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
@@ -78,7 +88,7 @@ export function SignaturePad({
         <span className="text-sm font-medium">{label}</span>
         <button
           type="button"
-          className="min-h-9 rounded-lg px-2.5 text-sm text-[var(--dive-sea-ink)] hover:underline"
+          className={`min-h-9 rounded-lg px-2.5 text-sm ${TONE[tone].link} hover:underline`}
           onClick={() => {
             strokes.current = [];
             redraw();
@@ -133,7 +143,7 @@ export function SignaturePad({
 }
 
 /** "I have read and agree", with the form's error under it when it was left unticked. */
-export function AgreeBox({ label }: { label: string }) {
+export function AgreeBox({ label, tone = 'brand' }: { label: string; tone?: SignatureTone }) {
   const error = useFormResult().errors.agree;
   return (
     <div className="flex flex-col gap-1">
@@ -142,7 +152,7 @@ export function AgreeBox({ label }: { label: string }) {
           type="checkbox"
           name="agree"
           aria-invalid={Boolean(error)}
-          className="mt-0.5 size-5 shrink-0 accent-[var(--dive-sea)]"
+          className={`mt-0.5 size-5 shrink-0 ${TONE[tone].accent}`}
           data-testid="agree"
         />
         <span>{label}</span>

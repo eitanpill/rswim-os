@@ -10,7 +10,7 @@ import { dateShort, hhmm } from '../../_ui/format';
 import { di } from '../../_ui/icons';
 import { Chip, Panel } from '../../_ui/kit';
 import { ReviewForm } from '../../_ui/review-form';
-import { SignatureImage } from '../../_ui/signature-image';
+import { SignatureImage } from '@/components/signature-image';
 
 /**
  * A signed form exactly as it was signed: the text of that version, the answers, the policy, the signature, when,

@@ -5,7 +5,7 @@ import { ActionForm, Field, FileField, SubmitButton } from '@/components/form';
 import { signFormAction } from '../forms-actions';
 import { di } from './icons';
 import { Chip, Panel } from './kit';
-import { AgreeBox, SignaturePad } from './signature-pad';
+import { AgreeBox, SignaturePad } from '@/components/signature-pad';
 
 /**
  * One of the club's forms, ready to read and sign: the text, the questions (health), the policy details (insurance),
@@ -127,8 +127,8 @@ export async function FormSign({
             defaultValue={signerName}
             autoComplete="name"
           />
-          <AgreeBox label={t(`agree.${kind}`)} />
-          <SignaturePad label={t('signHere')} hint={t('signHint')} clear={t('clear')} />
+          <AgreeBox label={t(`agree.${kind}`)} tone="dive" />
+          <SignaturePad label={t('signHere')} hint={t('signHint')} clear={t('clear')} tone="dive" />
           <div>
             <SubmitButton data-testid="sign-submit">{t('submit')}</SubmitButton>
           </div>

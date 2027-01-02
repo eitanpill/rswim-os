@@ -16,7 +16,7 @@ import {
   PortalFreezeInput,
   withdrawPortalRequest,
 } from '@rswim/domain-billing';
-import { SubmissionInput, submitForm } from '@rswim/domain-enrollment';
+import { PortalSubmissionInput, submitForm } from '@rswim/domain-enrollment';
 import {
   PortalBookSlotInput,
   portalBookSlot,
@@ -67,8 +67,9 @@ export async function parentCancelMakeupAction(_: FormState, fd: FormData) {
 export async function parentAcceptFormAction(_: FormState, fd: FormData) {
   return runForm(
     fd,
-    SubmissionInput.omit({ channel: true, guardianId: true }),
-    (tx, ctx, input) => submitForm(tx, ctx, { ...input, channel: 'parent_portal' }),
+    PortalSubmissionInput,
+    (tx, ctx, { agree: _agree, ...input }) =>
+      submitForm(tx, ctx, { ...input, channel: 'parent_portal' }),
     { revalidate: ['/parent', '/parent/documents'], success: 'parent.documents.accepted' },
     answersFrom,
   );

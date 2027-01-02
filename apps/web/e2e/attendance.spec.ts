@@ -5,7 +5,7 @@
  * Also: the instructor's one-tap attendance survives going offline, and a family reports an absence and signs a form.
  * Every person and place is fake (demo seed). The tests touch different groups and dates so they can run in parallel.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const GUSH = 'בריכת הדמו - גוש עציון';
 
@@ -201,6 +201,39 @@ test('a parent reports an absence and accepts a form in the portal', async ({ pa
   const forms = page.getByTestId('form-due');
   await expect(forms.first()).toBeVisible();
   const before = await forms.count();
-  await forms.first().getByRole('button', { name: 'קראתי ואני מאשר/ת' }).click();
+  const form = forms.first();
+  // Without a signature the form is not sent.
+  await form.getByRole('button', { name: 'חתימה ושליחה' }).click();
+  await expect(form.getByText('חסרה חתימה')).toBeVisible();
+  await form.getByLabel('השם המלא של החותם/ת').fill('הורה לדוגמה');
+  await form.getByTestId('agree').check();
+  await drawIn(page, form.getByTestId('signature-pad'));
+  await form.getByRole('button', { name: 'חתימה ושליחה' }).click();
   await expect(page.getByTestId('form-due')).toHaveCount(before - 1);
+
+  // The signed copy shows the name and the drawing.
+  const signed = page.getByTestId('parent-signed').getByRole('link').first();
+  await signed.click();
+  await expect(page.getByTestId('signed-form')).toContainText('הורה לדוגמה');
+  await expect(page.getByTestId('signature-image')).toBeVisible();
 });
+
+/** Draws a short zigzag on a signature pad. */
+async function drawIn(page: Page, pad: Locator) {
+  await pad.scrollIntoViewIfNeeded();
+  const box = await pad.boundingBox();
+  if (!box) throw new Error('no signature pad');
+  const at = (fx: number, fy: number) => [box.x + box.width * fx, box.y + box.height * fy] as const;
+  await page.mouse.move(...at(0.1, 0.6));
+  await page.mouse.down();
+  for (const [fx, fy] of [
+    [0.2, 0.3],
+    [0.3, 0.7],
+    [0.4, 0.35],
+    [0.5, 0.65],
+    [0.6, 0.4],
+    [0.75, 0.55],
+  ] as const)
+    await page.mouse.move(...at(fx, fy), { steps: 4 });
+  await page.mouse.up();
+}

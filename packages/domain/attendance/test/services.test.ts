@@ -20,6 +20,8 @@ import {
   publishFormVersion,
   recordTrialVerdict,
   sealOpenSubmissions,
+  PortalSubmissionInput,
+  signedCopy,
   submissionsOfHousehold,
   submitForm,
 } from '@rswim/domain-enrollment';
@@ -54,6 +56,8 @@ import {
 
 let t: TestDatabase;
 let ctx: ServiceContext;
+/** One master key for every test that seals: the school's forms key is wrapped by the first one used. */
+const MASTER_KEY = randomBytes(32).toString('base64');
 const users = { rina: '', parent1: '', parent2: '' };
 let rinaStaff = '';
 const kids: Record<string, string> = {};
@@ -1036,7 +1040,7 @@ describe('trials and forms', () => {
 
 describe('sealed form answers (0106)', () => {
   it('the nightly job seals stored answers; the office reads them back and nobody else changes them', async () => {
-    process.env.RSWIM_MASTER_KEY = randomBytes(32).toString('base64');
+    process.env.RSWIM_MASTER_KEY = MASTER_KEY;
     // This org was made by hand; a school gets its keys row when it opens.
     await q(
       `insert into org_keys (organization_id, wrapped_dek) values ($1, '\\x00') on conflict do nothing`,
@@ -1072,6 +1076,144 @@ describe('sealed form answers (0106)', () => {
       await expect(
         owner((tx) =>
           tx.execute(sql`update form_submissions set enc_answers = null where id = ${id}`),
+        ),
+      ).rejects.toThrow();
+    } finally {
+      delete process.env.RSWIM_MASTER_KEY;
+    }
+  });
+});
+
+describe('drawn signatures on the swim forms (0130)', () => {
+  const stroke = (n: number, y = 50) => Array.from({ length: n }, (_, i) => [10 + i * 5, y]);
+  const drawing = JSON.stringify([stroke(6), stroke(5, 90)]);
+
+  it('a family signs with a name, a drawing and "I agree"; the portal refuses less', () => {
+    const base = {
+      formTemplateId: crypto.randomUUID(),
+      householdId: crypto.randomUUID(),
+      studentId: '',
+    };
+    const issues = (v: Record<string, unknown>) =>
+      PortalSubmissionInput.safeParse({ ...base, ...v }).error?.issues.map((i) => i.message) ?? [];
+    expect(issues({ signerName: 'דנה כהן', signature: drawing, agree: 'on' })).toEqual([]);
+    expect(issues({ signerName: 'דנה כהן', agree: 'on' })).toContain(
+      'enrollment.errors.signatureMissing',
+    );
+    expect(issues({ signerName: 'דנה כהן', signature: 'not json', agree: 'on' })).toContain(
+      'enrollment.errors.signatureMissing',
+    );
+    expect(issues({ signerName: 'דנה כהן', signature: '[[[1,1]]]', agree: 'on' })).toContain(
+      'dive.errors.signatureMissing',
+    );
+    expect(issues({ signerName: ' ', signature: drawing, agree: 'on' })).toContain(
+      'enrollment.errors.signerName',
+    );
+    expect(issues({ signerName: 'דנה כהן', signature: drawing })).toContain(
+      'enrollment.errors.mustAgree',
+    );
+  });
+
+  it('stores the drawing sealed, opens it on the signed copy, and seals older plain drawings at night', async () => {
+    const { current } = await as('parent1', (tx) => formsDueFor(tx, households.h1));
+    const health = current.find((f) => f.kind === 'health_declaration');
+    const { kids: h1Kids } = await as('parent1', async (tx) => ({
+      kids: (
+        await tx.execute<{ id: string }>(
+          sql`select id from students where household_id = ${households.h1} order by id`,
+        )
+      ).rows,
+    }));
+    const [first, second] = h1Kids;
+    // A drawing needs the signer's name.
+    expect(
+      await codeOf(
+        as('parent1', (tx) =>
+          submitForm(tx, ctxOf('parent1'), {
+            formTemplateId: health?.id as string,
+            householdId: households.h1,
+            studentId: first?.id as string,
+            answers: { q1: false },
+            signature: drawing,
+          }),
+        ),
+      ),
+    ).toBe('enrollment.errors.signerName');
+
+    // Without the master key the drawing waits in the clear for the nightly job.
+    const plainId = await as('parent1', (tx) =>
+      submitForm(tx, ctxOf('parent1'), {
+        formTemplateId: health?.id as string,
+        householdId: households.h1,
+        studentId: first?.id as string,
+        answers: { q1: false },
+        signerName: 'דנה כהן',
+        signature: drawing,
+      }),
+    );
+    expect(
+      (
+        await q(
+          `select signer_name, signature is not null as plain, enc_signature is null as open
+           from form_submissions where id = $1`,
+          [plainId],
+        )
+      )[0],
+    ).toEqual({ signer_name: 'דנה כהן', plain: true, open: true });
+
+    process.env.RSWIM_MASTER_KEY = MASTER_KEY;
+    try {
+      expect(await system((tx) => sealOpenSubmissions(tx, ctx.orgId))).toBeGreaterThan(0);
+      expect(
+        (
+          await q(
+            `select signature is null as gone, enc_signature is not null as sealed
+             from form_submissions where id = $1`,
+            [plainId],
+          )
+        )[0],
+      ).toEqual({ gone: true, sealed: true });
+
+      // With the key a new drawing is sealed as it is written.
+      const sealedId = await as('parent1', (tx) =>
+        submitForm(tx, ctxOf('parent1'), {
+          formTemplateId: health?.id as string,
+          householdId: households.h1,
+          studentId: second?.id as string,
+          answers: { q1: true },
+          signerName: 'דנה כהן',
+          signature: drawing,
+        }),
+      );
+      expect(
+        (
+          await q(
+            `select signature is null as gone, enc_signature is not null as sealed
+             from form_submissions where id = $1`,
+            [sealedId],
+          )
+        )[0],
+      ).toEqual({ gone: true, sealed: true });
+
+      const copy = await as('parent1', (tx) => signedCopy(tx, ctx.orgId, sealedId));
+      expect(copy).toMatchObject({
+        householdId: households.h1,
+        signerName: 'דנה כהן',
+        answers: { q1: true },
+        signature: JSON.parse(drawing),
+        textIntact: true,
+      });
+      expect(copy?.body.length).toBeGreaterThan(0);
+      const office = await owner((tx) => signedCopy(tx, ctx.orgId, plainId));
+      expect(office?.signature).toEqual(JSON.parse(drawing));
+      const list = await owner((tx) => submissionsOfHousehold(tx, ctx.orgId, households.h1));
+      expect(list.find((r) => r.id === sealedId)?.signed).toBe(true);
+      // Another family never opens it.
+      expect(await as('parent2', (tx) => signedCopy(tx, ctx.orgId, sealedId))).toBeNull();
+      // Nobody changes a signed drawing.
+      await expect(
+        owner((tx) =>
+          tx.execute(sql`update form_submissions set enc_signature = null where id = ${sealedId}`),
         ),
       ).rejects.toThrow();
     } finally {

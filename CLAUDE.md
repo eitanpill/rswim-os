@@ -441,7 +441,8 @@ has RLS disabled. Admin screens follow one pattern: a server action calls `runFo
   the few files listed in `apps/web/eslint.config.js`. Each request transaction has a 60s statement and 120s idle
   limit. The change history masks `enc_*`, `*_token`, `answers`, `signature` and `policy_number` values.
 - Signed forms are stored sealed (0106): health answers (`form_submissions.enc_answers`, `dive_form_signatures.enc_*`),
-  the drawn signature and the insurance policy number (only its last four stay readable) are encrypted under the
+  the drawn signature (the dive forms', and since 0130 a swim family's: `form_submissions.signer_name` + `enc_signature`;
+  the portal requires it through `PortalSubmissionInput`, the office's paper and phone records stay without one) and the insurance policy number (only its last four stay readable) are encrypted under the
   school's forms key (`formsKey` in `@rswim/domain-core`, `app.forms_key()`), which any member's session may use and
   which opens nothing else. The app sends the plain values too so the database can check the form; the triggers keep
   only the sealed copy. Rows written without `RSWIM_MASTER_KEY` are sealed by the worker's nightly `forms-seal`.

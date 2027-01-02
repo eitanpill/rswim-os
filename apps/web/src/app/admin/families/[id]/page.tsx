@@ -362,9 +362,16 @@ export default async function FamilyPage({ params }: { params: Promise<{ id: str
               <ul className="flex flex-col gap-1 text-sm">
                 {accepted.map((a) => (
                   <li key={a.id}>
-                    {a.title}
+                    <Link
+                      href={`/admin/families/${household.id}/forms/${a.id}`}
+                      className="text-brand-ink hover:underline"
+                      data-testid="signed-copy-link"
+                    >
+                      {a.title}
+                    </Link>
                     {a.studentId ? ` · ${studentName(a.studentId)}` : ''} ·{' '}
                     {label('formChannel', a.channel)} · {dateTimeIL(a.acceptedAt)}
+                    {a.signed ? ` · ${t('forms.drawn')}` : ''}
                   </li>
                 ))}
               </ul>

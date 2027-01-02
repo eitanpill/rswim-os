@@ -766,7 +766,8 @@
       "title": "Documents",
       "due": "To sign",
       "allDone": "All signed, thank you!",
-      "accepted": "Thank you, saved"
+      "accepted": "Thank you, saved",
+      "signed": "Forms you signed"
     },
     "child": {
       "lessons": "Upcoming lessons",
@@ -2544,7 +2545,8 @@
     "forms": {
       "title": "Forms and regulations",
       "allDone": "Every form is signed",
-      "accepted": "Recorded signatures ({n})"
+      "accepted": "Recorded signatures ({n})",
+      "drawn": "signed digitally"
     },
     "count": "{n, plural, one {One family} other {# families}}",
     "optInAll": {
@@ -3427,7 +3429,10 @@
       "formsMissing": "{count, plural, one {1 form is} other {# forms are}} missing before enrolling (regulations, health declaration). Record them on the family card",
       "formNotPublished": "The form isn't published yet",
       "studentRequired": "Pick a child for this form",
-      "answerAll": "Answer every question"
+      "answerAll": "Answer every question",
+      "signerName": "Write the signer's full name",
+      "signatureMissing": "The signature is missing. Sign inside the frame",
+      "mustAgree": "Tick that you have read it and the details are correct"
     },
     "trials": {
       "title": "Trial lessons",
@@ -3480,8 +3485,27 @@
       "tickYes": "Tick the questions answered yes",
       "channel": "How it was signed",
       "record": "Record signature",
-      "accept": "I have read and accept",
-      "recorded": "Signature recorded"
+      "accept": "Sign and send",
+      "recorded": "Signature recorded",
+      "signerName": "Signer's full name",
+      "signHere": "Signature",
+      "signHint": "Sign with your finger or mouse inside the frame",
+      "clear": "Clear",
+      "agree": "I have read the full text, the details are correct and I agree",
+      "signHereOffice": "The parent signs here on this device (optional)",
+      "print": "Print or save as PDF",
+      "answers": "Answers",
+      "yes": "Yes",
+      "no": "No",
+      "signedTitle": "Signature",
+      "signedBy": "Signed by",
+      "signedAt": "When",
+      "signatureOf": "{name}'s signature",
+      "noDrawing": "Recorded without a drawn signature (on paper, by phone, or before digital signing)",
+      "fingerprint": "Text fingerprint",
+      "textChanged": "The text changed since signing",
+      "backFamily": "Back to the family",
+      "backDocuments": "Back to documents"
     }
   },
   "billing": {

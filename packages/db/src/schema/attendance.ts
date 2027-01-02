@@ -186,6 +186,11 @@ export const formSubmissions = pgTable(
     /** Empty once sealed: the answers then live in enc_answers, under the org's forms key. */
     answers: jsonb('answers').notNull().default({}),
     encAnswers: bytea('enc_answers'),
+    /** The signer's full name as typed (0130; null on older and office-recorded acceptances). */
+    signerName: text('signer_name'),
+    /** The drawn signature as strokes on the 600x200 pad (SignatureStrokes); null once sealed in enc_signature. */
+    signature: jsonb('signature'),
+    encSignature: bytea('enc_signature'),
     /** sha256 of the form body the family saw. */
     textHash: text('text_hash').notNull(),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
@@ -217,6 +222,10 @@ export const formSubmissions = pgTable(
     }).onDelete('cascade'),
     index('form_submissions_household').on(t.householdId),
     check('form_submissions_channel_check', sql.raw(`channel in (${inList(FORM_CHANNELS)})`)),
+    check(
+      'form_submissions_signer_name_check',
+      sql`${t.signerName} is null or char_length(btrim(${t.signerName})) between 2 and 120`,
+    ),
   ],
 );
 
